@@ -180,6 +180,9 @@ Remotes.NAMES = table.freeze({
 	-- (perk: a Dare's PerkId) Test builds, match, cheat mode only: adds a stack of a team Dare, or removes all of
 	-- its stacks when it has Config.DARE_STACKS.
 	"RequestCheatDare",
+	-- (what: a CosmeticId, TestRules.THEME or TITLE .. an id, or "") Test builds, match, cheat mode only: wear a cosmetic, a theme's pieces or a
+	-- title for this session, owned or not, never saved; "" goes back to the player's own (Cosmetics.try, Titles.try).
+	"RequestCheatCosmetic",
 	-- (level: -1 = your own, else 0 to Config.FORM_LEVEL.cap) Match, the Testing Range: every form
 	-- of yours counts as that level (FormLevels.pin, RangeRules.ATTR.Level).
 	"RequestRangeLevel",
@@ -201,7 +204,8 @@ Remotes.NAMES = table.freeze({
 } :: { string })
 
 -- Remotes that exist only in a test build (Config.TEST_BUILD).
-Remotes.TEST_ONLY = table.freeze({ "RequestTestTool", "RequestCheatPerk", "RequestCheatDare" } :: { string })
+Remotes.TEST_ONLY =
+	table.freeze({ "RequestTestTool", "RequestCheatPerk", "RequestCheatDare", "RequestCheatCosmetic" } :: { string })
 
 -- Waits for a remote the server created.
 function Remotes.get(name: string): RemoteEvent

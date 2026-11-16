@@ -14,11 +14,38 @@ TestRules.CHEATS = "Cheats"
 -- The tool that flips it.
 TestRules.CHEAT = "Cheat"
 
--- True while `player` has cheat mode on: any weapon or trap in any slot, swaps free and anywhere in a build phase,
--- the Testing menu with enemy spawns and threads. Loadouts changed under it aren't saved.
+-- True while `player` has cheat mode on. By itself it grants nothing (user 2026-11-15): it opens the TESTING menu
+-- (SandboxMenu) in any match, with enemy spawns, threads, Dares, the Cheats tab (FLAGS, COINS) and the Cosmetics
+-- tab (RequestCheatCosmetic: wear any cosmetic or title this session).
 function TestRules.cheating(player: Player): boolean
 	return Config.TEST_BUILD and player:GetAttribute(TestRules.CHEATS) == true
 end
+
+-- The Cheats tab's switches, each off until turned on and off again with cheat mode. Each is the tool id
+-- `Cheat<flag>` and the player attribute of the same name (only the server sets it).
+-- Slots: every loadout slot open. Swaps: swaps free, and anywhere in a build phase (the free loadout menu on C), the
+-- Weekly Challenge's too. Pool: every weapon and trap in the pool, locked ones too. A loadout changed with Slots or
+-- Pool on isn't saved for the rest of the match.
+export type Flag = "Slots" | "Swaps" | "Pool"
+TestRules.FLAGS = table.freeze({ "Slots", "Swaps", "Pool" } :: { Flag })
+TestRules.FLAG_TEXT = table.freeze({
+	Slots = "Open slots · every loadout slot",
+	Swaps = "Free swaps · 0 coins, anywhere in a build phase (C)",
+	Pool = "Every form · locked weapons and traps in the pool",
+} :: { [string]: string })
+function TestRules.flagId(flag: string): string
+	return `Cheat{flag}`
+end
+-- True while `player` has cheat mode and its `flag` on.
+function TestRules.cheat(player: Player, flag: Flag): boolean
+	return TestRules.cheating(player) and player:GetAttribute(TestRules.flagId(flag)) == true
+end
+-- The Cheats tab's button: tops the player's coins up to Config.SANDBOX_COINS.
+TestRules.COINS = "CheatCoins"
+-- RequestCheatCosmetic's argument: a CosmeticId, THEME .. a Config.COSMETIC_THEMES id (every piece of it),
+-- TITLE .. a TitleId, or "" (back to what the player owns and wears).
+TestRules.THEME = "Theme:"
+TestRules.TITLE = "Title:"
 
 -- Each tool, in panel order. Amounts are in AMOUNT.
 TestRules.TOOLS = table.freeze({

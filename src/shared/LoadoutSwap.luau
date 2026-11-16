@@ -182,13 +182,16 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		local count = player:GetAttribute(UnlockRules.ATTR.Bought)
 		return if type(count) == "number" then count else 0
 	end
-	-- Every form in the pool: the sandbox, or the player's cheat mode (TestRules.cheating), which can flip any time.
+	-- Every form in the pool: the sandbox, or cheat mode's every-form switch (TestRules.cheat), which can flip any time.
 	local function every(): boolean
-		return options.sandbox == true or TestRules.cheating(player)
+		return options.sandbox == true or TestRules.cheat(player, "Pool")
 	end
 	local function openSlots(): number
 		return remember("open", function()
-			return LoadoutRules.openSlots(player:GetAttributes(), every())
+			return LoadoutRules.openSlots(
+				player:GetAttributes(),
+				options.sandbox == true or TestRules.cheat(player, "Slots")
+			)
 		end)
 	end
 
@@ -212,10 +215,13 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 	local width, height, content = 0, 0, 0
 	local nudged = false
 	local layout: () -> ()
-	player:GetAttributeChangedSignal(TestRules.CHEATS):Connect(function()
-		forget()
-		layout()
-	end)
+	-- Cheat mode and its switches (open slots, free swaps, every form) change what the grid shows.
+	for _, attr in { TestRules.CHEATS, TestRules.flagId("Slots"), TestRules.flagId("Swaps"), TestRules.flagId("Pool") } do
+		player:GetAttributeChangedSignal(attr):Connect(function()
+			forget()
+			layout()
+		end)
+	end
 
 	local function deny(text: string)
 		Ui.toast(text)
@@ -248,7 +254,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 			return UnlockRules.keptOf(player:GetAttributes())
 		end)
 	end
-	-- Today's deals (none where nothing can be unlocked, in the sandbox or cheat mode, or in the tutorial's lesson).
+	-- Today's deals (none where nothing can be unlocked, in the sandbox or with cheat mode's every-form pool, or in the tutorial's lesson).
 	local function deals(): { string }
 		local sells = options.sellsUnlocks
 		if not options.onLocked or (sells and not sells()) or every() or next(staged()) ~= nil then

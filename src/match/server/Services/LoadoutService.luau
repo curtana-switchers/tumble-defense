@@ -40,7 +40,8 @@ local sandboxMode = false
 local presetMode = false
 -- Players whose picks (the match's setup) wait for `checkUnlocks`: only starter forms place.
 local unchecked: { [Player]: boolean } = {}
--- Players who changed their loadout under cheat mode this match: their slots may hold locked forms, so no more saves.
+-- Players who changed their loadout with cheat mode's open slots or every-form pool on this match: their slots may
+-- hold locked forms, so no more saves.
 local cheated: { [Player]: boolean } = {}
 -- Saves a player's loadout, when this match keeps swaps (set by `start`).
 local saveLoadout: (player: Player) -> () = function(_player) end
@@ -189,7 +190,7 @@ end
 -- How many of `player`'s slots (from 1) are open (LoadoutRules.openSlots; all in the sandbox and the Weekly
 -- Challenge).
 function LoadoutService.openSlots(player: Player): number
-	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode or presetMode or TestRules.cheating(player))
+	return LoadoutRules.openSlots(player:GetAttributes(), sandboxMode or presetMode or TestRules.cheat(player, "Slots"))
 end
 
 -- Once `player`'s profile loads, replaces the starting weapon and starter traps they joined with (still where they
@@ -298,7 +299,7 @@ function LoadoutService.start(
 	presetMode = preset == true
 	local function save(player: Player)
 		local weapon, own = WeaponService.weaponOf(player), slots[player]
-		if TestRules.cheating(player) then
+		if TestRules.cheat(player, "Slots") or TestRules.cheat(player, "Pool") then
 			cheated[player] = true
 		end
 		if keep and weapon and own and not cheated[player] then
@@ -316,12 +317,12 @@ function LoadoutService.start(
 	end)
 	-- Whether `id` is in `player`'s starter pool right now (none of their unlocks until their profile loads).
 	local function inPool(player: Player, id: string): boolean
-		return sandbox or TestRules.cheating(player) or UnlockRules.has(Unlocks.of(player) or {}, id)
+		return sandbox or TestRules.cheat(player, "Pool") or UnlockRules.has(Unlocks.of(player) or {}, id)
 	end
 
 	-- Pays this swap's cost; false when the player can't.
 	local function pay(player: Player, id: string): boolean
-		local cost = if free or TestRules.cheating(player) then 0 else LoadoutRules.swapCost(getWave())
+		local cost = if free or TestRules.cheat(player, "Swaps") then 0 else LoadoutRules.swapCost(getWave())
 		return cost == 0
 			or EconomyService.spend(player, cost, Enum.AnalyticsEconomyTransactionType.Gameplay, `Swap:{id}`)
 	end
@@ -354,7 +355,7 @@ function LoadoutService.start(
 			if not own or not canSwap(player) then
 				return
 			end
-			local every = sandbox or TestRules.cheating(player)
+			local every = sandbox or TestRules.cheat(player, "Pool")
 			local unlocks = if every then nil else Unlocks.of(player)
 			local open = LoadoutService.openSlots(player)
 			local new, changed = LoadoutRules.setTrap(own, index :: number, id :: Types.DefenseId, every, unlocks, open)

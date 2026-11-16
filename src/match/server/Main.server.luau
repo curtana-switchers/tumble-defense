@@ -110,12 +110,10 @@ end
 MapService.start()
 MatchService.start(setup)
 PlayerService.onHurt(Emotes.stop)
--- Turning cheat mode on tops the player's coins up to the sandbox's, so anything can be placed. The match tools
--- (TestRules.MATCH_TOOLS) act on this match.
-TestTools.start(function(player, on)
-	if on then
-		EconomyService.give(player, math.max(Config.SANDBOX_COINS - EconomyService.get(player), 0), "Cheat")
-	end
+-- Cheat mode's coins button tops the player's coins up to the sandbox's. The match tools (TestRules.MATCH_TOOLS)
+-- act on this match.
+TestTools.start(function(player)
+	EconomyService.give(player, math.max(Config.SANDBOX_COINS - EconomyService.get(player), 0), "Cheat")
 end, function(player, tool)
 	if tool == "WinMatch" then
 		MatchService.testEnd(player, "Won")

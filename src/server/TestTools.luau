@@ -2,7 +2,8 @@
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
 -- so a published build can be tested on a phone: skipping the tutorial (straight to account level 10 with every
 -- level's rewards), account XP, Cogs, form XP, a win, today's daily goals, the next
--- day, Tumble Pass XP, winning the match being played (match place, not the range), and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
+-- day, Tumble Pass XP, winning the match being played (match place, not the range), cheat mode (match place: the
+-- TESTING menu's Cheats and Cosmetics tabs) and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
 -- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The tools
 -- sit at the bottom of the Settings menu (TestPanel). The release build runs none of this and has no
 -- RequestTestTool remote.
@@ -13,11 +14,15 @@ local RunService = game:GetService("RunService")
 local AccountLevel = require(script.Parent.AccountLevel)
 local Achievements = require(script.Parent.Achievements)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local Cosmetics = require(script.Parent.Cosmetics)
 local DailyGoals = require(script.Parent.DailyGoals)
 local FormLevels = require(script.Parent.FormLevels)
 local Profiles = require(script.Parent.Profiles)
 local RemoteService = require(script.Parent.RemoteService)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
+local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
+local Titles = require(script.Parent.Titles)
 local TumblePass = require(script.Parent.TumblePass)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
@@ -64,21 +69,32 @@ local function run(player: Player, tool: string)
 end
 
 -- Call once per place, after the progress modules (AccountLevel, Achievements, DailyGoals, FormLevels, TumblePass)
--- start. `onCheat` (the match place only) offers cheat mode (TestRules.CHEATS) and hears each tester's flip;
+-- and Cosmetics and Titles start. `onCoins` (the match place only) offers cheat mode (TestRules.CHEATS): its
+-- switches (TestRules.FLAGS), session cosmetics (RequestCheatCosmetic) and the coins button, which it runs.
 -- `onMatchTool` (the match place only) runs TestRules.MATCH_TOOLS.
-function TestTools.start(
-	onCheat: ((player: Player, on: boolean) -> ())?,
-	onMatchTool: ((player: Player, tool: string) -> ())?
-)
+function TestTools.start(onCoins: ((player: Player) -> ())?, onMatchTool: ((player: Player, tool: string) -> ())?)
 	if not Config.TEST_BUILD then
 		return
 	end
-	local ids = { TestRules.WIPE, TestRules.CHEAT }
+	local ids = { TestRules.WIPE, TestRules.CHEAT, TestRules.COINS }
+	local flagIds: { [string]: true } = {}
+	for _, flag in TestRules.FLAGS do
+		table.insert(ids, TestRules.flagId(flag))
+		flagIds[TestRules.flagId(flag)] = true
+	end
 	for _, tool in TestRules.TOOLS do
 		table.insert(ids, tool.id)
 	end
 	for _, tool in TestRules.MATCH_TOOLS do
 		table.insert(ids, tool.id)
+	end
+	-- Turning cheat mode off ends everything it turned on.
+	local function cheatsOff(player: Player)
+		for _, flag in TestRules.FLAGS do
+			player:SetAttribute(TestRules.flagId(flag), nil)
+		end
+		Cosmetics.try(player, nil)
+		Titles.try(player, nil)
 	end
 	RemoteService.listen("RequestTestTool", { Validate.oneOf(ids) }, function(player, tool)
 		if not isTester(player) then
@@ -88,18 +104,63 @@ function TestTools.start(
 			if onMatchTool then
 				onMatchTool(player, tool :: string)
 			end
-		elseif tool ~= TestRules.CHEAT then
+		elseif tool == TestRules.CHEAT then
+			if onCoins then
+				local on = not TestRules.cheating(player)
+				player:SetAttribute(TestRules.CHEATS, on)
+				if not on then
+					cheatsOff(player)
+				end
+			end
+		elseif tool == TestRules.COINS then
+			if onCoins and TestRules.cheating(player) then
+				onCoins(player)
+			end
+		elseif flagIds[tool :: string] then
+			if TestRules.cheating(player) then
+				player:SetAttribute(tool :: string, if player:GetAttribute(tool :: string) then nil else true)
+			end
+		else
 			run(player, tool :: string)
-		elseif onCheat then
-			local on = not TestRules.cheating(player)
-			player:SetAttribute(TestRules.CHEATS, on)
-			onCheat(player, on)
 		end
 	end)
+	if onCoins then
+		local options = table.clone(CosmeticRules.IDS)
+		table.insert(options, "")
+		for theme in Config.COSMETIC_THEMES do
+			table.insert(options, TestRules.THEME .. theme)
+		end
+		for _, title in TitleRules.IDS do
+			table.insert(options, TestRules.TITLE .. title)
+		end
+		RemoteService.listen("RequestCheatCosmetic", { Validate.oneOf(options) }, function(player, value)
+			local what = value :: string
+			if not TestRules.cheating(player) then
+				return
+			end
+			if what == "" then
+				Cosmetics.try(player, nil)
+				Titles.try(player, nil)
+			elseif string.sub(what, 1, #TestRules.TITLE) == TestRules.TITLE then
+				Titles.try(player, string.sub(what, #TestRules.TITLE + 1))
+			elseif string.sub(what, 1, #TestRules.THEME) == TestRules.THEME then
+				local theme = string.sub(what, #TestRules.THEME + 1)
+				local pieces = {}
+				for _, id in CosmeticRules.IDS do
+					if Config.COSMETICS[id].theme == theme then
+						table.insert(pieces, id)
+					end
+				end
+				Cosmetics.try(player, pieces)
+			else
+				Cosmetics.try(player, { what })
+			end
+		end)
+	end
 	local function onPlayerAdded(player: Player)
 		if isTester(player) then
 			-- Before ATTR: the panel builds once, on ATTR.
-			if onCheat then
+			if onCoins then
 				player:SetAttribute(TestRules.CHEATS, false)
 			end
 			player:SetAttribute(TestRules.ATTR, true)

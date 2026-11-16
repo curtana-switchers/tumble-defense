@@ -411,15 +411,15 @@ function BuildController.start()
 	LoadoutMenu.start({
 		swapCost = function()
 			local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-			return if free or TestRules.cheating(player)
+			return if free or TestRules.cheat(player, "Swaps")
 				then 0
 				else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 		end,
-		-- This menu opens only when free (the sandbox, the Practice Yard), or under cheat mode (toggleKit).
+		-- This menu opens only when free (the sandbox, the Practice Yard), or with cheat mode's free swaps (toggleKit).
 		freeHint = if sandbox
 			then "Testing Range · every swap free"
 			elseif practice then "Practice Yard · free, saved to your loadout"
-			else "Cheat mode · every swap free",
+			else "Cheat mode · free swaps",
 		sandbox = sandbox,
 		onClose = function()
 			setMenu(false)
@@ -460,7 +460,7 @@ function BuildController.start()
 		if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
 			return
 		end
-		if free or TestRules.cheating(player) then
+		if free or TestRules.cheat(player, "Swaps") then
 			setMenu(not menuOpen)
 		else
 			ShopMenu.toggleLoadout()

@@ -147,7 +147,8 @@ function TestPanel.section(parent: Instance, changed: () -> ()): Frame
 		end
 		-- The match place only (TestTools): the server flips it, and the box follows the attribute.
 		if player:GetAttribute(TestRules.CHEATS) ~= nil then
-			local cheat = Ui.check(section, "Cheat", "Cheat mode: any weapon or trap, spawns, threads", "Body")
+			local cheat =
+				Ui.check(section, "Cheat", "Cheat mode: the TESTING menu (cheats, spawns, threads, cosmetics)", "Body")
 			cheat.button.Position = UDim2.fromOffset(0, y)
 			cheat.button.Size = UDim2.new(1, 0, 0, Ui.TOUCH)
 			y += Ui.TOUCH + Ui.GAP

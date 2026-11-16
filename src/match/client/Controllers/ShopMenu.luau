@@ -524,7 +524,7 @@ function ShopMenu.start()
 		local cost = staged
 			or UnlockRules.price(id, attributes[UnlockRules.ATTR.Bought] :: number? or 0, unlocks, deals, kept)
 		local slots = LoadoutRules.readSlots(attributes)
-		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
+		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheat(player, "Slots"))
 		-- The tutorial's shop lesson puts its trap in a new slot (LoadoutService.give), replacing nothing.
 		local replaced = if staged then nil else LoadoutRules.replacedSlot(slots, open)
 		-- A weapon goes in hand, replacing the one held.
@@ -580,7 +580,7 @@ function ShopMenu.start()
 		local attributes = player:GetAttributes()
 		local offer = ShopRules.readOffers(attributes)[index]
 		local slots = LoadoutRules.readSlots(attributes)
-		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
+		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheat(player, "Slots"))
 		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
 		local problem = ShopRules.rentProblem(offer, slots, slot, open, coins)
 		if problem == "Sold" or not offer then
@@ -645,7 +645,7 @@ function ShopMenu.start()
 	end)
 	local function swapCostNow(): number
 		local wave = state:GetAttribute(MatchRules.ATTR.Wave)
-		return if free or TestRules.cheating(player)
+		return if free or TestRules.cheat(player, "Swaps")
 			then 0
 			else LoadoutRules.swapCost(if typeof(wave) == "number" then wave else 0)
 	end
@@ -1205,7 +1205,7 @@ function ShopMenu.start()
 		local slots = LoadoutRules.readSlots(attributes)
 		local offers = ShopRules.readOffers(attributes)
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
-		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheating(player))
+		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheat(player, "Slots"))
 		if renting and not offers[renting] then
 			renting = nil
 		end

@@ -1,6 +1,6 @@
 --!strict
--- The Testing Range menu (MatchRules.ATTR.Sandbox only: the Testing Range and the Studio sandbox), titled TESTING
--- RANGE: a TESTING button under the top right bar opens it, full-screen and phone-first (Ui.fullScreen, the shop's size), tabs in the
+-- The Testing menu (MatchRules.ATTR.Sandbox: the Testing Range and the Studio sandbox; or cheat mode), titled TESTING
+-- RANGE in the range, else TESTING: a TESTING button under the top right bar opens it, full-screen and phone-first (Ui.fullScreen, the shop's size), tabs in the
 -- header row left of the X. Dummies: picked chips for the lane (in the range: 1 to RangeLanes, or All; in the
 -- Studio sandbox how many instead: 1, 5 or 10), the armor worn (with the Armor icon), Elite, the aura (the Aura
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
@@ -19,6 +19,12 @@
 -- sending from the portal): every weapon and trap thread that fits the held weapon and the traps in the slots and
 -- the Boons (PerkRules.isBoon), a tap adding or removing one (RequestRangePerk in the range, else RequestCheatPerk;
 -- PerkRules.toggle); cheat mode outside the range also stacks the team's Dares there (RequestCheatDare).
+-- Cheats (cheat mode, not the sandbox, which has them all): a box per switch (TestRules.FLAGS: open slots, free
+-- swaps, every form; RequestTestTool flips it) and a button topping coins up to Config.SANDBOX_COINS.
+-- Cosmetics (cheat mode): wear any theme (every piece), confetti, Core skin, skin of the held weapon and the slotted
+-- traps, emote (onto the wheel) or title for this session, owned or not, never saved; Back to my own ends it
+-- (RequestCheatCosmetic). Worn ones are green.
+-- Tabs that don't show leave no gap, and the shown ones narrow to fit beside the X.
 -- Held or hovered (IconTips), every pick says what it is in numbers (user 2026-11-15: more useful for testing): an
 -- enemy's base stats and traits, a boss's attacks and Mini, armor, Elite, an aura's effects, a pack, a Dare's or
 -- thread's rows (PerkRows), a form level and a pay stage.
@@ -30,6 +36,7 @@ local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
@@ -41,6 +48,7 @@ local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
+local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -78,6 +86,11 @@ local DARE_CHIP = 176
 local LEVEL_CHIP = 100
 -- The Stats tab: a pay stage's chip, and the waves whose clear pay it shows.
 local PAY_CHIP = 56
+-- The Cheats tab: the coins button. The Cosmetics tab: a cosmetic's chip, a title's, Back to my own's.
+local COINS_CHIP = 260
+local COSMETIC_CHIP = 196
+local TITLE_CHIP = 236
+local RESET_COSMETICS_CHIP = 180
 local PAY_WAVES = { 5, 10, 15 }
 -- How long Go to waits for the character to arrive before turning the camera, in seconds.
 local GO_TO_WAIT = 2
@@ -209,6 +222,8 @@ function SandboxMenu.start()
 	local spawn = Remotes.get("RequestSandboxSpawn")
 	local setDummy = Remotes.get("RequestRangeDummy")
 	local inRange = state:GetAttribute(ATTR.Range) == true
+	-- Set before the state folder replicates.
+	local sandbox = state:GetAttribute(ATTR.Sandbox) == true
 	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
 	local dareIds = RangeRules.dareIds()
 
@@ -229,7 +244,7 @@ function SandboxMenu.start()
 
 	local screen = Ui.screen("SandboxMenu", ORDER)
 	screen.Enabled = false
-	local panel = Ui.menu(screen, "Sandbox", "TESTING RANGE")
+	local panel = Ui.menu(screen, "Sandbox", if inRange then "TESTING RANGE" else "TESTING")
 	Ui.scaled(panel)
 	local close = Ui.closeButton(panel)
 
@@ -240,8 +255,6 @@ function SandboxMenu.start()
 	local tabs: { Tab } = {}
 	local function addTab(name: string): Tab
 		local button = Ui.button(panel, `{name}Tab`, name)
-		button.Position = UDim2.fromOffset(Ui.PAD + #tabs * (TAB_WIDTH + Ui.GAP), Ui.PAD)
-		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 		local list = Ui.scroller(panel, `{name}List`)
 		list.Position = UDim2.fromOffset(0, Ui.HEADER)
 		local tab: Tab = { button = button, list = list, groups = {} }
@@ -706,11 +719,73 @@ function SandboxMenu.start()
 	if threads then
 		threads.button.Visible = inRange
 	end
+	-- Cheat mode's, shown only under it; Cheats not in the sandbox.
+	local cheats: Tab? = if Config.TEST_BUILD and not sandbox then addTab("Cheats") else nil
+	if cheats then
+		cheats.button.Visible = false
+		local remote = Remotes.get("RequestTestTool")
+		local group = addGroup(cheats, "CHEATS · each one on its own, all off with cheat mode")
+		for _, flag in TestRules.FLAGS do
+			local id = TestRules.flagId(flag)
+			local check = Ui.check(cheats.list, id, TestRules.FLAG_TEXT[flag], "Body")
+			wide[check.button] = ROW
+			table.insert(group.items, check.button)
+			local function refresh()
+				check.set(player:GetAttribute(id) == true)
+			end
+			player:GetAttributeChangedSignal(id):Connect(refresh)
+			refresh()
+			check.button.Activated:Connect(function()
+				remote:FireServer(id)
+			end)
+		end
+		local note =
+			Ui.label(cheats.list, "Note", "A loadout changed with Open slots or Every form on isn't saved.", "Small")
+		note.TextXAlignment = Enum.TextXAlignment.Left
+		wide[note] = STATS_LINE
+		table.insert(group.items, note)
+		local top = `Coins · top up to {CosmeticRules.formatCount(Config.SANDBOX_COINS)}`
+		chip(group, "Coins", top, COINS_CHIP).Activated:Connect(function()
+			remote:FireServer(TestRules.COINS)
+			Ui.toast(top, COLOR.Good)
+		end)
+	end
+	local cosmetics: Tab? = if Config.TEST_BUILD then addTab("Cosmetics") else nil
+	if cosmetics then
+		cosmetics.button.Visible = false
+	end
+
+	-- The shown tabs' buttons left to right, narrower when they'd run into the X.
+	local function placeTabs(panelWidth: number)
+		local shown: { Tab } = {}
+		for _, tab in tabs do
+			if tab.button.Visible then
+				table.insert(shown, tab)
+			end
+		end
+		local room = panelWidth - 2 * Ui.PAD - Ui.TOUCH - Ui.GAP
+		local width = math.min(TAB_WIDTH, math.floor((room + Ui.GAP) / math.max(#shown, 1)) - Ui.GAP)
+		for at, tab in shown do
+			tab.button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (width + Ui.GAP), Ui.PAD)
+			tab.button.Size = UDim2.fromOffset(width, Ui.TOUCH)
+		end
+	end
+	-- Empties a tab rebuilt as what it shows changes.
+	local function clearTab(tab: Tab)
+		for _, group in tab.groups do
+			group.title:Destroy()
+			for _, item in group.items do
+				item:Destroy()
+			end
+		end
+		tab.groups = {}
+	end
 
 	-- Lays it out `size` panel pixels big.
 	local laidOut = LoadoutMenu.SIZE
 	local function layout(size: Vector2)
 		laidOut = size
+		placeTabs(size.X)
 		-- Room on the right for the scroll bar.
 		local width = size.X - Ui.PAD
 		for _, tab in tabs do
@@ -760,13 +835,7 @@ function SandboxMenu.start()
 			return
 		end
 		threadsShown = now
-		for _, group in tab.groups do
-			group.title:Destroy()
-			for _, item in group.items do
-				item:Destroy()
-			end
-		end
-		tab.groups = {}
+		clearTab(tab)
 		local set = PerkRules.decodeSet(perks)
 		local function add(text: string, cards: { Types.PerkCard })
 			if #cards == 0 then
@@ -832,6 +901,94 @@ function SandboxMenu.start()
 		layout(laidOut)
 	end
 
+	-- Rebuilds the Cosmetics tab when the weapon, the slots or what's owned or worn changed.
+	local cosmeticsShown = ""
+	local themes: { string } = {}
+	for theme in Config.COSMETIC_THEMES do
+		table.insert(themes, theme)
+	end
+	table.sort(themes, function(a, b)
+		return Config.COSMETIC_THEMES[a].order < Config.COSMETIC_THEMES[b].order
+	end)
+	local function refreshCosmetics(tab: Tab)
+		local attributes = player:GetAttributes()
+		local forms: { string } = {}
+		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+		if weapon then
+			table.insert(forms, weapon)
+		end
+		local slots = LoadoutRules.readSlots(attributes)
+		for index = 1, Config.LOADOUT_SLOTS do
+			local form = slots[index]
+			if form then
+				table.insert(forms, form)
+			end
+		end
+		local owned = attributes[CosmeticRules.ATTR.Owned]
+		local equipped = attributes[CosmeticRules.ATTR.Equipped]
+		local title = attributes[TitleRules.ATTR.Equipped]
+		local now = `{table.concat(forms, ",")}|{owned}|{equipped}|{title}`
+		if now == cosmeticsShown then
+			return
+		end
+		cosmeticsShown = now
+		clearTab(tab)
+		local remote = Remotes.get("RequestCheatCosmetic")
+		local worn = CosmeticRules.decodeEquipped(equipped)
+		local have = CosmeticRules.decodeOwned(owned)
+		local function add(group: Group, name: string, what: string, text: string, width: number, on: boolean)
+			local button = chip(group, name, text, width)
+			if on then
+				Ui.paint(button, COLOR.Good)
+				Ui.highlight(button, true)
+			end
+			button.Activated:Connect(function()
+				remote:FireServer(what)
+			end)
+		end
+		local function addKind(text: string, keep: (Types.Cosmetic) -> boolean)
+			local group: Group? = nil
+			for _, id in CosmeticRules.IDS do
+				local cosmetic = Config.COSMETICS[id]
+				if keep(cosmetic) then
+					local into = group or addGroup(tab, text)
+					group = into
+					local on = if cosmetic.kind == "Emote"
+						then table.find(have, id) ~= nil
+						else worn[CosmeticRules.slotOf(id) or ""] == id
+					add(into, id, id, cosmetic.name, COSMETIC_CHIP, on)
+				end
+			end
+		end
+		local top = addGroup(tab, "COSMETICS · this session only, never saved · placed traps keep their skin")
+		add(top, "Reset", "", "Back to my own", RESET_COSMETICS_CHIP, false)
+		local themeGroup = addGroup(tab, "THEMES · every piece")
+		for _, theme in themes do
+			add(themeGroup, theme, TestRules.THEME .. theme, Config.COSMETIC_THEMES[theme].name, COSMETIC_CHIP, false)
+		end
+		for _, form in forms do
+			local weaponStats = (Config.WEAPONS :: any)[form]
+			local name = if weaponStats then weaponStats.displayName else (Config.DEFENSES :: any)[form].displayName
+			addKind(`SKINS · {name}`, function(cosmetic)
+				return cosmetic.form == form
+			end)
+		end
+		addKind("CONFETTI", function(cosmetic)
+			return cosmetic.kind == "Confetti"
+		end)
+		addKind("CORE SKINS", function(cosmetic)
+			return cosmetic.kind == "CoreSkin"
+		end)
+		addKind("EMOTES · onto your emote wheel", function(cosmetic)
+			return cosmetic.kind == "Emote"
+		end)
+		local titles = addGroup(tab, "TITLES")
+		for _, id in TitleRules.IDS do
+			add(titles, id, TestRules.TITLE .. id, Config.TITLES[id], TITLE_CHIP, title == id)
+		end
+		layout(laidOut)
+	end
+
 	layout(LoadoutMenu.SIZE)
 	Ui.fullScreen(panel, layout, LoadoutMenu.SIZE)
 	for at, tab in tabs do
@@ -870,11 +1027,22 @@ function SandboxMenu.start()
 		setOpen(not screen.Enabled)
 	end)
 
+	-- Shows or hides `tab`'s button; the Dummies tab takes over from a hidden one.
+	local function setTabShown(tab: Tab, on: boolean)
+		if tab.button.Visible ~= on then
+			tab.button.Visible = on
+			if not on and tab.list.Visible then
+				showTab(1)
+			end
+			placeTabs(laidOut.X)
+		end
+	end
+
 	screen.Parent = player:WaitForChild("PlayerGui")
 	RunService.Heartbeat:Connect(function()
 		local phase = state:GetAttribute(ATTR.Phase)
 		local cheating = TestRules.cheating(player)
-		local shown = (state:GetAttribute(ATTR.Sandbox) == true or cheating)
+		local shown = (sandbox or cheating)
 			and player:GetAttribute(ATTR.InMatch) == true
 			and (phase == "Build" or phase == "Combat")
 		button.Visible = shown
@@ -889,11 +1057,18 @@ function SandboxMenu.start()
 		end
 		if threads then
 			local open = cheating or inRange
-			threads.button.Visible = open
-			if not open and threads.list.Visible then
-				showTab(1)
-			elseif open and screen.Enabled then
+			setTabShown(threads, open)
+			if open and screen.Enabled then
 				refreshThreads(threads)
+			end
+		end
+		if cheats then
+			setTabShown(cheats, cheating)
+		end
+		if cosmetics then
+			setTabShown(cosmetics, cheating)
+			if cheating and screen.Enabled then
+				refreshCosmetics(cosmetics)
 			end
 		end
 		if statsText and screen.Enabled then

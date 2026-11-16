@@ -7,7 +7,9 @@
 -- equipped cosmetic no longer owned is taken off. RequestEquipCosmetic (lobby only) fills or empties a slot;
 -- RequestBuyCosmetic (lobby only) prompts a theme product (CosmeticRules.PRODUCTS) not fully owned, granted into
 -- `cosmetics`. `skin` and `equipped` read them on the server (the match's weapons, defenses and Core).
+-- Test builds' cheat mode (TestTools) wears cosmetics for the session over them (`try`): mirrored, never saved.
 -- Studio: ServerStorage.DebugCosmetic (player, slot, id) saves `id` as owned and equips it ("" empties the slot).
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -25,6 +27,9 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 local Cosmetics = {}
 
 local listeners: { (Player) -> () } = {}
+-- Cheat mode's session cosmetics (`try`): shown as owned (emotes go on the wheel) and worn over the saved ones.
+type Trial = { owned: { string }, worn: { [string]: string } }
+local trials: { [Player]: Trial } = {}
 
 local function starsOf(data: ProfileSchema.Data): { [string]: number }
 	local stars = {}
@@ -97,6 +102,19 @@ function Cosmetics.mirror(player: Player, data: ProfileSchema.Data)
 		end
 	end
 	data.equipped = kept
+	local trial = trials[player]
+	if trial then
+		owned = table.clone(owned)
+		for _, id in trial.owned do
+			if not table.find(owned, id) then
+				table.insert(owned, id)
+			end
+		end
+		worn = table.clone(worn)
+		for slot, id in trial.worn do
+			worn[slot] = id
+		end
+	end
 	player:SetAttribute(CosmeticRules.ATTR.Owned, CosmeticRules.encodeOwned(owned))
 	player:SetAttribute(CosmeticRules.ATTR.Equipped, CosmeticRules.encodeEquipped(worn))
 	for _, listener in listeners do
@@ -117,6 +135,30 @@ function Cosmetics.equip(player: Player, slot: string, id: string): boolean
 	end
 	Cosmetics.mirror(player, data)
 	return true
+end
+
+-- Test builds' cheat mode: `player` wears cosmetics `ids` (known CosmeticIds) for this session, owned or not, on top
+-- of earlier tries; emotes go on the wheel. Nothing is saved. nil goes back to what they own and wear.
+function Cosmetics.try(player: Player, ids: { string }?)
+	local data = Profiles.get(player)
+	if not ids then
+		trials[player] = nil
+	else
+		local trial = trials[player] or { owned = {}, worn = {} }
+		trials[player] = trial
+		for _, id in ids do
+			if CosmeticRules.get(id) and not table.find(trial.owned, id) then
+				table.insert(trial.owned, id)
+			end
+			local slot = CosmeticRules.slotOf(id)
+			if slot then
+				trial.worn[slot] = id
+			end
+		end
+	end
+	if data then
+		Cosmetics.mirror(player, data)
+	end
 end
 
 -- The cosmetic `player` wears in `slot` (nil for none or no profile).
@@ -142,6 +184,9 @@ function Cosmetics.start(allowEquip: boolean)
 			return grantProduct(player, key)
 		end)
 	end
+	Players.PlayerRemoving:Connect(function(player)
+		trials[player] = nil
+	end)
 	Profiles.onLoaded(function(player, data)
 		Cosmetics.mirror(player, data)
 		local function remirror()
