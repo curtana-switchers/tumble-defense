@@ -278,8 +278,10 @@ end
 local atStall: (player: Player) -> boolean = function()
 	return false
 end
-function ShopService.atStall(player: Player): boolean
-	return atStall(player)
+-- True when `player` may shop now anywhere: the Loadout tab's unlocks, which C opens away from a stall too
+-- (user 2026-11-16). False before `start`.
+local shopTime: (player: Player) -> boolean = function(_player: Player)
+	return false
 end
 
 -- `canShop(player)` says whether a player may shop right now (build time or combat, in the match); `stalls` are the shop
@@ -292,6 +294,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 	coreHurt = function()
 		return run.coreHp() < run.coreMaxHp()
 	end
+	shopTime = canShop
 	atStall = function(player: Player): boolean
 		local position = PlayerService.position(player)
 		if not position or not canShop(player) then
@@ -356,17 +359,17 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			if shops[player] and atStall(player) and stagedBuy and stagedBuy(player, id :: string) then
 				return
 			end
-			if shops[player] and sellsUnlocks() and atStall(player) and Unlocks.unlock(player, id :: string) then
+			if shops[player] and sellsUnlocks() and shopTime(player) and Unlocks.unlock(player, id :: string) then
 				LoadoutService.equipBought(player, id :: string, slot :: number?)
 			end
 		end
 	)
-	-- Robux unlocks sell where Cog ones do (a stall, where the match sells unlocks).
+	-- Robux unlocks sell where Cog ones do (the shop's Loadout tab, where the match sells unlocks).
 	RobuxUnlocks.allow(function(player, id)
 		return shops[player] ~= nil
 			and sellsUnlocks()
 			and not competitive()
-			and atStall(player)
+			and shopTime(player)
 			and table.find(ShopRules.UNLOCKABLE, id) ~= nil
 	end)
 	-- Bought there, it goes in the loadout as a Cog unlock does.
@@ -425,7 +428,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 
 	-- The Starter Pack sells there too, its forms into the loadout the same way.
 	StarterPack.allow(function(player)
-		return shops[player] ~= nil and sellsUnlocks() and not competitive() and atStall(player)
+		return shops[player] ~= nil and sellsUnlocks() and not competitive() and shopTime(player)
 	end)
 	StarterPack.onBought(function(player, forms)
 		if shops[player] and sellsUnlocks() and not competitive() then

@@ -42,7 +42,7 @@ local INFO: { [string]: Info } = {
 	Stop = { name = "Stop", text = "Stops attacks, spells and bow shots" },
 	-- Shop.
 	Place = { name = "Place", text = "What a trap costs each time you place it; traps placed" },
-	Swap = { name = "Swap", text = "Change a loadout slot at the shop stall" },
+	Swap = { name = "Swap", text = "Change a loadout slot in the build phase" },
 	Preview = { name = "Rental", text = "A trap you don't own, rented for this run" },
 	Dice = { name = "Reroll", text = "New offers in the shop" },
 	Draught = { name = "Healing Draught", text = "A potion for your tray: restores HP" },

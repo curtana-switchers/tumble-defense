@@ -1288,8 +1288,8 @@ function MatchService.start(setup: Types.MatchSetup)
 			return match.wave
 		end,
 	}, state)
-	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's loadout menu works
-	-- anywhere, for free, and so does the Practice Yard's, which saves them like the lobby's.
+	-- Swaps happen in the shop's Loadout tab, which C opens anywhere (user 2026-11-16: was at a stall only); the
+	-- sandbox's loadout menu is free, and so is the Practice Yard's, which saves them like the lobby's.
 	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
 	-- A Challenge's loadout is its own: no swaps (but with cheat mode's free swaps), nothing saved.
 	LoadoutService.start(
@@ -1297,7 +1297,6 @@ function MatchService.start(setup: Types.MatchSetup)
 			return match.phase == "Build"
 				and canBuild(player)
 				and (challenge == nil or TestRules.cheat(player, "Swaps"))
-				and (sandbox or practice or TestRules.cheat(player, "Swaps") or ShopService.atStall(player))
 		end,
 		function()
 			return match.wave

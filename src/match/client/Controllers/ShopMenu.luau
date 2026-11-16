@@ -1,8 +1,8 @@
 --!strict
 -- The shop menu (phone-first), over the HUD (Ui.fullScreen) at the loadout menu's width (LoadoutMenu.WIDE) and only as tall as its content, opened at a shop stall: its prompt
 -- (Components/ShopStall) opens the Offers tab, C or the trap bar's weapon slot (BuildController, `toggleLoadout`)
--- the Loadout tab, and only near a stall (`addStall`, Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout
--- tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
+-- the Loadout tab (anywhere: away from a stall it's the Loadout tab alone), and the rest only near a stall (`addStall`,
+-- Config.SHOP_RANGE), all run (MatchRules.isShopTime; the Loadout tab's swaps in the build phase only). The header holds the tabs as icons (a tip names each on a hold or hover),
 -- on the Loadout tab its subtabs after them (LoadoutSwap.placeKinds), the player's Cogs and coins and the X; under
 -- it the loadout bar (LoadoutBar) is a block of slots on the left (user 2026-11-15: phones gave the grid no room)
 -- showing the slots the tab can change (`blockShows`: the weapon over the traps on Offers and Deals, the traps on
@@ -365,8 +365,9 @@ function ShopMenu.close()
 	CameraController.setMenuOpen("Shop", false)
 end
 
--- Opens the menu at stall marker `at` on tab `which`, closing the loadout menu.
-function ShopMenu.open(at: BasePart, which: Tab)
+-- Opens the menu at stall marker `at` on tab `which`, closing the loadout menu. `at` nil (C away from every
+-- stall, user 2026-11-16): the Loadout tab alone, for the build phase; the other tabs need a stall.
+function ShopMenu.open(at: BasePart?, which: Tab)
 	if not gui then
 		return
 	end
@@ -389,8 +390,8 @@ function ShopMenu.open(at: BasePart, which: Tab)
 	end
 end
 
--- C and the trap bar's weapon slot: the Loadout tab at the nearest stall in range (a toast says to go there when
--- none is), the Loadout tab from the Offers tab, or closed from the Loadout tab.
+-- C and the trap bar's weapon slot: the Loadout tab, at the nearest stall in range or (none) on its own; the
+-- Loadout tab from the Offers tab, or closed from the Loadout tab.
 function ShopMenu.toggleLoadout()
 	if ShopMenu.isOpen() then
 		if tab == "Loadout" then
@@ -414,12 +415,7 @@ function ShopMenu.toggleLoadout()
 			end
 		end
 	end
-	if nearest then
-		ShopMenu.open(nearest, "Loadout")
-	else
-		Ui.toast("Swap your loadout at the shop stall")
-		Sounds.play("PlaceDenied")
-	end
+	ShopMenu.open(nearest, "Loadout")
 end
 
 -- Builds the menu, closed. Call once.
@@ -466,6 +462,10 @@ function ShopMenu.start()
 		end, true)
 		button.Activated:Connect(function()
 			if name == "Loadout" and not swapTime() then
+				return
+			elseif name ~= "Loadout" and not stall then
+				Ui.toast("Walk to the shop stall to shop")
+				Sounds.play("PlaceDenied")
 				return
 			end
 			showTab(name)
@@ -1250,12 +1250,12 @@ function ShopMenu.start()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		local near = stall ~= nil
-			and root ~= nil
-			and root:IsA("BasePart")
-			and (root.Position - stall.Position).Magnitude <= Config.SHOP_RANGE
-		local alive = humanoid ~= nil and humanoid.Health > 0
 		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
+		-- Opened away from a stall (C), it lasts the build phase.
+		local near = if stall
+			then root ~= nil and root:IsA("BasePart") and (root.Position - stall.Position).Magnitude <= Config.SHOP_RANGE
+			else phase == "Build"
+		local alive = humanoid ~= nil and humanoid.Health > 0
 		local shopping = MatchRules.isShopTime(phase) and player:GetAttribute(MatchRules.ATTR.InMatch) == true
 		if not near or not alive or not shopping or LoadoutMenu.isOpen() then
 			ShopMenu.close()

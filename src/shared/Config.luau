@@ -1096,7 +1096,7 @@ Config.SELL_REFUND = 0.75
 Config.BUILD_RANGE = 60
 Config.MANAGE_ATTACK_PAUSE = 1
 
--- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells (2 for every form but the four
+-- Defenses (Types.DefenseStats, DefenseRules). Footprints are `size` x `size` cells (2 for every form but the Barricade and the four
 -- auras since 0.9.40.0, user 2026-11-16; models drawn at 1x1 grow, DefenseModel); `reach` = how far their effect
 -- reaches sideways from the footprint's middle, in studs. `upgrades` = tiers I-III (UpgradeRules): each
 -- one's cost and the stats it changes. `starter` = in the starter pool (LoadoutRules), else locked until unlocked.
@@ -1115,8 +1115,8 @@ Config.DEFENSES = {
 		surfaces = { "Floor" },
 		kind = "Block",
 		element = "Physical",
-		cost = 40, -- 20 until 0.9.40.0 (2x2: closing a gap costs what it did)
-		size = 2,
+		cost = 20, -- 40 while it was 2x2 (0.9.40.0-0.9.44.3); 1x1 again (user 2026-11-16)
+		size = 1,
 		height = 4,
 		reach = 0,
 		color = Color3.fromRGB(160, 110, 60),
@@ -5022,8 +5022,8 @@ Config.GOODS = table.freeze((function()
 			color = Color3.fromRGB(196, 140, 84),
 			cost = 60,
 			cogs = 60,
-			barricades = 3, -- 5 until 0.9.40.0 (Barricades went 2x2 and 40 coins)
-			text = "Your next 3 Barricades are free",
+			barricades = 5, -- 3 while Barricades were 2x2 (0.9.40.0-0.9.44.3)
+			text = "Your next 5 Barricades are free",
 		},
 		BarricadeCrate = {
 			displayName = "Barricade Crate",
@@ -5033,8 +5033,8 @@ Config.GOODS = table.freeze((function()
 			color = Color3.fromRGB(196, 140, 84),
 			cost = 110,
 			cogs = 110,
-			barricades = 6, -- 12 until 0.9.40.0
-			text = "Your next 6 Barricades are free",
+			barricades = 12, -- 6 while Barricades were 2x2 (0.9.40.0-0.9.44.3)
+			text = "Your next 12 Barricades are free",
 		},
 		AutoRepair = {
 			displayName = "Auto Repair",

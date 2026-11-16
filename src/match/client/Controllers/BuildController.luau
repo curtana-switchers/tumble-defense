@@ -1,6 +1,6 @@
 --!strict
 -- In the build phase, the build menu and placement (the coin counter is MatchHud's). Aiming always uses the
--- crosshair at screen center. C opens the shop's Loadout tab at a stall (ShopMenu:
+-- crosshair at screen center. C opens the shop's Loadout tab, anywhere (ShopMenu:
 -- weapon and starter traps, LoadoutRules.swapCost); in the Studio sandbox they open the loadout menu instead
 -- (LoadoutMenu, every weapon and trap) and free the cursor (CameraController.setMenuOpen); C again, its Close
 -- button, leaving the build phase or another menu closing it (ShopMenu) closes it. While it or the shop is open,
