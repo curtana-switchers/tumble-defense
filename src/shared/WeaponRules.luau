@@ -227,12 +227,19 @@ function WeaponRules.forwardAim(facing: Vector3, toTarget: Vector3, maxYaw: numb
 end
 
 -- Of `targets` (body centers and radii), the index of the one nearest `origin` across the ground with some of its
--- body within `reach` studs, or nil.
-function WeaponRules.nearest(origin: Vector3, targets: { { center: Vector3, radius: number } }, reach: number): number?
+-- body within `reach` studs, or nil. `aimed` (the one under the crosshair, as in WeaponRules.assist) wins when in reach.
+function WeaponRules.nearest(
+	origin: Vector3,
+	targets: { { center: Vector3, radius: number } },
+	reach: number,
+	aimed: number?
+): number?
 	local best: number?, bestGap = nil, math.huge
 	for index, target in targets do
 		local gap = Vector3.new(target.center.X - origin.X, 0, target.center.Z - origin.Z).Magnitude - target.radius
-		if gap <= reach and gap < bestGap then
+		if gap <= reach and index == aimed then
+			return index
+		elseif gap <= reach and gap < bestGap then
 			best, bestGap = index, gap
 		end
 	end
@@ -253,7 +260,9 @@ end
 -- `reach` studs (plus its radius) and with some of its body at most Config.AIM_ASSIST_MAX_YAW from `facing`.
 -- A body the line already touches, or touching the player's, counts as 0 degrees off. With `level` (melee), or
 -- for a body within Config.AIM_ASSIST_NEAR studs across the ground, only the angle across the ground counts: up
--- close the drop from the shoulders to a short enemy is geometry, not aim.
+-- close the drop from the shoulders to a short enemy is geometry, not aim. `aimed`, the index of the enemy under
+-- the crosshair, wins whenever it is within reach and yaw (user 2026-11-16: a nearer enemy also on the line, or
+-- touching the player, took the shot from the one aimed at); with none, or it out of reach, the nearest-line pick.
 function WeaponRules.assist(
 	origin: Vector3,
 	facing: Vector3,
@@ -261,7 +270,8 @@ function WeaponRules.assist(
 	targets: { { center: Vector3, radius: number } },
 	reach: number,
 	touch: boolean,
-	level: boolean
+	level: boolean,
+	aimed: number?
 ): number?
 	local line = wanted - origin
 	local front = Vector3.new(facing.X, 0, facing.Z)
@@ -292,6 +302,9 @@ function WeaponRules.assist(
 		local bearing = if across.Magnitude > 1e-3 then angleBetween(across, front) else 0
 		if bearing - slackOf(target.radius, across.Magnitude) > maxYaw then
 			continue
+		end
+		if i == aimed then
+			return i
 		end
 		local angle = if distance > 1e-3 then angleBetween(offset, if flat then flatLine else line) else 0
 		-- A body touching the player's is always on target.

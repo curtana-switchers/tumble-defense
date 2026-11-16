@@ -3,7 +3,7 @@
 -- differs comes in `Options`), plus, given a `healthSpot` (MatchHud.healthSpot), the HP bar with the player's name
 -- over it, respawn countdown and the cursor key hint (CameraController.cursorHint).
 -- Left mouse attacks (not while `blocked`: placing a defense or in the shop) where the character faces, pitched toward the crosshair and
--- turned toward the enemy nearest it by aim assist (WeaponRules.assist, more on touch screens):
+-- turned by aim assist toward the enemy under it, else the one nearest it (WeaponRules.assist, more on touch screens):
 -- a tap is one attack (buffered if the last one isn't done), holding repeats at the form's interval, releasing
 -- starts no new one (WeaponRules.wantsAttack). On touch screens the Attack pad does the same; dragging on it
 -- turns the camera. The client only sends the aim direction and where it attacked from (RequestAttack);
@@ -155,23 +155,24 @@ local function enemyBodies(): { Body }
 	return result
 end
 
--- Where a screen ray first meets an enemy or the arena, up to `range` studs from the camera.
--- `fromCamera` goes through the parts ViewGhost has faded.
-local function aimPoint(ray: Ray, character: Model, range: number, fromCamera: boolean?): Vector3
+-- Where a screen ray first meets an enemy or the arena, up to `range` studs from the camera, and the enemy it
+-- met there, if any. `fromCamera` goes through the parts ViewGhost has faded.
+local function aimPoint(ray: Ray, character: Model, range: number, fromCamera: boolean?): (Vector3, Instance?)
 	local direction = ray.Direction.Unit
 	local params = arenaParams(character)
 	local result = if fromCamera
 		then ViewGhost.cast(ray.Origin, direction * range, params)
 		else workspace:Raycast(ray.Origin, direction * range, params)
 	local nearest = if result then (result.Position - ray.Origin).Magnitude else range
+	local met: Instance? = nil
 	-- Enemy visuals ignore queries, so test their bodies directly.
 	for _, body in enemyBodies() do
 		local distance = WeaponRules.raySphere(ray.Origin, direction, body.part.Position, body.radius)
 		if distance and distance < nearest then
-			nearest = distance
+			nearest, met = distance, body.model
 		end
 	end
-	return ray.Origin + direction * nearest
+	return ray.Origin + direction * nearest, met
 end
 
 -- Characters whose thrown weapon is out; the LocalPlayer throws again only once theirs is back.
@@ -819,8 +820,8 @@ function WeaponController.start(options: Options)
 
 	-- The unit aim from the shoulders, forward and pitched toward what is under the crosshair
 	-- (WeaponRules.forwardAim), level when `level`, and the first thing that aim meets within `range`. Aim assist
-	-- turns it toward the enemy in sight nearest the crosshair line within `reach` (WeaponRules.assist), returned
-	-- third. CameraController keeps the character facing the camera. `lead` moves the shoulders to where they will be
+	-- turns it toward the enemy under the crosshair, else the one in sight nearest the crosshair line, within
+	-- `reach` (WeaponRules.assist), returned third. CameraController keeps the character facing the camera. `lead` moves the shoulders to where they will be
 	-- when the strike leaves (a throw, missile or arrow flies from there, so aiming from the click's spot missed
 	-- close enemies while strafing: playtest 2026-11-05).
 	local function takeAim(
@@ -836,25 +837,30 @@ function WeaponController.start(options: Options)
 		local ray = camera:ViewportPointToRay(center.X, center.Y)
 		local origin = WeaponRules.aimOrigin(root.Position) + lead
 		-- The Studio inspect camera can look from anywhere, so attacks go where the body faces.
-		local target = if player:GetAttribute("InspectCamera") == true
-			then origin + root.CFrame.LookVector * range
-			else aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude, true)
+		local target, under = origin + root.CFrame.LookVector * range, nil
+		if player:GetAttribute("InspectCamera") ~= true then
+			target, under = aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude, true)
+		end
 		local params = arenaParams(character)
 		local targets, parts = {}, {}
+		local aimed: number? = nil -- the enemy under the crosshair, among those in sight
 		for _, body in enemyBodies() do
 			local offset = body.part.Position - origin
 			local wall = workspace:Raycast(origin, offset, params)
 			if not wall or wall.Distance >= offset.Magnitude - body.radius then
 				table.insert(targets, { center = body.part.Position, radius = body.radius })
 				table.insert(parts, body.part)
+				if under and body.model == under then
+					aimed = #targets
+				end
 			end
 		end
 		local facing = root.CFrame.LookVector
-		local pick = WeaponRules.assist(origin, facing, target, targets, reach, Ui.touchOnly(), level)
-		-- The tutorial's hook (AnyWay): the nearest enemy in reach, whichever way it is.
+		local pick = WeaponRules.assist(origin, facing, target, targets, reach, Ui.touchOnly(), level, aimed)
+		-- The tutorial's hook (AnyWay): the aimed enemy, else the nearest, in reach whichever way it is.
 		local anyWay = player:GetAttribute(WeaponRules.ATTR.AnyWay) == true
 		if anyWay then
-			pick = WeaponRules.nearest(origin, targets, reach) or pick
+			pick = WeaponRules.nearest(origin, targets, reach, aimed) or pick
 		end
 		local aim = if pick
 			then WeaponRules.forwardAim(
@@ -874,7 +880,8 @@ function WeaponController.start(options: Options)
 				table.insert(seen, `{body.model.Name} {body.part.Position}`)
 			end
 			print(
-				`[DebugAim] origin {origin} facing {facing} crosshair on {target} in sight {#targets}/{#seen}`,
+				`[DebugAim] origin {origin} facing {facing} crosshair on {target} ({if under then under.Name else "-"},`,
+				`aimed {aimed or "-"}) in sight {#targets}/{#seen}`,
 				`pick {if picked then picked.part.Parent and picked.part.Parent.Name else "-"} aim {aim}`,
 				table.concat(seen, "; ")
 			)
