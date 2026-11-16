@@ -1089,7 +1089,7 @@ Config.SUB_CORE = table.freeze({ hp = 6000, reach = 1.5, extra = 0.5, extraHp = 
 -- Starting coins in the Studio sandbox (MatchRules.ATTR.Sandbox), enough to buy and upgrade anything.
 Config.SANDBOX_COINS = 100000
 -- The most ordinary enemies alive at once in a wave (MatchService); the rest of the wave waits for room.
-Config.MAX_LIVE_ENEMIES = 100
+Config.MAX_LIVE_ENEMIES = 60
 -- The most enemies one press of the Sandbox menu's Dummies tab sends (RequestSandboxSpawn).
 Config.SANDBOX_SPAWN_MAX = 10
 Config.SELL_REFUND = 0.75

@@ -45,6 +45,7 @@ local Elevator = require(ReplicatedStorage.Shared.Elevator)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local UiSounds = require(ReplicatedStorage.Shared.UiSounds)
+local LowLighting = require(ReplicatedStorage.Shared.LowLighting)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Music = require(ReplicatedStorage.Shared.Music)
@@ -131,6 +132,8 @@ workspace:GetAttributeChangedSignal(VariantRules.ATTR.weather):Connect(updateMus
 -- Trees, birds and leaves around each arena, with a grass field under its walls, in the variant's season and the
 -- map's scenery style (Cathedral Gardens' spooky wood).
 local arenas = workspace:WaitForChild("Arenas")
+-- Low detail: no sun shadows.
+LowLighting.start()
 local function decorate(arena: Instance)
 	if arena:IsA("Model") then
 		task.defer(function()
