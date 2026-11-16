@@ -2985,6 +2985,33 @@ Config.TUTORIAL_CARDS = table.freeze({
 	OrcShaman = { icon = "Caster", text = "New: Orc Shamans · they cast spells" },
 	Elite = { icon = "Elite", text = "New: Elites · bigger and tougher, each with a trait" },
 } :: { [string]: Types.TutorialCard })
+-- Game tips (DESIGN: Game tips, TipRules, TipService; user 2026-11-15; texts and numbers provisional): one icon card
+-- at most per build phase for what the last wave showed, and one on a lost run's end screen. `tips` are each tip's
+-- icon and text; `coins` the unspent coins at a wave's start that count as piled up; `idleWaves` the waves in a row a
+-- trap or tower must hit nothing; `trayWaves` the build phases in a row the satchel must hold the same goods.
+-- `counters`: what got through (or broke the Core) by Codex enemy id (bosses share Boss): its icon, its name for
+-- many of them and the counter, as `{many} got through · {text}`.
+Config.GAME_TIPS = table.freeze({
+	coins = 400,
+	idleWaves = 2,
+	trayWaves = 3,
+	tips = table.freeze({
+		Broken = { icon = "Broken", text = "Broken defenses don't fight: select one and Repair it" },
+		Boss = { icon = "Boss", text = "Boss next: step out of its red rings. Knocks barely move it" },
+		Idle = { icon = "Trap", text = "{name} hit nothing for 2 waves: move it beside the path" },
+		Coins = { icon = "Coin", text = "Saved coins don't fight: spend them on traps and upgrades" },
+		Tray = { icon = "Satchel", text = "Goods wait in your satchel: open it and use them" },
+	} :: { [string]: { icon: string, text: string } }),
+	counters = table.freeze({
+		Goblin = { icon = "Pit", many = "Goblins", text = "knock them into pits" },
+		Orc = { icon = "Combo", many = "Orcs", text = "pair statuses for combos" },
+		Ogre = { icon = "Big", many = "Ogres", text = "use damage, not knocks" },
+		GoblinArcher = { icon = "Ranged", many = "Goblin Archers", text = "hunt them with your weapon" },
+		GliderGoblin = { icon = "Flying", many = "Glider Goblins", text = "hit them to ground them" },
+		OrcShaman = { icon = "Caster", many = "Orc Shamans", text = "kill them first" },
+		Boss = { icon = "Boss", many = "The boss", text = "stack damage on its path" },
+	} :: { [string]: { icon: string, many: string, text: string } }),
+})
 -- The lobby after the tutorial (LobbyGuide; DESIGN: Tutorial match; numbers provisional). The emblem shot plays
 -- `delay` seconds after the lobby loads: `build` seconds building the emblem mid-screen (`pieceGap` between pieces),
 -- `fly` flying it onto Tinker's Keep's sign, `keep` on that sign, then `next` on the next map's pad; each cut a dip to

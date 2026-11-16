@@ -64,6 +64,8 @@ export type Data = {
 	settings: { [string]: string },
 	-- What each lobby tile showed when last opened, by BadgeRules tile (Common.Seen).
 	seen: { [string]: number },
+	-- Times each game tip showed, by TipRules id (TipService).
+	tips: { [string]: number },
 	-- Saved loadouts (the Loadout Presets pass, PresetRules), by index as a string; empty ones left out.
 	presets: { [string]: { weapon: string, traps: { string } } },
 	-- The current loadout (Common.SavedLoadout): the weapon and the traps in slot order, no gaps; checked against the
@@ -145,6 +147,7 @@ function ProfileSchema.template(): Data
 		tested = false,
 		settings = {},
 		seen = {},
+		tips = {},
 		presets = {},
 		loadout = { weapon = Config.DEFAULT_WEAPON, traps = table.clone(Config.DEFAULT_TRAPS) :: { string } },
 		xpBoostUntil = 0,

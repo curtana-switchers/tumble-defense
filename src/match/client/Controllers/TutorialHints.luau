@@ -7,6 +7,8 @@
 -- phase's hints. Not in the range, nor the tutorial match (TutorialGuide). Hidden (time paused) while a menu is open. They show just over the
 -- loadout bar's stack, clear of its text (BuildController.barTop; at the top they were in the way: user 2026-11-11),
 -- else at the bottom (over the perk pick too).
+-- Game tips (GameTip, TipService) show here too, for every player, after the coming wave's cards and before the
+-- level's hints; the server hears when one shows (RequestTipSeen). The Loss tip is the end screen's.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,6 +22,7 @@ local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkMenu = require(script.Parent.PerkMenu)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SettingsMenu = require(ReplicatedStorage.Shared.SettingsMenu)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
@@ -37,7 +40,8 @@ local ICON = 36
 -- Over the perk pick, under the stats and end screens.
 local ORDER = 9
 
-type Hint = { key: string, icon: string, text: string, codex: boolean }
+-- `tip`: a game tip's id (TipRules), reported once it shows.
+type Hint = { key: string, icon: string, text: string, codex: boolean, tip: string? }
 
 local TutorialHints = {}
 
@@ -104,6 +108,9 @@ function TutorialHints.start()
 		shown = table.remove(queue, 1)
 		shownAt = os.clock()
 		if shown then
+			if shown.tip then
+				Remotes.get("RequestTipSeen"):FireServer(shown.tip)
+			end
 			Icons.paint(icon, shown.icon :: any)
 			label.Text = if shown.codex then `{shown.text} · tap for the Codex` else shown.text
 			Sounds.play("UiClick")
@@ -190,6 +197,19 @@ function TutorialHints.start()
 		pushHints()
 	end
 
+	-- A game tip goes after the cards queued (they lead the build phase), before the level's hints.
+	Remotes.get("GameTip").OnClientEvent:Connect(function(id: string, tipIcon: string, text: string)
+		local key = `tip:{id}`
+		if id == "Loss" or queued[key] then
+			return
+		end
+		local at = 1
+		while queue[at] and string.sub(queue[at].key, 1, 5) == "card:" do
+			at += 1
+		end
+		queued[key] = true
+		table.insert(queue, at, { key = key, icon = tipIcon, text = text, codex = false, tip = id })
+	end)
 	state:GetAttributeChangedSignal(ATTR.Phase):Connect(onPhase)
 	state:GetAttributeChangedSignal(ATTR.Wave):Connect(onPhase)
 	state:GetAttributeChangedSignal(ATTR.TutorialNew):Connect(pushCards)

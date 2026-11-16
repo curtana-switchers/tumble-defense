@@ -28,6 +28,8 @@ SettingsRules.LIST = table.freeze({
 	{ id = "Titles", text = "Head tags", options = ON_OFF, default = "On" },
 	{ id = "Blur", text = "Menu blur", options = ON_OFF, default = "On" },
 	{ id = "KeyHints", text = "Key hints", options = ON_OFF, default = "On", keyboard = true },
+	-- TipRules.SETTING.
+	{ id = "Tips", text = "Game tips", options = ON_OFF, default = "On" },
 } :: { Setting })
 
 -- Each UI Scale option's multiplier.

@@ -107,6 +107,8 @@ local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 -- Defenses with `hp` that have fallen over, and the standing breakable blocking ones as a list (built on use,
 -- cleared when either changes).
 local broken: { [Model]: true } = {}
+-- Defenses that struck an enemy since the last `settle` (a wave's start), for the game tips (TipService).
+local struck: { [Model]: true } = setmetatable({}, { __mode = "k" }) :: any
 local wallList: { Types.DefenseBody }? = nil
 -- Every standing blocking one as a list (`blockers`), cleared with wallList.
 local blockerList: { Types.DefenseBody }? = nil
@@ -687,6 +689,32 @@ function DefenseService.settle()
 	for defense in placed do
 		defense:SetAttribute(ATTR.Fresh, nil)
 	end
+	table.clear(struck)
+end
+
+-- `player`'s standing defenses that hit enemies (traps, damaging Blocks and towers; not Broken or being sold), each
+-- with whether it struck since the last `settle`.
+function DefenseService.fightersOf(player: Player): { [Model]: boolean }
+	local list = {}
+	for defense in placed do
+		local mine = defense:GetAttribute(ATTR.Owner) == player.UserId
+		local fights = defense:HasTag("Trap") or defense:HasTag("Tower")
+		if mine and fights and not broken[defense] and not selling[defense] then
+			list[defense] = struck[defense] == true
+		end
+	end
+	return list
+end
+
+-- How many of `player`'s defenses are Broken.
+function DefenseService.brokenOf(player: Player): number
+	local count = 0
+	for defense in broken do
+		if placed[defense] and defense:GetAttribute(ATTR.Owner) == player.UserId then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- Ends `defense`'s repair and stands a broken one back up, unless a closed blocking one would now seal every
@@ -756,6 +784,7 @@ function DefenseService.strike(
 	zone: Types.Zone,
 	enemy: EnemyService.EnemyBody
 )
+	struck[defense] = true
 	local large = DefenseRules.isLarge(enemy.radius)
 	local _, power = ModifierRules.defense(modifiers[defense] or {}, MatchClock.now())
 	local credit = DefenseService.credit(defense)

@@ -145,6 +145,13 @@ function EndScreen.start()
 		highlightTags[i] =
 			columnTag(`Highlight{i}`, Ui.PAD, HIGHLIGHT_Y + (i - 1) * HIGHLIGHT_HEIGHT, HIGHLIGHT_HEIGHT, "Small")
 	end
+	-- A lost run's game tip (GameTip "Loss", TipService): what broke the Core and its counter, across the panel over
+	-- the buttons; the server hears once it shows (RequestTipSeen).
+	local lossTip = Icons.tag(panel, "LossTip", "Body")
+	lossTip.frame.AnchorPoint = Vector2.new(0.5, 0)
+	lossTip.frame.Visible = false
+	lossTip.label.TextColor3 = COLOR.Coin
+	local lossTipShown: boolean? = nil
 	local rewardsView = RewardsView.new(panel, RIGHT_X, XP_Y, COLUMN, XP_ROWS)
 	-- The inbox as it arrives; whether its fills have played; the right column's height.
 	local inbox = RewardRules.empty()
@@ -282,6 +289,10 @@ function EndScreen.start()
 			end
 			rowY += Ui.TOUCH + Ui.GAP
 		end
+		if lossTipShown ~= nil then
+			lossTip.frame.Position = UDim2.fromOffset(WIDTH / 2, rowY)
+			rowY += lossTip.frame.Size.Y.Offset + Ui.GAP
+		end
 		local shown = choices()
 		for i, button in shown do
 			Ui.placeInRow(button, WIDTH, i, #shown, rowY, Ui.TOUCH)
@@ -295,6 +306,14 @@ function EndScreen.start()
 	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	Remotes.get("GameTip").OnClientEvent:Connect(function(id: string, icon: string, text: string)
+		if id == "Loss" and lossTipShown == nil then
+			lossTip.set(icon :: any, text)
+			lossTipShown = false
+			layoutResult()
+		end
+	end)
 
 	-- The highlights, filled once the match's stats arrive after it ends.
 	local function showHighlights(snapshot: StatsRules.Snapshot)
@@ -478,6 +497,11 @@ function EndScreen.start()
 		end
 		rewardsView.setVisible(not offer and not RewardRules.isEmpty(inbox))
 		scoreRow.Visible = not offer
+		lossTip.frame.Visible = not offer and lossTipShown ~= nil
+		if lossTip.frame.Visible and lossTipShown == false then
+			lossTipShown = true
+			Remotes.get("RequestTipSeen"):FireServer("Loss")
+		end
 		local keep = not offer and keeping()
 		keepTile.button.Visible = keep
 		keepTags.frame.Visible = keep

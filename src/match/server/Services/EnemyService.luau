@@ -2641,14 +2641,14 @@ function EnemyService.setWalls(walls: Types.WalkGrid)
 end
 
 -- Uses `pits` as Tumble Pits and `min`/`max` as the floor bounds; routes come from `setRoutes`, before the
--- first spawn. Arrows stop at `arena` and placed defenses. `onReachedCore` gets the Core damage of each enemy
--- that walks to the end; that enemy is removed. Call once.
+-- first spawn. Arrows stop at `arena` and placed defenses. `onReachedCore` gets the Core damage and the kind of each
+-- enemy that walks to the end; that enemy is removed. Call once.
 function EnemyService.start(
 	arena: Model,
 	pits: { Types.Pit },
 	min: Vector3,
 	max: Vector3,
-	onReachedCore: (damage: number) -> ()
+	onReachedCore: (damage: number, kind: string) -> ()
 )
 	field.pits, field.min, field.max = pits, min, max
 	wallParams.FilterDescendantsInstances = { arena }
@@ -2778,8 +2778,9 @@ function EnemyService.start(
 					if reachListener then
 						reachListener(instance, enemy.stats.coreDamage)
 					end
+					local kind = tostring(instance:GetAttribute(ATTR.Kind))
 					remove(instance)
-					onReachedCore(enemy.stats.coreDamage)
+					onReachedCore(enemy.stats.coreDamage, kind)
 					continue
 				end
 			end

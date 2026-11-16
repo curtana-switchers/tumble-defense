@@ -50,6 +50,7 @@ local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local AuraService = require(script.Parent.AuraService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local SummonService = require(script.Parent.SummonService)
+local TipService = require(script.Parent.TipService)
 local BossService = require(script.Parent.BossService)
 local BuffService = require(script.Parent.BuffService)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
@@ -380,6 +381,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 			OfferService.onBuild(match.players, match.wave, size ~= nil)
 		end
 	elseif phase == "Combat" then
+		TipService.onCombat(match.players)
 		DefenseService.settle()
 		AuraService.newWave()
 		if match.wave == 1 then
@@ -431,6 +433,10 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 	state:SetAttribute(ATTR.PhaseEndsAt, match.phaseEndsAt)
 	refreshCounts()
 	OfferService.onPhase(phase)
+	-- After the phase reaches clients: TutorialHints drops what was queued when it changes.
+	if phase == "Build" and not range and not tutorialMode then
+		TipService.onBuild(match.players, match.wave, waveBoss(match.wave) ~= nil)
+	end
 end
 
 -- Opens (endsAt > 0) or closes the surrender vote, clearing every vote.
@@ -612,6 +618,9 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	local shown = Config.END_SCREEN_DURATION
 		+ (if tutorialMode and result == "Won" then Config.TUTORIAL_MATCH.boss.show else 0)
 	setPhase("Ended", if result and not offered then shown else 0)
+	if result == "Lost" then
+		TipService.onLost(match.players)
+	end
 	if not result or offered then
 		return
 	end
@@ -828,9 +837,12 @@ end
 -- stands still meanwhile, nothing more hits the Core and the wave can't clear.
 local falling = false
 
-local function onReachedCore(damage: number)
+local function onReachedCore(damage: number, kind: string?)
 	if match.phase ~= "Combat" or falling then
 		return
+	end
+	if kind then
+		TipService.onCoreHit(damage, kind)
 	end
 	-- The tutorial's Core never drops under its floor outside its scripted loss (TutorialService.coreFloor).
 	local floor = if tutorialMode then math.ceil(Config.CORE_MAX_HP * TutorialService.coreFloor()) else 0
@@ -1237,6 +1249,7 @@ function MatchService.start(setup: Types.MatchSetup)
 			elseif challenge then ChallengeRules.allDares(challenge)
 			else MatchRules.stage(match.stage).dares
 	)
+	TipService.start(range or tutorialMode)
 	OfferService.start({
 		-- No Robux offers in the tutorial or a Competitive run (the Weekly Challenge among them) either.
 		range = range or tutorialMode or competitive,
