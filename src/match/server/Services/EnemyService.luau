@@ -307,8 +307,10 @@ local statusListener: ((credit: Types.Credit, status: Types.StatusId) -> ())?
 local juggleListener: ((coins: number) -> ())?
 -- Told each enemy a knock sends into a Tumble Pit, as it starts to fall (the tutorial's first fall).
 local pitListener: ((instance: Folder, credit: Types.Credit?) -> ())? = nil
--- Told each status combo a hit sets off (the tutorial's first reaction), with the hit's element.
-local comboListener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element) -> ())? = nil
+-- Told each status combo a hit sets off (the tutorial's first reaction, Codex finds), with the hit's element and
+-- whom it counts for.
+local comboListener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element, credit: Types.Credit?) -> ())? =
+	nil
 -- Told each direct weapon hit on an enemy, with who it counts for (the tutorial's punch lesson).
 local weaponHitListener: ((credit: Types.Credit, weapon: Types.WeaponId) -> ())? = nil
 -- Told each knock that moves an enemy, with its kind (the tutorial: an Ogre shrugging off the Spring Pad).
@@ -1064,7 +1066,7 @@ local function strike(
 		instance:SetAttribute(ATTR.ComboAt, time)
 		spread(instance, combo, time, credit)
 		if comboListener then
-			comboListener(instance, combo, element)
+			comboListener(instance, combo, element, credit)
 		end
 	else
 		local status = Config.ELEMENT_STATUS[element]
@@ -2264,7 +2266,12 @@ function EnemyService.onWeaponHit(listener: ((credit: Types.Credit, weapon: Type
 end
 
 -- Sets the one listener told each status combo a hit sets off, after it's applied (nil: none).
-function EnemyService.onCombo(listener: ((instance: Folder, combo: Types.StatusCombo, element: Types.Element) -> ())?)
+function EnemyService.onCombo(listener: ((
+	instance: Folder,
+	combo: Types.StatusCombo,
+	element: Types.Element,
+	credit: Types.Credit?
+) -> ())?)
 	comboListener = listener
 end
 

@@ -1,11 +1,13 @@
 --!strict
 -- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means (names
--- and lines from IconInfo, as the tooltips). Five tabs in the header row left of the X: Icons (money, families,
+-- and lines from IconInfo, as the tooltips). Six tabs in the header row left of the X: Icons (money, families,
 -- stats, perk conditions, shop, match, progress, match stats, perks, menus), Statuses (all 17, by what they do),
--- Enemies (the bestiary, traits and kinds), Forms (every weapon and trap) and Strategies (how to beat each kind of
--- enemy); each a scrolling list of groups of entries in two columns, each an icon, its name and a line. The
--- bestiary, statuses and forms are found by playing (CodexRules, the local player's CodexRules.ATTR.Found): until
--- then an entry reads "???" with a hint and its Cogs, an enemy or form as a dark silhouette, a status as a lock;
+-- Combos (surfaces, reactions and surface combos, each with its recipe row: what makes it, or the statuses a surface
+-- gives; and how they stack), Enemies (the bestiary, traits and kinds), Forms (every weapon and trap) and
+-- Strategies (how to beat each kind of enemy); each a scrolling list of groups of entries in two columns, each an
+-- icon, its name and a line. The bestiary, statuses, combos and forms are found by playing (CodexRules, the local
+-- player's CodexRules.ATTR.Found): until then an entry reads "???" with a hint and its Cogs, an enemy or form as a
+-- dark silhouette, a status or combo as a lock (a combo keeps its recipe row, so it hints what to try);
 -- each such group's title counts its finds. Enemies and forms show their models (EnemyLook, Thumbnail), built the
 -- first time their tab shows; holding a found form reads it in words (IconTips). The shop's size (Ui.fullScreen,
 -- LoadoutMenu.SIZE) over a backdrop, the X inside its corner.
@@ -40,15 +42,20 @@ local COLOR = Ui.COLOR
 local ORDER = 9
 local GROUP_HEIGHT = 22
 local ENTRY_HEIGHT = 58
+-- A Combos entry, with its recipe row between its name and line.
+local COMBO_HEIGHT = 84
+local RECIPE_Y = 26
+local RECIPE_ICON = 22
 local ICON = 36
 -- An enemy's or form's picture.
 local PICTURE = 50
-local TAB_WIDTH = 100
+local TAB_WIDTH = 86
 -- How a not yet found entry asks to be found, by tab.
 local HINTS: { [string]: string } = {
 	Enemies = "Meet it in a run",
 	Statuses = "Cause it in a run",
 	Forms = "Use it in a run",
+	Combos = "Make it in a run",
 }
 -- The way an enemy's picture looks at it (as the range's spawner).
 local ENEMY_LOOK = Vector3.new(0.45, 0.3, -1).Unit
@@ -145,6 +152,24 @@ table.insert(
 
 local FORMS = codexGroups("Forms")
 
+local COMBOS = codexGroups("Combos")
+table.insert(COMBOS, {
+	title = "HOW THEY STACK",
+	icons = { "Heavy" },
+	entries = {
+		{
+			icon = "Combo",
+			name = "Trap on a surface",
+			text = "Both apply: Bramble Bed on Lava roots and burns",
+		},
+		{
+			icon = "Puddle",
+			name = "One surface per cell",
+			text = "A new surface replaces the old one, or combos with it",
+		},
+	},
+})
+
 -- What beats each kind of enemy: its icon, what it is, and a two-line answer.
 local STRATEGIES: { Group } = {
 	{
@@ -237,9 +262,11 @@ local STRATEGIES: { Group } = {
 	},
 }
 
-local TABS: { { name: string, groups: { Group } } } = {
+-- `height`: its entries' (ENTRY_HEIGHT when nil).
+local TABS: { { name: string, groups: { Group }, height: number? } } = {
 	{ name = "Icons", groups = ICONS },
 	{ name = "Statuses", groups = STATUSES },
+	{ name = "Combos", groups = COMBOS, height = COMBO_HEIGHT },
 	{ name = "Enemies", groups = ENEMIES },
 	{ name = "Forms", groups = FORMS },
 	{ name = "Strategies", groups = STRATEGIES },
@@ -270,6 +297,13 @@ function CodexMenu.entries(): { Entry }
 				for _, id in codex.ids do
 					table.insert(all, entryOf(id))
 				end
+			elseif codex and codex.tab == "Combos" then
+				for _, id in codex.ids do
+					local recipe = CodexRules.recipe(id)
+					for _, kind in { recipe.icon, table.unpack(recipe.inputs) } do
+						table.insert(all, entryOf(kind))
+					end
+				end
 			end
 			local own: { Entry } = group.entries or {}
 			for _, entry in own do
@@ -293,15 +327,17 @@ local function makeTile(list: Instance, name: string): Frame
 	return frame
 end
 
--- An entry's name and line labels, their left edge at `textX`.
-local function makeText(frame: Frame, textX: number): (TextLabel, TextLabel)
+-- An entry's name and line labels, their left edge at `textX`, the line at `textY` (24 when nil) down to its tile's
+-- bottom (`height`, ENTRY_HEIGHT when nil).
+local function makeText(frame: Frame, textX: number, textY: number?, height: number?): (TextLabel, TextLabel)
 	local name = Ui.label(frame, "Name", "", "Body")
 	name.Position = UDim2.fromOffset(textX, 4)
 	name.Size = UDim2.new(1, -textX - Ui.PAD, 0, 20)
 	name.TextXAlignment = Enum.TextXAlignment.Left
+	local y = textY or 24
 	local text = Ui.label(frame, "Text", "", "Small")
-	text.Position = UDim2.fromOffset(textX, 24)
-	text.Size = UDim2.new(1, -textX - Ui.PAD, 0, ENTRY_HEIGHT - 28)
+	text.Position = UDim2.fromOffset(textX, y)
+	text.Size = UDim2.new(1, -textX - Ui.PAD, 0, (height or ENTRY_HEIGHT) - y - 4)
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	return name, text
@@ -327,13 +363,63 @@ local function formLine(id: string): string
 	return `{if WeaponRules.isMelee(id) then "Melee" else "Ranged"} weapon. Hold for more`
 end
 
+-- A combo's recipe row at (`x`, RECIPE_Y) in `frame`: its inputs joined by "+", then "=" and the statuses a
+-- surface gives.
+local function makeRecipe(frame: Frame, recipe: CodexRules.Recipe, x: number)
+	local row = Instance.new("Frame")
+	row.Name = "Recipe"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(x, RECIPE_Y)
+	row.Size = UDim2.new(1, -x - Ui.PAD, 0, RECIPE_ICON)
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 4)
+	list.Parent = row
+	local order = 0
+	local function add(item: GuiObject)
+		order += 1
+		item.LayoutOrder = order
+		item.Parent = row
+	end
+	local function icon(kind: string)
+		local made = Instance.new("Frame")
+		made.Name = `{kind}Icon`
+		made.BackgroundTransparency = 1
+		made.Size = UDim2.fromOffset(RECIPE_ICON, RECIPE_ICON)
+		Icons.paint(made, kind :: any)
+		add(made)
+	end
+	local function sign(text: string)
+		local label = Ui.label(row, "Sign", text, "Body")
+		label.Size = UDim2.fromOffset(12, RECIPE_ICON)
+		label.TextColor3 = COLOR.Brass
+		add(label)
+	end
+	for at, kind in recipe.inputs do
+		if at > 1 then
+			sign("+")
+		end
+		icon(kind)
+	end
+	if #recipe.gives > 0 then
+		sign("=")
+		for _, kind in recipe.gives do
+			icon(kind)
+		end
+	end
+	row.Parent = frame
+end
+
 -- A Codex entry found by playing: `paint` shows it found or as "???", building its picture the first time.
 type CodexEntry = { frame: Frame, key: string, paint: (found: boolean) -> () }
 
 local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): CodexEntry
 	local key = CodexRules.key(tab, id)
 	local frame = makeTile(list, key)
-	local size = if tab == "Statuses" then ICON else PICTURE
+	local drawn = tab == "Statuses" or tab == "Combos"
+	local size = if drawn then ICON else PICTURE
 	local holder = Instance.new("Frame")
 	holder.Name = "Picture"
 	holder.BackgroundTransparency = 1
@@ -341,7 +427,12 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 	holder.Position = UDim2.new(0, Ui.PAD, 0.5, 0)
 	holder.Size = UDim2.fromOffset(size, size)
 	holder.Parent = frame
-	local name, text = makeText(frame, size + 2 * Ui.PAD)
+	local recipe = if tab == "Combos" then CodexRules.recipe(id) else nil
+	local textY = if recipe then RECIPE_Y + RECIPE_ICON + 2 else nil
+	local name, text = makeText(frame, size + 2 * Ui.PAD, textY, if recipe then COMBO_HEIGHT else nil)
+	if recipe then
+		makeRecipe(frame, recipe, size + 2 * Ui.PAD)
+	end
 	local reward = Icons.tag(frame, "Reward", "Small")
 	reward.frame.AnchorPoint = Vector2.new(1, 0)
 	reward.frame.Position = UDim2.new(1, -Ui.PAD, 0, 4)
@@ -360,7 +451,7 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 	local icon: Frame? = nil
 	local shown: boolean? = nil
 	local function paint(found: boolean)
-		if tab ~= "Statuses" and not view then
+		if not drawn and not view then
 			local made = Thumbnail.new(holder)
 			made.Size = UDim2.fromScale(1, 1)
 			if tab == "Enemies" then
@@ -377,11 +468,12 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 			return
 		end
 		shown = found
-		if tab == "Statuses" then
+		if drawn then
 			if icon then
 				icon:Destroy()
 			end
-			local made = Icons.make(holder, (if found then id else "Lock") :: any, ICON)
+			local own = if recipe then recipe.icon else id
+			local made = Icons.make(holder, (if found then own else "Lock") :: any, ICON)
 			made.Position = UDim2.fromScale(0.5, 0.5)
 			icon = made
 		elseif view then
@@ -393,6 +485,7 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 			text.Text = if tab == "Enemies"
 				then CodexRules.ENEMIES[id].text
 				elseif tab == "Forms" then formLine(id)
+				elseif tab == "Combos" then CodexRules.comboText(id)
 				else entryOf(id).text
 		else
 			name.Text = "???"
@@ -429,6 +522,7 @@ function CodexMenu.start(options: Options?)
 		titles: { TextLabel },
 		entries: { { Frame } },
 		codex: { [number]: { group: CodexRules.Group, entries: { CodexEntry } } },
+		height: number,
 	}
 	local views: { TabView } = {}
 	local current = 1
@@ -439,7 +533,14 @@ function CodexMenu.start(options: Options?)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 		local list = Ui.scroller(panel, `{tab.name}List`)
 		list.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
-		local view: TabView = { button = button, list = list, titles = {}, entries = {}, codex = {} }
+		local view: TabView = {
+			button = button,
+			list = list,
+			titles = {},
+			entries = {},
+			codex = {},
+			height = tab.height or ENTRY_HEIGHT,
+		}
 		for index, group in tab.groups do
 			local title = Ui.label(list, `Group{index}`, group.title, "Small")
 			title.TextXAlignment = Enum.TextXAlignment.Left
@@ -520,10 +621,10 @@ function CodexMenu.start(options: Options?)
 				for at, frame in view.entries[index] do
 					local column, row = (at - 1) % 2, (at - 1) // 2
 					frame.Position =
-						UDim2.fromOffset(Ui.PAD + column * (each + Ui.GAP), y + row * (ENTRY_HEIGHT + Ui.GAP))
-					frame.Size = UDim2.fromOffset(each, ENTRY_HEIGHT)
+						UDim2.fromOffset(Ui.PAD + column * (each + Ui.GAP), y + row * (view.height + Ui.GAP))
+					frame.Size = UDim2.fromOffset(each, view.height)
 				end
-				y += math.ceil(#view.entries[index] / 2) * (ENTRY_HEIGHT + Ui.GAP) + Ui.GAP
+				y += math.ceil(#view.entries[index] / 2) * (view.height + Ui.GAP) + Ui.GAP
 			end
 			view.list.CanvasSize = UDim2.fromOffset(0, y)
 		end

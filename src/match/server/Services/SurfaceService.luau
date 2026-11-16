@@ -28,6 +28,19 @@ local slots: { [string]: Slot } = {}
 local nextTick = 0
 -- Bumped by clear, so spreads still under way stop.
 local generation = 0
+-- Told each surface put down with a credit, and the combo that made it if one did (Codex finds).
+local madeListener: ((credit: Types.Credit, kind: Types.SurfaceKind, combo: Types.SurfaceCombo?) -> ())? = nil
+
+-- Tells madeListener once per surface or combo in `told` (one place or hit covers many cells).
+local function tellMade(credit: Types.Credit?, told: { [any]: Types.SurfaceKind })
+	local listener = madeListener
+	if not listener or not credit then
+		return
+	end
+	for what, kind in told do
+		listener(credit, kind, if type(what) == "table" then what else nil)
+	end
+end
 
 local function now(): number
 	return MatchClock.now()
@@ -90,28 +103,35 @@ function SurfaceService.place(
 		return
 	end
 	local time = now()
+	local told: { [any]: Types.SurfaceKind } = {}
 	for _, cell in SurfaceRules.cellsNear(floors, position, radius) do
 		local slot = slots[SurfaceRules.key(cell)]
 		local combo = if slot then SurfaceRules.combo(slot.kind, nil, kind) else nil
 		if combo then
 			runCombo(cell, combo, time, credit)
+			told[combo] = combo.becomes
 		else
 			set(cell, kind, time, credit, duration)
+			told[kind] = kind
 		end
 	end
+	tellMade(credit, told)
 end
 
 -- Hits every cell within `radius` studs of `position` with `element`, running matching surface combos for
 -- `credit`.
 function SurfaceService.hit(position: Vector3, radius: number, element: Types.Element, credit: Types.Credit?)
 	local time = now()
+	local told: { [any]: Types.SurfaceKind } = {}
 	for _, cell in SurfaceRules.cellsNear(floors, position, radius) do
 		local slot = slots[SurfaceRules.key(cell)]
 		local combo = if slot then SurfaceRules.combo(slot.kind, element, nil) else nil
 		if combo then
 			runCombo(cell, combo, time, credit)
+			told[combo] = combo.becomes
 		end
 	end
+	tellMade(credit, told)
 end
 
 -- The surface on the cell under `position`, if any.
@@ -147,6 +167,14 @@ local function tick(time: number)
 			end
 		end
 	end
+end
+
+-- Sets the one listener told each surface put down with a credit (once per place or hit), with the surface combo
+-- that made it if one did.
+function SurfaceService.onMade(
+	listener: ((credit: Types.Credit, kind: Types.SurfaceKind, combo: Types.SurfaceCombo?) -> ())?
+)
+	madeListener = listener
 end
 
 -- Uses `arenaFloors` (every upward GridSurface) as the cell grid. Call once, after EnemyService.start.

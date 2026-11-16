@@ -3347,6 +3347,7 @@ Config.TITLES = table.freeze({
 	MonsterHunter = "Monster Hunter",
 	Hexmaster = "Hexmaster",
 	Armsmaster = "Armsmaster",
+	Elementalist = "Elementalist",
 	-- The Starter Pack's (Config.STARTER_PACK).
 	Starter = "Starter",
 } :: { [string]: string })
@@ -3354,7 +3355,12 @@ Config.TITLES = table.freeze({
 -- title (TitleIds). Provisional (flagged on the economy rerun task).
 Config.CODEX = table.freeze({
 	cogs = 25,
-	titles = table.freeze({ Enemies = "MonsterHunter", Statuses = "Hexmaster", Forms = "Armsmaster" }) :: { [string]: string },
+	titles = table.freeze({
+		Enemies = "MonsterHunter",
+		Statuses = "Hexmaster",
+		Forms = "Armsmaster",
+		Combos = "Elementalist",
+	}) :: { [string]: string },
 })
 -- The equipped title over a player's head (Common.Titles): its height above the head's middle and its size in
 -- studs, and how far away it still shows.
@@ -5733,14 +5739,14 @@ Config.SURFACES = {
 	},
 } :: { [Types.SurfaceKind]: Types.SurfaceStats }
 
--- Surface combos, checked in order; the first match changes the cell.
+-- Surface combos, checked in order; the first match changes the cell. `displayName`: its Codex entry (CodexRules).
 Config.SURFACE_COMBOS = {
-	{ surface = "Puddle", element = "Ice", becomes = "IcePatch" },
-	{ surface = "Puddle", element = "Shock", becomes = "ChargedPuddle" },
-	{ surface = "Puddle", placed = "Lava", becomes = "Steam" },
-	{ surface = "Lava", placed = "Puddle", becomes = "Steam" },
-	{ surface = "IcePatch", element = "Fire", becomes = "Puddle" },
-	{ surface = "IcePatch", placed = "Lava", becomes = "Puddle" },
+	{ displayName = "Freeze Over", surface = "Puddle", element = "Ice", becomes = "IcePatch" },
+	{ displayName = "Charge Up", surface = "Puddle", element = "Shock", becomes = "ChargedPuddle" },
+	{ displayName = "Boil", surface = "Puddle", placed = "Lava", becomes = "Steam" },
+	{ displayName = "Quench", surface = "Lava", placed = "Puddle", becomes = "Steam" },
+	{ displayName = "Thaw", surface = "IcePatch", element = "Fire", becomes = "Puddle" },
+	{ displayName = "Melt", surface = "IcePatch", placed = "Lava", becomes = "Puddle" },
 } :: { Types.SurfaceCombo }
 
 -- Seconds between surface ticks (statuses for enemies on them, and expiry).

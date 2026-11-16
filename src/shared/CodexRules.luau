@@ -1,17 +1,20 @@
 --!strict
--- Codex discovery (DESIGN: Codex): three of the Codex's tabs start as "???" and fill in by playing. Enemies are found
+-- Codex discovery (DESIGN: Codex): four of the Codex's tabs start as "???" and fill in by playing. Enemies are found
 -- by meeting them in a run (any kind that spawns while you're there; a boss by any of its phases), statuses by
--- causing them, forms (traps and weapons) by using them (placing a trap, or any hit or status a form lands).
+-- causing them, forms (traps and weapons) by using them (placing a trap, or any hit or status a form lands), combos
+-- by making them (a surface your forms put down, a reaction or surface combo they set off).
 -- Each find pays Config.CODEX.cogs once, and a whole tab its title. Entries are saved by key ("Enemy:Goblin",
--- "Status:Burning", "Form:SpringPad") in the profile's `codex`, never renamed. Pure logic, testable through MCP.
+-- "Status:Burning", "Form:SpringPad", "Combo:Steam", "Combo:ThawBurst", "Combo:Puddle+Ice") in the profile's
+-- `codex`, never renamed. Pure logic, testable through MCP.
 -- The server (Common.Codex) mirrors a player's finds in ATTR.Found.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
 local IconInfo = require(script.Parent.IconInfo)
+local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
 
-export type Tab = "Enemies" | "Statuses" | "Forms"
--- A group of entries under one title, by raw id (an enemy's bestiary id, a StatusId, a form id).
+export type Tab = "Enemies" | "Statuses" | "Forms" | "Combos"
+-- A group of entries under one title, by raw id (an enemy's bestiary id, a StatusId, a form id, a combo id).
 export type Group = { title: string, tab: Tab, ids: { string } }
 
 local CodexRules = {}
@@ -21,9 +24,98 @@ CodexRules.ATTR = table.freeze({
 	Found = "CodexFound",
 })
 
-CodexRules.TABS = table.freeze({ "Enemies", "Statuses", "Forms" } :: { Tab })
+CodexRules.TABS = table.freeze({ "Enemies", "Statuses", "Forms", "Combos" } :: { Tab })
 
-local PREFIX: { [string]: string } = { Enemies = "Enemy", Statuses = "Status", Forms = "Form" }
+local PREFIX: { [string]: string } = { Enemies = "Enemy", Statuses = "Status", Forms = "Form", Combos = "Combo" }
+
+-- A Combos entry's recipe row (Icons kinds): `icon` is the entry's own, `inputs` what makes it (a reaction's status
+-- and hit, a surface combo's surface and hit or surface) and `gives` the statuses a surface gives. A not yet found
+-- entry still shows `inputs` and `gives`, so the tab teaches what to try.
+export type Recipe = { icon: string, inputs: { string }, gives: { string } }
+
+-- The icon standing for a hit of each element in a recipe (its status's, or Heavy's own).
+local ELEMENT_ICON: { [string]: string } = {
+	Water = "Wet",
+	Fire = "Burning",
+	Ice = "Chilled",
+	Shock = "Shocked",
+	Goo = "Tarred",
+	Rust = "Rusted",
+	Heavy = "Heavy",
+}
+
+-- Surfaces in the Codex's order, and each one's line (what leaves it and what it does).
+local SURFACE_ORDER = { "Puddle", "Lava", "Goo", "IcePatch", "ChargedPuddle", "Steam" }
+CodexRules.SURFACES = table.freeze({
+	Puddle = "Left by Rain Cloud. Soaks enemies standing in it",
+	Lava = "Left by Lava Cauldron. Burns enemies standing in it",
+	Goo = "Left by Tar Pit. Tars enemies standing in it",
+	IcePatch = "Ice on a Puddle. Chills enemies; knocks send them further",
+	ChargedPuddle = "Shock on a Puddle. Shocks enemies standing in it",
+	Steam = "Lava and a Puddle meet. Scalds and soaks enemies in it",
+} :: { [string]: string })
+
+-- Each reaction's line, by its id (CodexRules.reactionId).
+CodexRules.REACTIONS = table.freeze({
+	Electrocuted = "Stuns it, and spreads to wet enemies near it",
+	FlashFreeze = "Ice on the soaked freezes it solid",
+	Shatter = "A heavy hit breaks the ice: big damage, knocks off armor",
+	ThawBurst = "Fire melts the ice: big damage, and leaves it Wet",
+	FrostCrack = "Shock cracks the ice: big damage, ends Frozen",
+	SteamBurst = "Fire on the soaked: steam that Scalds",
+	TarBlaze = "Fire on the tarred: the tar goes up, full Burning",
+} :: { [string]: string })
+
+-- Each surface combo's line, by its id (CodexRules.surfaceComboId).
+CodexRules.SURFACE_COMBOS = table.freeze({
+	["Puddle+Ice"] = "Ice hits freeze a Puddle into an Ice Patch",
+	["Puddle+Shock"] = "Shock hits charge a Puddle",
+	["Puddle+Lava"] = "Lava on a Puddle boils it to Steam",
+	["Lava+Puddle"] = "A Puddle on Lava turns it to Steam",
+	["IcePatch+Fire"] = "Fire hits melt an Ice Patch back to a Puddle",
+	["IcePatch+Lava"] = "Lava on an Ice Patch melts it to a Puddle",
+} :: { [string]: string })
+
+-- A status combo's (Config.STATUS_COMBOS) id: its name without spaces ("ThawBurst").
+function CodexRules.reactionId(combo: Types.StatusCombo): string
+	return (string.gsub(combo.displayName, " ", ""))
+end
+
+-- A surface combo's (Config.SURFACE_COMBOS) id: its surface and what hit or covered it ("Puddle+Ice").
+function CodexRules.surfaceComboId(combo: Types.SurfaceCombo): string
+	return `{combo.surface}+{combo.element or combo.placed}`
+end
+
+-- Combos entries by id: their name and recipe.
+local combos: { [string]: { name: string, recipe: Recipe } } = {}
+local REACTION_ORDER: { string }, SURFACE_COMBO_ORDER: { string } = {}, {}
+for _, kind in SURFACE_ORDER do
+	local stats = Config.SURFACES[kind]
+	assert(stats and CodexRules.SURFACES[kind], `Codex surface {kind} unknown`)
+	combos[kind] = {
+		name = stats.displayName,
+		recipe = { icon = kind, inputs = {}, gives = table.clone(stats.statuses) :: { string } },
+	}
+end
+for _, combo in Config.STATUS_COMBOS do
+	local id = CodexRules.reactionId(combo)
+	assert(CodexRules.REACTIONS[id] and ELEMENT_ICON[combo.element], `Codex reaction {id} unknown`)
+	combos[id] = {
+		name = combo.displayName,
+		recipe = { icon = id, inputs = { combo.status, ELEMENT_ICON[combo.element] }, gives = {} },
+	}
+	table.insert(REACTION_ORDER, id)
+end
+for _, combo in Config.SURFACE_COMBOS do
+	local id = CodexRules.surfaceComboId(combo)
+	local hit = if combo.element then ELEMENT_ICON[combo.element] else combo.placed
+	assert(CodexRules.SURFACE_COMBOS[id] and combo.displayName and hit, `Codex surface combo {id} unknown`)
+	combos[id] = {
+		name = combo.displayName :: string,
+		recipe = { icon = combo.becomes, inputs = { combo.surface, hit :: string }, gives = {} },
+	}
+	table.insert(SURFACE_COMBO_ORDER, id)
+end
 
 -- Bestiary entries: an ordinary enemy by its kind, a boss by its Config.BOSSES id (any phase finds it). Their
 -- names and lines.
@@ -92,10 +184,13 @@ for _, family in FAMILIES do
 		table.insert(groups, { title = `{string.upper(IconInfo.name(family))} TRAPS`, tab = "Forms", ids = ids })
 	end
 end
+table.insert(groups, { title = "SURFACES", tab = "Combos", ids = SURFACE_ORDER })
+table.insert(groups, { title = "REACTIONS", tab = "Combos", ids = REACTION_ORDER })
+table.insert(groups, { title = "SURFACE COMBOS", tab = "Combos", ids = SURFACE_COMBO_ORDER })
 
 -- Every key, the tab each is in, and each tab's keys in order.
 local tabOf: { [string]: Tab } = {}
-local byTab: { [Tab]: { string } } = { Enemies = {}, Statuses = {}, Forms = {} }
+local byTab: { [Tab]: { string } } = { Enemies = {}, Statuses = {}, Forms = {}, Combos = {} }
 for _, group in groups do
 	for _, id in group.ids do
 		local key = `{PREFIX[group.tab]}:{id}`
@@ -155,9 +250,21 @@ function CodexRules.name(key: string): string
 		return CodexRules.ENEMIES[id].name
 	elseif tab == "Statuses" then
 		return IconInfo.name(id)
+	elseif tab == "Combos" then
+		return combos[id].name
 	end
 	local stats = (Config.WEAPONS :: any)[id] or (Config.DEFENSES :: any)[id]
 	return if stats then stats.displayName else id
+end
+
+-- A Combos entry's line, by its id.
+function CodexRules.comboText(id: string): string
+	return CodexRules.SURFACES[id] or CodexRules.REACTIONS[id] or CodexRules.SURFACE_COMBOS[id] or ""
+end
+
+-- A Combos entry's recipe, by its id.
+function CodexRules.recipe(id: string): Recipe
+	return combos[id].recipe
 end
 
 -- How many of `tab`'s entries `found` holds, and how many it has.

@@ -1,7 +1,9 @@
 --!strict
 -- Finds Codex entries in a run (CodexRules, Common.Codex): every player in the match meets each enemy that spawns
--- (EnemyService.onSpawned), a player causes each status their forms land (EnemyService.onStatus) and uses each form
--- their match stats gain (StatsService.onForm). Nothing is found in the test range or the tutorial match.
+-- (EnemyService.onSpawned), a player causes each status their forms land (EnemyService.onStatus), uses each form
+-- their match stats gain (StatsService.onForm), and makes each surface, reaction and surface combo their forms put
+-- down or set off (SurfaceService.onMade, EnemyService.onCombo). Nothing is found in the test range or the tutorial
+-- match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -11,6 +13,8 @@ local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
 local EnemyService = require(script.Parent.EnemyService)
 local Profiles = require(ServerScriptService.Common.Profiles)
 local StatsService = require(script.Parent.StatsService)
+local SurfaceService = require(script.Parent.SurfaceService)
+local Types = require(ReplicatedStorage.Shared.Types)
 
 local CodexService = {}
 
@@ -46,8 +50,23 @@ function CodexService.start(counting: boolean)
 			find(player, key)
 		end
 	end)
+	local function creditor(credit: Types.Credit): Player?
+		return credit.player or Players:GetPlayerByUserId(credit.userId)
+	end
 	EnemyService.onStatus(function(credit, status)
-		find(credit.player or Players:GetPlayerByUserId(credit.userId), CodexRules.key("Statuses", status))
+		find(creditor(credit), CodexRules.key("Statuses", status))
+	end)
+	EnemyService.onCombo(function(_instance, combo, _element, credit)
+		if credit then
+			find(creditor(credit), CodexRules.key("Combos", CodexRules.reactionId(combo)))
+		end
+	end)
+	SurfaceService.onMade(function(credit, kind, combo)
+		local player = creditor(credit)
+		find(player, CodexRules.key("Combos", kind))
+		if combo then
+			find(player, CodexRules.key("Combos", CodexRules.surfaceComboId(combo)))
+		end
 	end)
 	StatsService.onForm(function(userId, form)
 		find(Players:GetPlayerByUserId(userId), CodexRules.key("Forms", form))

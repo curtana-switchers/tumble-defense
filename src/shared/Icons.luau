@@ -95,6 +95,21 @@ export type Kind =
 	| "Wet"
 	| "Scalded"
 	| "Slippery"
+	-- Codex combos (CodexRules): surfaces (Config.SURFACES), reactions (Config.STATUS_COMBOS; Electrocuted is the
+	-- status's) and Heavy hits.
+	| "Puddle"
+	| "Lava"
+	| "Goo"
+	| "IcePatch"
+	| "ChargedPuddle"
+	| "Steam"
+	| "FlashFreeze"
+	| "Shatter"
+	| "ThawBurst"
+	| "FrostCrack"
+	| "SteamBurst"
+	| "TarBlaze"
+	| "Heavy"
 	-- Perk row conditions (Types.ConditionId).
 	| "LowHp"
 	| "Big"
@@ -251,6 +266,26 @@ local WET = Color3.fromRGB(80, 170, 255)
 local STEAM = Color3.fromRGB(230, 230, 230)
 local SLIP = Color3.fromRGB(200, 245, 255)
 local WHITE = Color3.fromRGB(255, 255, 255)
+-- Surfaces (as their Config colours) and the Heavy weight's iron.
+local GOO = Color3.fromRGB(130, 230, 90)
+local GOO_DEEP = Color3.fromRGB(80, 170, 60)
+local WET_LIGHT = Color3.fromRGB(200, 235, 255)
+local IRON = Color3.fromRGB(96, 102, 114)
+
+-- A surface's pool on the floor in `color`: a wide flat blob (Puddle, Lava, Goo and the rest).
+local function pool(color: Color3, y: number?): { Shape }
+	local at = y or 0.7
+	return { s(0.5, at, 0.92, 0.38, color, 0.5), s(0.34, at - 0.08, 0.5, 0.28, color, 0.5) }
+end
+
+-- A burst of three turned squares around (`x`, `y`), `size` across (Weakened's shape).
+local function burst(x: number, y: number, size: number, color: Color3): { Shape }
+	return {
+		s(x, y, size, size, color, 0.08),
+		s(x, y, size, size, color, 0.08, 30),
+		s(x, y, size, size, color, 0.08, 60),
+	}
+end
 -- Enemies (goblin green), Elite gold, an aura's glow, the Marked tag's red.
 local ENEMY = Color3.fromRGB(120, 175, 80)
 local AURA = Color3.fromRGB(110, 255, 190)
@@ -1052,6 +1087,115 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.6, 0.5, 0.42, ENEMY),
 		},
 		details = { s(0.3, 0.82, 0.22, 0.05, WHITE, 0.5), circle(0.68, 0.46, 0.08, COLOR.Ink) },
+	},
+	-- Surfaces: a pool on the floor, each with its own mark. Puddle: blue, a drop falling into it.
+	Puddle = {
+		filled = join(pool(WET), { s(0.66, 0.22, 0.2, 0.2, WET, 0.05, 45), circle(0.66, 0.3, 0.26, WET) }),
+		details = { s(0.36, 0.62, 0.3, 0.07, WET_LIGHT, 0.5), circle(0.62, 0.32, 0.08, WET_LIGHT) },
+	},
+	-- Lava: a glowing orange pool, bubbles and a flame on it.
+	Lava = {
+		filled = join(pool(FIRE_DEEP), { s(0.56, 0.32, 0.2, 0.2, FIRE, 0.15, 45), circle(0.56, 0.42, 0.28, FIRE) }),
+		details = {
+			s(0.5, 0.72, 0.6, 0.16, FIRE, 0.5),
+			circle(0.24, 0.66, 0.1, FLAME_CORE),
+			circle(0.78, 0.72, 0.08, FLAME_CORE),
+			circle(0.56, 0.45, 0.12, FLAME_CORE),
+		},
+	},
+	-- Goo: a green pool with bubbles rising.
+	Goo = {
+		filled = join(pool(GOO_DEEP), { circle(0.64, 0.36, 0.24, GOO), circle(0.4, 0.22, 0.16, GOO) }),
+		details = { s(0.5, 0.72, 0.6, 0.16, GOO, 0.5), circle(0.6, 0.32, 0.08, WHITE), circle(0.24, 0.64, 0.1, GOO) },
+	},
+	-- IcePatch: a pale ice sheet with glints (Slippery's floor).
+	IcePatch = {
+		filled = pool(FROST, 0.62),
+		details = {
+			s(0.3, 0.58, 0.26, 0.06, WHITE, 0.5, -20),
+			s(0.62, 0.66, 0.34, 0.06, WHITE, 0.5, -20),
+			s(0.5, 0.62, 0.05, 0.22, ICE_DEEP, 0.5, 35),
+		},
+	},
+	-- ChargedPuddle: a blue pool with a bolt standing in it.
+	ChargedPuddle = {
+		filled = join(pool(WET), bolt(0.5, 0.4, 0.75, SPARK)),
+		details = {
+			s(0.26, 0.72, 0.2, 0.06, WET_LIGHT, 0.5),
+			circle(0.84, 0.62, 0.1, SPARK),
+			circle(0.14, 0.6, 0.08, SPARK),
+		},
+	},
+	-- Steam: a pale pool with puffs rising off it.
+	Steam = {
+		filled = join(pool(WET, 0.76), {
+			circle(0.36, 0.46, 0.3, STEAM),
+			circle(0.62, 0.38, 0.34, STEAM),
+			circle(0.46, 0.18, 0.22, STEAM),
+		}),
+		details = { s(0.5, 0.78, 0.6, 0.12, WET_LIGHT, 0.5) },
+	},
+	-- Reactions. FlashFreeze: a water drop locked in an ice block.
+	FlashFreeze = {
+		filled = { s(0.5, 0.52, 0.8, 0.8, ICE, 0.14) },
+		details = {
+			s(0.5, 0.4, 0.24, 0.24, WET, 0.05, 45),
+			circle(0.5, 0.56, 0.38, WET),
+			s(0.24, 0.24, 0.2, 0.06, WHITE, 0.5, -45),
+			circle(0.44, 0.58, 0.1, WET_LIGHT),
+		},
+	},
+	-- Shatter: an ice block burst into shards, a white flash in the gap.
+	Shatter = {
+		filled = {
+			s(0.26, 0.28, 0.32, 0.32, ICE, 0.1, 20),
+			s(0.76, 0.26, 0.28, 0.28, ICE, 0.1, -15),
+			s(0.24, 0.76, 0.28, 0.28, ICE, 0.1, -25),
+			s(0.74, 0.74, 0.34, 0.34, ICE, 0.1, 10),
+			s(0.5, 0.5, 0.26, 0.26, WHITE, 0.1, 45),
+		},
+		details = { s(0.24, 0.26, 0.14, 0.05, WHITE, 0.5, -30), s(0.76, 0.76, 0.16, 0.05, WHITE, 0.5, -30) },
+	},
+	-- ThawBurst: a flame under a melting ice block, drops flying.
+	ThawBurst = {
+		filled = {
+			s(0.5, 0.34, 0.62, 0.5, ICE, 0.14),
+			circle(0.12, 0.62, 0.14, WET),
+			circle(0.88, 0.62, 0.14, WET),
+			s(0.5, 0.6, 0.26, 0.26, FIRE, 0.15, 45),
+			circle(0.5, 0.74, 0.4, FIRE),
+		},
+		details = { s(0.36, 0.22, 0.2, 0.06, WHITE, 0.5, -30), circle(0.5, 0.78, 0.18, FLAME_CORE) },
+	},
+	-- FrostCrack: an ice block split by a bolt.
+	FrostCrack = {
+		filled = { s(0.5, 0.52, 0.8, 0.8, ICE, 0.14) },
+		details = join({ s(0.5, 0.52, 0.18, 0.86, COLOR.Ink, 0.3, 30) }, bolt(0.5, 0.52, 0.8, SPARK)),
+	},
+	-- SteamBurst: a white burst of steam round a flame.
+	SteamBurst = {
+		filled = burst(0.5, 0.5, 0.7, STEAM),
+		details = {
+			s(0.5, 0.44, 0.2, 0.2, FIRE, 0.15, 45),
+			circle(0.5, 0.56, 0.3, FIRE),
+			circle(0.5, 0.6, 0.14, FLAME_CORE),
+		},
+	},
+	-- TarBlaze: a tar blob going up in flames.
+	TarBlaze = {
+		filled = {
+			s(0.5, 0.74, 0.86, 0.36, TAR, 0.4),
+			s(0.5, 0.34, 0.32, 0.32, FIRE, 0.15, 45),
+			circle(0.5, 0.52, 0.46, FIRE),
+			s(0.22, 0.5, 0.16, 0.16, FIRE_DEEP, 0.15, 45),
+			s(0.78, 0.5, 0.16, 0.16, FIRE_DEEP, 0.15, 45),
+		},
+		details = { circle(0.5, 0.56, 0.22, FLAME_CORE), s(0.3, 0.78, 0.2, 0.06, Color3.fromRGB(160, 145, 120), 0.5) },
+	},
+	-- Heavy: a tilted sledgehammer, iron head on a wooden handle (heavy hits: Maul, Arbalest).
+	Heavy = {
+		filled = { s(0.42, 0.6, 0.14, 0.76, PLANK, 0.4, 45), s(0.64, 0.36, 0.7, 0.34, IRON, 0.12, 45) },
+		details = { s(0.6, 0.32, 0.5, 0.07, STEEL_DARK, 0.5, 45), s(0.2, 0.82, 0.16, 0.16, POST, 0.4, 45) },
 	},
 	-- Conditions. LowHp: a grey heart with only its tip still red.
 	LowHp = {
