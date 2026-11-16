@@ -494,6 +494,178 @@ function BuildRules.hitsBody(cframe: CFrame, size: Vector3, bodies: { { cframe: 
 	return false
 end
 
+-- A part as a Solid. A wedge (WedgePart) is its real shape: full height at its back (+Z), its slope facing -Z and up;
+-- every other part is its box (balls, cylinders and meshes only ever a little bigger than they are).
+function BuildRules.solidOf(cframe: CFrame, size: Vector3, wedge: boolean?): Types.Solid
+	local h = size / 2
+	local corners: { Vector3 } = {}
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			table.insert(corners, cframe * Vector3.new(sx * h.X, -h.Y, sz * h.Z))
+			if not wedge or sz == 1 then
+				table.insert(corners, cframe * Vector3.new(sx * h.X, h.Y, sz * h.Z))
+			end
+		end
+	end
+	local right, up, look = cframe.RightVector, cframe.UpVector, cframe.LookVector
+	local normals = { right, up, look }
+	local edges = { right, up, look }
+	if wedge and h.Y > 0 and h.Z > 0 then
+		table.insert(normals, cframe:VectorToWorldSpace(Vector3.new(0, h.Z, -h.Y).Unit))
+		table.insert(edges, cframe:VectorToWorldSpace(Vector3.new(0, h.Y, h.Z).Unit))
+	end
+	return { center = cframe.Position, radius = h.Magnitude, corners = corners, normals = normals, edges = edges }
+end
+
+-- How far apart `a` and `b`'s corners lie along `axis` (> 0: a gap that far; <= 0: they overlap that deep).
+local function gapAlong(axis: Vector3, a: { Vector3 }, b: { Vector3 }): number
+	local aMin, aMax, bMin, bMax = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in a do
+		local d = p:Dot(axis)
+		aMin, aMax = math.min(aMin, d), math.max(aMax, d)
+	end
+	for _, p in b do
+		local d = p:Dot(axis)
+		bMin, bMax = math.min(bMin, d), math.max(bMax, d)
+	end
+	return math.max(bMin - aMax, aMin - bMax)
+end
+
+-- True when convex `a` and `b` overlap (separating axes: each one's face normals and their edges' crosses).
+function BuildRules.solidsMeet(a: Types.Solid, b: Types.Solid): boolean
+	if (a.center - b.center).Magnitude > a.radius + b.radius then
+		return false
+	end
+	for _, list in { a.normals, b.normals } do
+		for _, axis in list do
+			if gapAlong(axis, a.corners, b.corners) > 0 then
+				return false
+			end
+		end
+	end
+	for _, ea in a.edges do
+		for _, eb in b.edges do
+			local axis = ea:Cross(eb)
+			if axis.Magnitude > 1e-4 and gapAlong(axis.Unit, a.corners, b.corners) > 0 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- How wide an XZ chunk of `solidIndex` is (studs).
+local SOLID_CHUNK = 16
+
+-- The XZ chunks a solid's corners span.
+local function chunkRange(solid: Types.Solid): (number, number, number, number)
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in solid.corners do
+		x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
+		z0, z1 = math.min(z0, p.Z), math.max(z1, p.Z)
+	end
+	return math.floor(x0 / SOLID_CHUNK),
+		math.floor(x1 / SOLID_CHUNK),
+		math.floor(z0 / SOLID_CHUNK),
+		math.floor(z1 / SOLID_CHUNK)
+end
+
+-- `solids` bucketed by the XZ chunks they span, for `hitsMap`.
+function BuildRules.solidIndex(solids: { Types.Solid }): Types.SolidIndex
+	local buckets: { [string]: { Types.Solid } } = {}
+	for _, solid in solids do
+		local x0, x1, z0, z1 = chunkRange(solid)
+		for cx = x0, x1 do
+			for cz = z0, z1 do
+				local key = `{cx}_{cz}`
+				local bucket = buckets[key]
+				if not bucket then
+					bucket = {}
+					buckets[key] = bucket
+				end
+				table.insert(bucket, solid)
+			end
+		end
+	end
+	return { buckets = buckets }
+end
+
+-- The tags on the map parts mounts keep out of (MapService.getMountBlockers), so clients index the same parts as the
+-- server and not their own visuals: colliding parts, and visible dressing (user 2026-11-15: roofs, stall posts,
+-- lanterns, trees), which a mount may reach DRESSING_SLACK into, so it still stands flush against a building front
+-- whose sills and frames stick out a little.
+BuildRules.MAP_SOLID_TAG = "MapSolid"
+BuildRules.MAP_DRESSING_TAG = "MapDressing"
+local DRESSING_SLACK = 0.5
+
+-- `parts` (the tagged map parts) as an index for `hitsMap`: what a mount must not stand in.
+function BuildRules.mapSolids(parts: { BasePart }): Types.SolidIndex
+	local solids = {}
+	for _, part in parts do
+		local solid = BuildRules.solidOf(part.CFrame, part.Size, part:IsA("WedgePart"))
+		solid.slack = part:HasTag(BuildRules.MAP_DRESSING_TAG) or nil
+		table.insert(solids, solid)
+	end
+	return BuildRules.solidIndex(solids)
+end
+
+-- How high a Canopy's rim beams stand over its roof (DefenseModel).
+local CANOPY_RIM_TOP = 0.35
+
+-- The room a mount takes on `grid` at (x, z) (its whole column for a Canopy: posts at its corners, the roof and rim
+-- on top), less FACE_REACH at the bottom (floors and the path strips just over them) and BODY_TOUCH on each side
+-- (a mount may touch a wall); nil for a defense that isn't a mount.
+function BuildRules.mountRoom(
+	grid: Types.Grid,
+	defense: Types.DefenseStats,
+	x: number,
+	z: number,
+	rotation: number
+): Types.Box?
+	if not defense.mount then
+		return nil
+	end
+	local top = defense.height + (if defense.mount == "Ceiling" then CANOPY_RIM_TOP else 0)
+	local width = defense.size * Config.GRID_CELL_SIZE - (MARGIN + BODY_TOUCH) * 2
+	local tall = top - FACE_REACH - BODY_TOUCH
+	local base = BuildRules.footprintCFrame(grid, x, z, defense.size, rotation)
+	return { cframe = base * CFrame.new(0, FACE_REACH + tall / 2, 0), size = Vector3.new(width, tall, width) }
+end
+
+-- True when a mount at (x, z) on `grid` would stand in a map part (`map`, mapSolids), or more than DRESSING_SLACK
+-- into a piece of dressing from its sides. Always false for other defenses.
+function BuildRules.hitsMap(
+	grid: Types.Grid,
+	defense: Types.DefenseStats,
+	x: number,
+	z: number,
+	rotation: number,
+	map: Types.SolidIndex
+): boolean
+	local room = BuildRules.mountRoom(grid, defense, x, z, rotation)
+	if not room then
+		return false
+	end
+	local solid = BuildRules.solidOf(room.cframe, room.size)
+	local inner = BuildRules.solidOf(room.cframe, room.size - Vector3.new(DRESSING_SLACK * 2, 0, DRESSING_SLACK * 2))
+	local seen: { [Types.Solid]: true } = {}
+	local x0, x1, z0, z1 = chunkRange(solid)
+	for cx = x0, x1 do
+		for cz = z0, z1 do
+			local bucket: { Types.Solid } = map.buckets[`{cx}_{cz}`] or {}
+			for _, other in bucket do
+				if not seen[other] then
+					seen[other] = true
+					if BuildRules.solidsMeet(if other.slack then inner else solid, other) then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- Blocks each grid cell a piece of `decor` (boxes of see-only map decoration) stands in: anything sticking out at
 -- least DECOR_PROUD off the face within DECOR_REACH of it. Flat dressing (windows, doors, banners) leaves cells free.
 function BuildRules.blockDecor(grids: { Types.Grid }, decor: { Types.Box })

@@ -180,6 +180,30 @@ function MapService.getDecor(map: Instance): { Types.Box }
 	return boxes
 end
 
+-- What a mount can't stand in (BuildRules.hitsMap), each tagged for clients: every colliding part but markers (floors
+-- and ramps too: mountRoom leaves out the floor under it) and every ShopStall (built by clients), tagged
+-- BuildRules.MAP_SOLID_TAG; every visible non-colliding part, tagged BuildRules.MAP_DRESSING_TAG.
+function MapService.getMountBlockers(map: Instance): { BasePart }
+	local parts = {}
+	for _, part in map:GetDescendants() do
+		if part:IsA("BasePart") and not part:HasTag("GridSurface") then
+			local marker = false
+			for _, tag in MARKER_TAGS do
+				marker = marker or part:HasTag(tag)
+			end
+			local tag = if part:HasTag("ShopStall") or part.CanCollide and not marker
+				then BuildRules.MAP_SOLID_TAG
+				elseif not marker and part.Transparency < 1 then BuildRules.MAP_DRESSING_TAG
+				else nil
+			if tag then
+				part:AddTag(tag)
+				table.insert(parts, part)
+			end
+		end
+	end
+	return parts
+end
+
 -- Every NoBuild marker's box: grid cells inside one can't be built on (BuildRules.block).
 function MapService.getNoBuild(map: Instance): { Types.Box }
 	local boxes = {}

@@ -435,6 +435,20 @@ export type Grid = {
 -- A box volume in the world, such as a NoBuild marker.
 export type Box = { cframe: CFrame, size: Vector3 }
 
+-- A map part as a convex shape (BuildRules.solidOf): its corners, the ways its faces point and its edges run, and a
+-- sphere around it. `slack`: dressing, which a mount may reach into a little (BuildRules.hitsMap).
+export type Solid = {
+	center: Vector3,
+	radius: number,
+	corners: { Vector3 },
+	normals: { Vector3 },
+	edges: { Vector3 },
+	slack: boolean?,
+}
+
+-- The map's solids bucketed by XZ chunk (BuildRules.solidIndex).
+export type SolidIndex = { buckets: { [string]: { Solid } } }
+
 -- A key of Config.DEFENSES ("SpringPad"). Plain string, like WeaponId.
 export type DefenseId = string
 
@@ -807,6 +821,7 @@ export type PlaceProblem =
 	| "PlayerInside"
 	| "NotYourLane"
 	| "NotTheTile"
+	| "MapInWay"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }

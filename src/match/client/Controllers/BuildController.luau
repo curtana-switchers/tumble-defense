@@ -50,6 +50,7 @@
 -- menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -185,11 +186,36 @@ local PROBLEM_TEXT: { [string]: string } = {
 	Seals = "Would block every path",
 	PlayerInside = "A player is in the way",
 	NotYourLane = "Build in your own lane",
+	MapInWay = "No room here",
 	-- The tutorial's one valid tile is elsewhere (TutorialRules.onTile).
 	NotTheTile = TutorialRules.TILE_TEXT,
 }
 
 local BuildController = {}
+
+-- The map parts mounts keep out of (BuildRules.hitsMap), indexed when a mount first needs them and again after the
+-- server tags more (a new arena).
+local mapSolids: Types.SolidIndex? = nil
+local MAP_TAGS = { BuildRules.MAP_SOLID_TAG, BuildRules.MAP_DRESSING_TAG }
+for _, tag in MAP_TAGS do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+		mapSolids = nil
+	end)
+end
+local function solidIndex(): Types.SolidIndex
+	if not mapSolids then
+		local parts: { BasePart } = {}
+		for _, tag in MAP_TAGS do
+			for _, part in CollectionService:GetTagged(tag) do
+				if part:IsA("BasePart") then
+					table.insert(parts, part)
+				end
+			end
+		end
+		mapSolids = BuildRules.mapSolids(parts)
+	end
+	return mapSolids :: Types.SolidIndex
+end
 
 local selected: Types.DefenseId? = nil
 local managing = false
@@ -1520,6 +1546,8 @@ function BuildController.start()
 				local cframe, size = BuildRules.bodyOf(grid, stats, piece[1], piece[2], turns)
 				if BuildRules.hitsBody(cframe, size, placedBodies) then
 					problem = "Blocked"
+				elseif stats.mount and BuildRules.hitsMap(grid, stats, piece[1], piece[2], turns, solidIndex()) then
+					problem = "MapInWay"
 				end
 			end
 			if not problem and #roots > 0 then

@@ -130,6 +130,8 @@ local arenaGridCount = 0
 local gridCount = 0
 local buildState: Folder? = nil
 local noBuildBoxes: { Types.Box } = {}
+-- The map parts mounts can't stand in (BuildRules.hitsMap).
+local mapSolids: Types.SolidIndex = BuildRules.mapSolids({})
 
 -- Publishes grid `index` to clients (BuildRules.gridAttr...), or clears it when there is none.
 local function publishGrid(index: number)
@@ -370,6 +372,9 @@ function DefenseService.place(
 	end
 	if BuildRules.holdsPlayer(stats, cframe, size, roots) then
 		problem = "PlayerInside"
+	end
+	if BuildRules.hitsMap(grid, stats, x, z, rotation, mapSolids) then
+		problem = "MapInWay"
 	end
 	-- A mount needs free grid indices for its faces.
 	if stats.mount and #BuildRules.mountFaces(stats, cframe, size) - #freeGrids > BuildRules.MAX_GRIDS - gridCount then
@@ -1233,7 +1238,8 @@ function DefenseService.holdAccess(_player: Player): boolean
 	return Config.HOLD_MANAGE.access == "Free"
 end
 
--- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, over the floors `floorAt` gives (the
+-- Uses `arenaGrids` for placement, except cells inside the `noBuild` boxes, with mounts kept out of the map parts
+-- `solids` (MapService.getMountBlockers), over the floors `floorAt` gives (the
 -- top at or under a point, RouteService.groundAt). `canBuild(player)` says whether that player may build right now (build phase, in the
 -- match), `canManage(player)` whether they may upgrade and sell (build or combat phase); outside the build phase
 -- only defenses in reach (BuildRules.inReach). Call once.
@@ -1241,6 +1247,7 @@ function DefenseService.start(
 	arenaGrids: { Types.Grid },
 	noBuild: { Types.Box },
 	decor: { Types.Box },
+	solids: { BasePart },
 	floorAt: (point: Vector3) -> number,
 	canBuild: (player: Player) -> boolean,
 	canManage: (player: Player) -> boolean
@@ -1249,6 +1256,7 @@ function DefenseService.start(
 	arenaGridCount = #grids
 	gridCount = arenaGridCount
 	noBuildBoxes = noBuild
+	mapSolids = BuildRules.mapSolids(solids)
 	groundAt = floorAt
 	BuildRules.block(grids, noBuild)
 	BuildRules.blockDecor(grids, decor)

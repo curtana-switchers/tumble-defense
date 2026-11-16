@@ -1351,6 +1351,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		MapService.getNoBuild(match.arena),
 		-- The test range's stations are laid out around its signs.
 		if range then {} else MapService.getDecor(match.arena),
+		MapService.getMountBlockers(match.arena),
 		RouteService.groundAt,
 		canBuild,
 		canManage
