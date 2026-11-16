@@ -115,7 +115,7 @@ local INFO: { [string]: Info } = {
 	Medal = { name = "Awards", text = "Achievements and titles" },
 	None = { name = "No enemies", text = "Nothing walks the lane; your traps stay" },
 	Palette = { name = "Cosmetics", text = "Confetti, Core skins and skins for your weapons and traps" },
-	Shop = { name = "Shop", text = "Theme cosmetics, emotes and game passes, for Robux" },
+	Shop = { name = "Shop", text = "Theme cosmetics, game passes and supplies, for Robux" },
 	Emote = { name = "Emotes", text = "Your emote wheel: wave, cheer, dance and more" },
 	Calendar = { name = "Daily", text = "Today's goals and your login streak" },
 	Pass = { name = "Pass", text = "The Tumble Pass: tiers of rewards, free and paid, filled by every run" },

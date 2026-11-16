@@ -13,6 +13,8 @@
 --   frame pulses round it.
 -- - Asked for (`pointAt`, the daily box's chip): the same gold arrow over a part until the player reaches it, the
 --   next map's pad taking precedence.
+-- - Daily chest (`setChest`, from BoxChip): after those, the same gold arrow over the player's ready daily chest
+--   whenever they aren't standing at it.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,10 +66,18 @@ local asked: BasePart? = nil
 local askedAt = 0
 local ASKED_FOR = 90
 
+-- The player's ready daily chest (nil: none ready or not streamed in).
+local chest: BasePart? = nil
+
 -- Points the gold arrow at `part` until the player reaches it (nil stops it).
 function LobbyGuide.pointAt(part: BasePart?)
 	asked = part
 	askedAt = os.clock()
+end
+
+-- The daily chest ready for the player now (nil: none); the arrow stands over it when nothing else wants it.
+function LobbyGuide.setChest(part: BasePart?)
+	chest = part
 end
 
 -- True while the emblem shot plays.
@@ -382,34 +392,37 @@ function LobbyGuide.start()
 		local scale = Ui.scale()
 		local menuOpen = LobbyHud.isMenuOpen()
 
+		-- Whether the player stands within reach of `part`.
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local function reached(part: BasePart): boolean
+			if not root or not root:IsA("BasePart") then
+				return false
+			end
+			local offset = root.Position - part.Position
+			return Vector2.new(offset.X, offset.Z).Magnitude <= GUIDE.reach and math.abs(offset.Y) < GUIDE.reach
+		end
+
 		-- The next map's pad.
 		local target: BasePart? = shotPad
 		if not playing and loaded and nextMap and openMaps > math.max(seen.Map or 0, reachedOpen) then
 			target = padOf(nextMap)
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if target and root and root:IsA("BasePart") then
-				local offset = root.Position - target.Position
-				if Vector2.new(offset.X, offset.Z).Magnitude <= GUIDE.reach and math.abs(offset.Y) < GUIDE.reach then
-					reachedOpen = openMaps
-					markSeen:FireServer("Map")
-					target = nil
-				end
+			if target and reached(target) then
+				reachedOpen = openMaps
+				markSeen:FireServer("Map")
+				target = nil
 			end
 		end
 		if not target and asked and not playing then
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local reached = false
-			if root and root:IsA("BasePart") then
-				local offset = root.Position - asked.Position
-				reached = Vector2.new(offset.X, offset.Z).Magnitude <= GUIDE.reach and math.abs(offset.Y) < GUIDE.reach
-			end
-			if reached or clock - askedAt > ASKED_FOR or not asked:IsDescendantOf(workspace) then
+			if reached(asked) or clock - askedAt > ASKED_FOR or not asked:IsDescendantOf(workspace) then
 				asked = nil
 			else
 				target = asked
 			end
+		end
+		-- The ready daily chest.
+		if not target and chest and not playing and chest:IsDescendantOf(workspace) and not reached(chest) then
+			target = chest
 		end
 		local off = false
 		if target then

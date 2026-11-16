@@ -8,7 +8,7 @@
 -- (CameraController.setMenuOpen "Emotes": the cursor is free). The emote stops when the player attacks or jumps
 -- out of a looping one (WeaponAnimator); the player's own client then tells the server (""). Roblox's own emotes menu is turned
 -- off (its catalog emotes would fight these poses). With a keyboard, "[H] Emotes" shows while the wheel can open
--- (`keyHint`).
+-- (`keyHint`). With Config.EMOTES_ON off, `start` only turns Roblox's emotes menu off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -79,6 +79,10 @@ end
 function EmoteWheel.start(options: Options)
 	assert(not started, "EmoteWheel.start runs once")
 	started = true
+	if not Config.EMOTES_ON then
+		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, Enum.CoreGuiType.EmotesMenu, false)
+		return
+	end
 	local player = Players.LocalPlayer
 	local request = Remotes.get("RequestEmote")
 

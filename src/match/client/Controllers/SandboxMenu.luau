@@ -1078,9 +1078,11 @@ function SandboxMenu.start()
 		addKind("CORE SKINS", function(cosmetic)
 			return cosmetic.kind == "CoreSkin"
 		end)
-		addKind("EMOTES · onto your emote wheel", function(cosmetic)
-			return cosmetic.kind == "Emote"
-		end)
+		if Config.EMOTES_ON then
+			addKind("EMOTES · onto your emote wheel", function(cosmetic)
+				return cosmetic.kind == "Emote"
+			end)
+		end
 		local titles = addGroup(tab, "TITLES")
 		for _, id in TitleRules.IDS do
 			add(titles, id, TestRules.TITLE .. id, Config.TITLES[id], TITLE_CHIP, title == id)

@@ -1,7 +1,7 @@
 --!strict
 -- Lobby: the daily box's button in the top right bar (user 2026-11-15; DailyBoxRules, BoxMenu), beside the
 -- playtime gift. While a box of the player's is ready (the free one, or a VIP's VIP chest) its glowing dot shows and
--- a tap sends the gold arrow to that chest (LobbyGuide.pointAt); otherwise it shows the time to the next box
+-- the gold arrow stands over that chest (LobbyGuide.setChest) and a tap sends it there (pointAt); otherwise it shows the time to the next box
 -- ("5h") and a tap says when. Resting the mouse on it or holding it explains the box.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,6 +63,7 @@ function BoxChip.start()
 		local state = BoxMenu.state()
 		chip.Visible = state ~= nil
 		local ready = readyBox()
+		LobbyGuide.setChest(if ready then chestOf(ready) else nil)
 		dot.Visible = ready ~= nil
 		time.Visible = ready == nil
 		local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))

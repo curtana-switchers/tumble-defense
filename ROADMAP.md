@@ -21,7 +21,7 @@ Open tasks carry no number, so they can be added or moved freely. A task gets it
 - **Subscription**, if the experience qualifies: monthly value such as the VIP daily chest (M8) and a monthly cosmetic.
 - **Pets** (user 2026-11-14): mini companions that follow the player and interact with enemies, as a product line. Kept light (cheer, grab coins, a small poke) so they're not pay-to-win. Settle how much AFK play the game supports first (matches wait for Ready, Roblox kicks after 20 idle minutes, AFK earnings would add to the Cog surplus); Auto Ready (M9) is part of that answer.
 - **New maps** toward 12 (3 groups of 4) are the first content to add once M6's stages are in, at a steady pace: 100 hours on 4 maps will feel repetitive.
-- **Emotes and the emote NPCs back** (removed in M9, user 2026-11-15), then **more cosmetics** (user 2026-11-15): new themes and emotes as a steady drip; M9's content evaluation may still call for some before launch.
+- **Emotes and the emote NPCs back** (removed in M9, user 2026-11-15: turn `Config.EMOTES_ON` on; settle how emotes are awarded, Tumble Pass tier 15's Salute gives Cogs meanwhile, and the 6 emote products), then **more cosmetics** (user 2026-11-15): new themes and emotes as a steady drip; M9's content evaluation may still call for some before launch.
 - **A roguelike endgame mode** (user 2026-11-15): Endless is dropped in M9; a mode for veterans who clear stage 10 can come back, designed with the user.
 - **Map levers** (content evaluation M3, 2026-11-15): one player-pulled, map-themed knock per map on a cooldown (Millbrook's hay cart, Castle Keep's portcullis, Night Market's lanterns), rare and warned ahead.
 - **Wyverns** (perhaps as a boss) and **explosive traps** (user 2026-11-15): later content.
@@ -55,7 +55,6 @@ Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run
 ## M9: UI and content pass (planned 2026-11-15)
 The UI restyle first (the brown look has waited long enough, user 2026-11-15), then small fixes and features, Endless dropped, an evaluation of all current content with the reworks it turns up, Tinker's Keep as a fifth map, and a balance pass over the result. M10 then adds the look, controls and release on top.
 Test tools and fixes first (user 2026-11-15 notes), so the content work after them is easier to test:
-- [ ] Small fixes (user 2026-11-15): the Thornwheel turned 90° (screenshot both ways first, it spins out of a wall); the gold arrow (LobbyGuide `pointAt`) over the daily chest whenever it's ready, after the next map's arrow; emotes and the emote NPCs out for now behind a Config switch (the wheel and its key/button, the Shop's Emotes tab, LobbyEmoters, the 6 emote products off PENDING's dashboard list; back After launch).
 
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
 - [ ] Loadout easier to find (user 2026-11-15: [C] is too hidden): a loadout button players see, e.g. a tile with the Loadout icon at the end of the build bar (tap or click, the key glyph on it), pulsing the first few build phases; settle with the user, mocked up at 640x360. The key stays.

@@ -198,7 +198,14 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 	-- Each kind's ids, in IDS order.
 	local sections: { { kind: string, label: TextLabel, ids: { string } } } = {}
 	local byKind: { [string]: { string } } = {}
+	-- No emotes while they're off (Config.EMOTES_ON).
+	local shownIds: { string } = {}
 	for _, id in CosmeticRules.IDS do
+		if Config.EMOTES_ON or Config.COSMETICS[id].kind ~= "Emote" then
+			table.insert(shownIds, id)
+		end
+	end
+	for _, id in shownIds do
 		local kind = Config.COSMETICS[id].kind
 		local ids: { string } = byKind[kind] or {}
 		if not byKind[kind] then
@@ -217,7 +224,7 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 
 	type Item = { button: GuiButton, name: TextLabel, set: (owned: boolean, worn: boolean) -> () }
 	local items: { [string]: Item } = {}
-	for _, id in CosmeticRules.IDS do
+	for _, id in shownIds do
 		local cosmetic = Config.COSMETICS[id]
 		local item: Item
 		local name = LoadoutBar.caption(list, `{id}Name`)
@@ -273,13 +280,15 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 	local function refresh()
 		local owned = CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
 		local equipped = CosmeticRules.decodeEquipped(player:GetAttribute(CosmeticRules.ATTR.Equipped))
-		local count = 0
-		for _, id in CosmeticRules.IDS do
+		local count, have = 0, 0
+		for _, id in shownIds do
 			local source = CosmeticRules.source(id)
-			shown[id] = table.find(owned, id) ~= nil or source ~= "shop" and source ~= "tumblePass"
+			local isOwned = table.find(owned, id) ~= nil
+			shown[id] = isOwned or source ~= "shop" and source ~= "tumblePass"
 			count += if shown[id] then 1 else 0
+			have += if isOwned then 1 else 0
 		end
-		summary.Text = `{#owned} of {count} owned`
+		summary.Text = `{have} of {count} owned`
 		layoutGrid()
 		for id, item in items do
 			local has = table.find(owned, id) ~= nil

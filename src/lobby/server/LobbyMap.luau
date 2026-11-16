@@ -932,7 +932,9 @@ local function hub()
 	LobbyPlay.build(model)
 	LobbyClutter.build(model)
 	LobbyLife.build(model)
-	LobbyEmoters.build(model)
+	if Config.EMOTES_ON then
+		LobbyEmoters.build(model)
+	end
 end
 
 -- Builds the lobby into Workspace (call before anything waits for `Workspace.Lobby`).

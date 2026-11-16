@@ -3701,6 +3701,11 @@ Config.COSMETIC_KINDS = table.freeze({
 -- Emotes (0.4.17.3; user 2026-11-04: code poses in EmoteMoves, played in the lobby and in matches, 8 on the wheel,
 -- 2 free), in wheel order. Each is the cosmetic "Emote<id>" (kind Emote, not equipped: every owned one is on the
 -- wheel); a sold one is also the Robux product "Emote<id>" (Config.PRODUCTS). `loop` ones repeat until you move.
+-- EMOTES_ON (user 2026-11-15: out for now, back After launch): off, there's no emote wheel (nor its key, button or
+-- hint), no Emotes tab in the Shop or section in Cosmetics, no lobby emote NPCs (LobbyEmoters), and the Tumble
+-- Pass's paid tier 15 gives EMOTES_OFF_SALUTE_COGS Cogs in place of the Salute emote.
+Config.EMOTES_ON = false
+Config.EMOTES_OFF_SALUTE_COGS = 150
 Config.EMOTES = table.freeze({
 	{ id = "Wave", name = "Wave", free = true },
 	{ id = "Cheer", name = "Cheer", free = true },
@@ -4504,7 +4509,11 @@ Config.TUMBLE_PASS = table.freeze((function()
 	table.insert(free[10].cosmetics, "HushConfetti")
 	free[20].title = "QuietKeeper"
 	table.insert(paid[1].cosmetics, "HushCore")
-	table.insert(paid[15].cosmetics, "EmoteSalute")
+	if Config.EMOTES_ON then
+		table.insert(paid[15].cosmetics, "EmoteSalute")
+	else
+		paid[15].cogs = Config.EMOTES_OFF_SALUTE_COGS
+	end
 	paid[30].title = "Hushbringer"
 	local skins = {}
 	for id, cosmetic in Config.COSMETICS do

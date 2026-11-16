@@ -68,6 +68,8 @@ local WHEEL_RADIUS = 1.3
 local WHEEL_THORNS = 8
 local THORN_BASE = Vector3.new(0.4, 0.7, 0.4)
 local THORN_TIP = Vector3.new(0.2, 0.6, 0.2)
+-- Turned a quarter round the wall's normal: the axle runs up the wall, so the rim cuts along the lane.
+local WHEEL_TURN = CFrame.Angles(0, math.pi / 2, 0)
 -- Studs from the body's top face to the thorns' tips.
 DefenseModel.WHEEL_OUT = WHEEL_CENTER + WHEEL_RADIUS + 1
 
@@ -223,7 +225,7 @@ function DefenseModel.spinner(model: Model): ((angle: number) -> ())?
 	if not top then
 		return nil
 	end
-	local center = top * CFrame.new(0, WHEEL_CENTER, 0)
+	local center = top * WHEEL_TURN * CFrame.new(0, WHEEL_CENTER, 0)
 	local parts: { BasePart } = {}
 	local rests: { CFrame } = {}
 	for _, part in model:GetChildren() do
@@ -2303,9 +2305,10 @@ local function buildArrowhead(model: Model, size: Vector3, top: CFrame)
 	end
 end
 
--- A thorny wheel held off a wall plate on a fork, its axle along the wall; its thorns spin (spinner).
+-- A thorny wheel held off a wall plate on a fork, its axle up the wall (WHEEL_TURN); its thorns spin (spinner).
 local function buildThornwheel(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
+	top *= WHEEL_TURN
 	add(
 		model,
 		"Plate",

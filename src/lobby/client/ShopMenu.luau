@@ -117,14 +117,17 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local themesTab = Ui.button(menu, "Themes", "Themes")
 	themesTab.Position = UDim2.fromOffset(Ui.PAD, Ui.TAB_Y)
 	themesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+	-- The Emotes tab only while emotes are on (Config.EMOTES_ON); the tabs after it close up.
 	local emotesTab = Ui.button(menu, "Emotes", "Emotes")
 	emotesTab.Position = UDim2.fromOffset(Ui.PAD + TAB_WIDTH + Ui.GAP, Ui.TAB_Y)
 	emotesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+	emotesTab.Visible = Config.EMOTES_ON
+	local after = if Config.EMOTES_ON then 2 else 1
 	local passesTab = Ui.button(menu, "Passes", "Passes")
-	passesTab.Position = UDim2.fromOffset(Ui.PAD + 2 * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
+	passesTab.Position = UDim2.fromOffset(Ui.PAD + after * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 	passesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 	local suppliesTab = Ui.button(menu, "Supplies", "Supplies")
-	suppliesTab.Position = UDim2.fromOffset(Ui.PAD + 3 * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
+	suppliesTab.Position = UDim2.fromOffset(Ui.PAD + (after + 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 	suppliesTab.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
 
 	local function owned(): { string }
@@ -483,6 +486,9 @@ function ShopMenu.new(gui: ScreenGui): Menu
 
 	local tab = "Themes"
 	local function refresh()
+		if tab == "Emotes" and not Config.EMOTES_ON then
+			tab = "Themes"
+		end
 		Ui.select(themesTab, tab == "Themes")
 		Ui.select(passesTab, tab == "Passes")
 		Ui.select(emotesTab, tab == "Emotes")
