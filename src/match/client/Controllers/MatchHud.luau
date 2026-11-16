@@ -13,7 +13,7 @@
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
 -- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
--- A banner announces each wave and each cleared wave, the cleared one with the run's account and form XP so far
+-- A banner announces each wave and each cleared wave (on its own screen over the menus, BANNER_ORDER), the cleared one with the run's account and form XP so far
 -- (AccountRules.ATTR.RunXp, LevelRules.ATTR.RunXp, ProgressService) under it. The build phase's last Config.BUILD_ALL_READY_COUNTDOWN seconds
 -- count down in big text over it: "Match starting in 3..." before wave 1, "Wave N starting in 3..." later (user
 -- 2026-11-07).
@@ -112,6 +112,9 @@ local KEYS_WIDTH = 200
 local KEYS_LINE = 22
 local MENU_SPACER = 14
 local MENU_ORDER = 7
+-- The wave banner and the build countdown: over the menus (Shop and Loadout 7, Testing and Perk 8; bug 2026-11-15:
+-- the banner hid under an open menu), under the end screen (10). They take no input.
+local BANNER_ORDER = 9
 
 local MatchHud = {}
 
@@ -458,12 +461,14 @@ function MatchHud.start()
 	overclockTime.TextColor3 = COLOR.Coin
 	local overclockBy = Ui.line(overclockPanel, "By", 27, 20, nil, "Small")
 
-	local banner = Ui.label(gui, "Banner", nil, "Hero")
+	local bannerGui = Ui.screen("WaveBanner", BANNER_ORDER)
+	bannerGui.Enabled = false
+	local banner = Ui.label(bannerGui, "Banner", nil, "Hero")
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
 	banner.Position = UDim2.fromScale(0.5, 0.42)
 	banner.Size = UDim2.fromOffset(700, 60)
 	Ui.scaled(banner)
-	local countdown = Ui.label(gui, "Countdown", nil, "Hero")
+	local countdown = Ui.label(bannerGui, "Countdown", nil, "Hero")
 	countdown.AnchorPoint = Vector2.new(0.5, 0.5)
 	countdown.Position = UDim2.fromScale(0.5, 0.28)
 	countdown.Size = UDim2.fromOffset(700, 60)
@@ -711,6 +716,7 @@ function MatchHud.start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
+	bannerGui.Parent = gui.Parent
 
 	-- As wide as the room between the left column (or Roblox's buttons, the top bar being up beside them) and the
 	-- top right bar allows, centred.
@@ -864,6 +870,7 @@ function MatchHud.start()
 		local phase = state:GetAttribute(ATTR.Phase)
 		-- The Perk phase too once its full-screen pick is closed: the team builds while it waits.
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true
+		bannerGui.Enabled = gui.Enabled
 			and (phase == "Build" or phase == "Combat" or (phase == "Perk" and not CameraController.isMenuOpen("Perk")))
 		menuButton.Visible = gui.Enabled
 		if not gui.Enabled then
