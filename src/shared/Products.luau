@@ -74,7 +74,7 @@ local DESCRIPTIONS: { [string]: string } = {
 	StarterPack = `Once only: pick a weapon and a trap to keep for good, plus {Config.STARTER_PACK.cogs} Cogs, the {Config.TITLES[Config.STARTER_PACK.title]} title and Starter Confetti`,
 	Vip = `+{math.floor((Config.VIP_BOOST.cogs - 1) * 100 + 0.5)}% Cogs and +{math.floor(
 		(Config.VIP_BOOST.xp - 1) * 100 + 0.5
-	)}% XP from runs, {Config.DEAL.vip} more daily deal, {Config.VIP_COINS} more coins at every run's start, the VIP lounge, VIP Confetti, a gold VIP line over your head and [VIP] in chat`,
+	)}% XP from runs, {Config.DEAL.vip} more daily deals, {Config.VIP_COINS} more coins at every run's start, the VIP lounge, VIP Confetti, a gold VIP line over your head and [VIP] in chat`,
 	LoadoutPresets = `Save {Config.LOADOUT_PRESETS} loadouts and switch between them with one tap in the lobby`,
 }
 

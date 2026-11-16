@@ -3,7 +3,7 @@
 -- always in the loadout) is locked until the player buys it with Cogs (the lobby's unlock viewer, or a trap at a
 -- match's shop stall: ShopService); then it joins their starter pool (LoadoutRules.pool) for good. Prices scale with
 -- the Cog unlocks only. A locked form still turns up in the shop, as a preview for that
--- run only. Daily deals (Config.DEAL, `deals`): each UTC day 2 forms a player doesn't own sell cheaper. Pure logic,
+-- run only. Daily deals (Config.DEAL, `deals`): each UTC day Config.DEAL.count forms a player doesn't own sell cheaper. Pure logic,
 -- testable through MCP. The server (Common.Unlocks) mirrors a player's unlocks in the player attributes ATTR.Unlocks,
 -- ATTR.Bought and ATTR.Deals.
 local BuildRules = require(script.Parent.BuildRules)
@@ -53,7 +53,7 @@ end
 function UnlockRules.firstBuyTag(): string
 	return `-{math.round((1 - CogPrices.firstBuy()) * 100)}%`
 end
--- A daily deal's tag ("-30%", CogPrices.dealShare).
+-- A daily deal's tag ("-15%", CogPrices.dealShare).
 function UnlockRules.dealTag(): string
 	return `-{math.round((1 - CogPrices.dealShare()) * 100)}%`
 end
@@ -93,9 +93,9 @@ end
 
 -- Day `day`'s deal forms for the player `userId` who owns `unlocks`, `taken` of which they bought on that day's deals
 -- (they still count as not owned, so buying one never rolls a new one), at most `count` (Config.DEAL.count): 1
--- weapon and the rest traps; only traps once they own every weapon, just the weapon once they own every trap. Both
--- lists are shuffled from the day and the user id, and each deal is the first form not owned in its list, so the
--- same in every server and unchanged by buying other forms. Weapon first. A `vip` (VIP pass owner) gets
+-- weapon, then traps, then more weapons while traps run short (so late on the day still fills from whatever is left;
+-- with fewer forms left than deals, every one is on a deal). Both lists are shuffled from the day and the user id, in
+-- order, so the same in every server and unchanged by buying other forms. Weapon first. A `vip` (VIP pass owner) gets
 -- Config.DEAL.vip more after those, of any kind, from a third list shuffled after the first two (so those stay the
 -- same): the first forms not owned and not already dealt.
 function UnlockRules.deals(
@@ -124,6 +124,9 @@ function UnlockRules.deals(
 	end
 	for i = 1, math.min(wanted - #out, #traps) do
 		table.insert(out, traps[i])
+	end
+	for i = 2, math.min(wanted - #out + 1, #weapons) do
+		table.insert(out, weapons[i])
 	end
 	if vip then
 		local extra = Config.DEAL.vip
@@ -219,7 +222,7 @@ function UnlockRules.discount(
 end
 
 -- What a confirm says after the price about locked form `id`'s discount (UnlockRules.discount): " (-50% first buy)",
--- " (-30% today's deal)" or "".
+-- " (-15% today's deal)" or "".
 function UnlockRules.discountNote(id: string, unlocks: { string }, deals: { string }?, kept: { string }?): string
 	local _, tag, kind = UnlockRules.discount(id, unlocks, deals, kept)
 	if kind == "First" then

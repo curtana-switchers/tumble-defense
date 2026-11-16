@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage.Shared
 local AccountRules = require(Shared.AccountRules)
 local BossRules = require(Shared.BossRules)
 local CodexRules = require(Shared.CodexRules)
+local CogPrices = require(Shared.CogPrices)
 local CosmeticRules = require(Shared.CosmeticRules)
 local Config = require(Shared.Config)
 local DailyRules = require(Shared.DailyRules)
@@ -81,8 +82,9 @@ for index in MAPS do
 	mapTotal += mapCost(index)
 end
 -- The price of form `order[index]` once the forms before it are bought (UnlockRules.price: the first weapon and the
--- first trap at the first-buy discount, every DEAL_EVERY-th on a daily deal: Config.DEAL).
-local DEAL_EVERY = 3
+-- first trap at the first-buy discount, 1 in DEAL_EVERY on a daily deal: Config.DEAL). 2 since 0.9.43.0 (was 3): 6
+-- deals a day (were 2) make the next cheapest form a deal about every other buy.
+local DEAL_EVERY = 2
 local order: { string }
 local function formCost(index: number): number
 	local deals = if index % DEAL_EVERY == 0 then { order[index] } else nil
@@ -137,7 +139,7 @@ local out = {
 	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
 	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
-	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount, every {DEAL_EVERY}rd on a daily deal) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
+	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount, 1 in {DEAL_EVERY} on a daily deal at {CogPrices.dealShare()} of its price) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
 	"",
 	"| Runs a day | Win rate | Buys | First unlock | First map | Every form | Every map | Everything | Account 10 | Account 30 | Stage 10 | Every stage |",
 	"|---|---|---|---|---|---|---|---|---|---|---|---|",
