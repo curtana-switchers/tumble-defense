@@ -79,7 +79,8 @@ local SHOWN: { { stat: Types.StatId, note: string?, unit: string, get: (stats: T
 		stat = "Volley",
 		unit = "",
 		get = function(s)
-			return s.volley or 0
+			-- No volley is one shot (Tower: `stats.volley or 1`).
+			return s.volley or 1
 		end,
 	},
 	{
@@ -289,7 +290,7 @@ function UpgradeRules.listed(stats: Types.DefenseStats): { { stat: Types.StatId,
 	local list = {}
 	for _, shown in SHOWN do
 		local value = shown.get(stats)
-		local base = if shown.stat == "Pierce" or shown.stat == "Stacks" then 1 else 0
+		local base = if shown.stat == "Pierce" or shown.stat == "Stacks" or shown.stat == "Volley" then 1 else 0
 		if value > base then
 			table.insert(
 				list,

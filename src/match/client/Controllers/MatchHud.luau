@@ -1062,6 +1062,15 @@ function MatchHud.start()
 			local emotesText = EmoteWheel.keyHint()
 			emotesKey.Visible = emotesText ~= nil
 			emotesKey.Text = emotesText or ""
+			-- The shown lines close up from the bottom, so a hidden one leaves no gap (emotes off, placing).
+			local slot = #keyLines
+			for index = #keyLines, 1, -1 do
+				local line = keyLines[index]
+				if line.Visible then
+					line.Position = UDim2.fromOffset(0, (slot - 1) * KEYS_LINE)
+					slot -= 1
+				end
+			end
 			surrenderButton.Text, surrenderKey.Text = surrenderText, surrenderText
 			Ui.paint(surrenderButton, if usable then COLOR.Bad else COLOR.Off, usable)
 			surrenderButton.AutoButtonColor = usable
