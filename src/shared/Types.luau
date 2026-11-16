@@ -669,6 +669,9 @@ export type DefenseStats = {
 	largeStatuses: { StatusId }?,
 	-- Scales how long the statuses it gives last (Snare: its Root holds longer than Bramble Bed's).
 	statusLength: number?,
+	-- Stacks of its element's status (Config.ELEMENT_STATUS) each hit adds; 1 when nil (Icicle Tiles: 2, since a 2x2
+	-- line is crossed in half as many tiles).
+	elementStacks: number?,
 	-- Smaller enemies take this share of `damage` (Iron Claw: weak vs small ones); all of it when nil.
 	smallDamage: number?,
 	-- Traps only: hits at most this many enemies, those nearest the zone's middle; all of them when nil.

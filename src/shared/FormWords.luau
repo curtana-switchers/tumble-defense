@@ -98,7 +98,7 @@ local function defenseWords(id: Types.DefenseId): Words?
 		table.insert(lines, "Hits on the way out and again on the way back")
 	end
 	if stats.heal then
-		table.insert(lines, "Heals players near it; the best one counts")
+		table.insert(lines, "Heals players near it, and damaged defenses a little; the best one counts")
 	end
 	if stats.speedBuff then
 		table.insert(lines, "Players in its area move faster and take less damage")

@@ -1528,6 +1528,7 @@ Config.DEFENSES = {
 		cooldown = 2,
 		windup = 0.05,
 		damage = 21,
+		elementStacks = 2, -- 0.9.44.2: a 2x2 line is crossed in half as many tiles, so each fills Chilled twice as fast
 		knockback = 0,
 		lift = 0,
 		push = "None",
@@ -2065,7 +2066,7 @@ Config.DEFENSES = {
 		surfaces = { "Wall" },
 		kind = "Trap",
 		element = "Physical",
-		cost = 140,
+		cost = 210, -- 140 until 0.9.44.2 (2x2: its line is 8 studs wide, so it hits about twice as many; x1.5 cost)
 		size = 2,
 		height = 1.5,
 		reach = 12,
@@ -2081,9 +2082,9 @@ Config.DEFENSES = {
 		shot = "Chakram",
 		returns = true,
 		upgrades = {
-			{ cost = 100, damage = 22 },
-			{ cost = 150, cooldown = 3, reach = 15 },
-			{ cost = 230, damage = 30 },
+			{ cost = 150, damage = 22 },
+			{ cost = 225, cooldown = 3, reach = 15 },
+			{ cost = 345, damage = 30 },
 		},
 	},
 	-- Support: auras (AuraService). Heals players standing near it; the best Flower in reach counts, no revive.
@@ -2192,7 +2193,7 @@ Config.DEFENSES = {
 		cost = 140,
 		size = 1,
 		height = 3.5,
-		reach = 10,
+		reach = 12, -- 10 until 0.9.44.2: 2x2 traps put about a quarter as many in reach
 		color = Color3.fromRGB(90, 150, 255),
 		cooldown = 3,
 		windup = 0,
@@ -2207,7 +2208,7 @@ Config.DEFENSES = {
 		showsArea = "Defenses",
 		upgrades = {
 			{ cost = 100, cooldownCut = 0.13 },
-			{ cost = 150, reach = 13 },
+			{ cost = 150, reach = 16 },
 			{ cost = 220, cooldownCut = 0.17 },
 		},
 	},
@@ -2259,7 +2260,9 @@ Config.TOWER_ZONE_HEADROOM = 8
 Config.WALL_TOP_FAMILIES = table.freeze({ "Sentry", "Ricochet", "Support" } :: { Types.DefenseFamily })
 -- Support auras (AuraService): each further Mana Crystal over a defense counts this much of the one before; a Bounty
 -- on an elite pays `bountyElite` times its coins; at most `bountyWaveCap` enemies carry a Bounty per wave, team-wide.
-Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWaveCap = 12 })
+-- A Healing Flower also mends damaged defenses in reach at `flowerDefenses` times its `heal` (HP a second; 0.9.44.2
+-- Balance pass, user 2026-11-16: players regen on their own, so it often had little to heal).
+Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWaveCap = 12, flowerDefenses = 1.5 })
 -- Summons: `tick` seconds per step, `playerCap` gnomes out per player (from their own Huts; 8 for the team until
 -- 0.8.17.2, when a few Huts could keep the rest from ever sending theirs), `contractWait` seconds to pick before
 -- `defaultContract`, gnome `speed` and `gnomeRadius`, `spawnGap` studs from the Hut's side, `jinxedAfter` how much

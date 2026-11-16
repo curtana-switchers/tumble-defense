@@ -178,15 +178,15 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Rune | Spike Tiles ✓ | F | trap | Pop up under each enemy on them: burst damage |
 | | Hot Coals ✓ | F | trap | The slow burn: hits each enemy on it every second, +50% per hit in a row up to x3 |
 | | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |
-| | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + Chilled |
+| | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + 2 Chilled (1 until 0.9.44.2: a 2x2 line is crossed in half as many tiles) |
 | | Snare ✓ | F | trap | Snaps the instant an enemy steps on it: Roots 1 enemy, longer than Bramble Bed; heavy ones only Staggered |
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
 | | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until a Hex thread fixes it to one |
 | | Lodestone Rune ✓ | F | trap | Pulls enemies toward its center, weaker further out; low damage, no slow. Crunch ✓ 0.9.20.0: when a pull drags 2+ enemies, 0.35 s later they bump together: each takes 0.75x its damage per other one pulled (up to 3) and is Staggered |
 | Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage, reaching a cell past the wheel each side |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
-| | Chakram Launcher ✓ | W | trap | Chakram flies the instant an enemy enters its line, through enemies and back (can hit twice) |
-| Support | Healing Flower ✓ | F | aura | Heals players over time in its radius; no revive; doesn't stack |
+| | Chakram Launcher ✓ | W | trap | Chakram flies the instant an enemy enters its line, through enemies and back (can hit twice); 8 studs wide since 2x2, so x1.5 cost (0.9.44.2) |
+| Support | Healing Flower ✓ | F | aura | Heals players over time in its radius, and damaged defenses at 1.5x that (0.9.44.2, user 2026-11-16); no revive; doesn't stack |
 | | War Banner ✓ | F | aura | Move speed and damage resistance; doesn't stack |
 | | Bounty Board ✓ | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |
 | | Mana Crystal ✓ | F | aura | Small cooldown cut for nearby traps; diminishing stacking; not on itself or other Crystals |

@@ -644,6 +644,20 @@ local function hurt(defense: Model, damage: number)
 	end
 end
 
+-- Gives a standing, damaged defense back `points` HP, up to its max (Healing Flower, AuraService). True if it took any.
+function DefenseService.mend(defense: Model, points: number): boolean
+	if not placed[defense] or broken[defense] or points <= 0 then
+		return false
+	end
+	local hp = defense:GetAttribute(ATTR.Hp) :: number? or 0
+	local maxHp = defense:GetAttribute(ATTR.MaxHp) :: number? or 0
+	if hp >= maxHp then
+		return false
+	end
+	defense:SetAttribute(ATTR.Hp, math.min(maxHp, hp + points))
+	return true
+end
+
 -- An enemy's attack on a standing defense: `damage` off a `smashable` one, else a Daze.
 function DefenseService.attacked(defense: Model, damage: number)
 	local stats = statsOf(defense)

@@ -1095,7 +1095,9 @@ local function strike(
 	else
 		local status = Config.ELEMENT_STATUS[element]
 		if status then
-			addStatus(enemy, status, 1, time, nil, credit)
+			local form = credit and credit.form
+			local defense = if form and not weapon then Config.DEFENSES[form] else nil
+			addStatus(enemy, status, defense and defense.elementStacks or 1, time, nil, credit)
 		end
 	end
 	refresh(instance, enemy, time)
