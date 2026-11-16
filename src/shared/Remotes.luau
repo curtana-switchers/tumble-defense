@@ -126,7 +126,8 @@ Remotes.NAMES = table.freeze({
 	"RequestUnlockForm",
 	-- (mapId) Lobby: buy a campaign map for its Cog price (EmblemRules.mapPrice; Common.MapProgress).
 	"RequestBuyMap",
-	-- (formId) Match, at a shop stall: buy a locked trap for good, for its Cog price, into the loadout.
+	-- (formId, slot?) Match, at a shop stall: buy a locked trap for good, for its Cog price, into the loadout (into
+	-- open slot `slot` when given: a shop offer, whose slot the player picked).
 	"RequestBuyUnlock",
 	-- (titleId) Lobby or match: wear an owned title over your head ("" for none; TitleRules.canEquip).
 	"RequestEquipTitle",

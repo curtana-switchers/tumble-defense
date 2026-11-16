@@ -57,7 +57,6 @@ The UI restyle first (the brown look has waited long enough, user 2026-11-15), t
 Test tools and fixes first (user 2026-11-15 notes), so the content work after them is easier to test:
 
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
-- [ ] Rental slot choice (user 2026-11-15): renting never picks the slot for the player. The Offers tab already waits for a slot tap after tapping an offer; find where a rental still lands in a slot by itself (an open slot, the confirm box, the shop stall) and stop it. Add dragging an offer onto a slot (tap then tap stays), so the drop is the choice. Phones first (Readable UI).
 - [ ] Melee identities (W1): Flail keeps the throw; Greatsword builds momentum (each hit in a row +damage, up to +50%, reset on a miss); Halberd's third hit hooks enemies toward the player.
 - [ ] Small content fixes (W2, E2, R3, C2, C3): Jinx Book double on Exposed, Hook Crossbow slam on a pulled enemy hitting a wall or enemy; the Orc Shaman's own skin colour and a school-coloured staff glow; "vs status" Commons dealt only when the team has that status's source; Champion and mastery skins only for forms that can earn them (or count assists); retint the Storm theme away from Shock.
 - [ ] Thread prerequisites (user 2026-11-15): a thread that only works with another thread (the Gnome Hut's Jinxer and Slingshot threads, any other "your X" thread) is never dealt until the player has that thread; the same check as the "vs status" Commons above. List every such pair first.

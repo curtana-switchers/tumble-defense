@@ -17,7 +17,8 @@
 -- straight into free tray slots (Stock.onBought). The tray is
 -- kept through a rejoin. No reroll is sold for Robux, and no
 -- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
--- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought). Not in the range,
+-- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought; a
+-- shop offer into the slot they picked). Not in the range,
 -- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only. A Competitive run
 -- (MatchRules.kindOf, the Weekly's among them) has no Robux in it: no stock, Robux unlocks or Starter Pack at a stall.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -348,14 +349,18 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			table.insert(buyable, id)
 		end
 	end
-	RemoteService.listen("RequestBuyUnlock", { Validate.oneOf(buyable) }, function(player, id)
-		if shops[player] and atStall(player) and stagedBuy and stagedBuy(player, id :: string) then
-			return
+	RemoteService.listen(
+		"RequestBuyUnlock",
+		{ Validate.oneOf(buyable), Validate.optional(Validate.integer(1, Config.LOADOUT_SLOTS)) },
+		function(player, id, slot)
+			if shops[player] and atStall(player) and stagedBuy and stagedBuy(player, id :: string) then
+				return
+			end
+			if shops[player] and sellsUnlocks() and atStall(player) and Unlocks.unlock(player, id :: string) then
+				LoadoutService.equipBought(player, id :: string, slot :: number?)
+			end
 		end
-		if shops[player] and sellsUnlocks() and atStall(player) and Unlocks.unlock(player, id :: string) then
-			LoadoutService.equipBought(player, id :: string)
-		end
-	end)
+	)
 	-- Robux unlocks sell where Cog ones do (a stall, where the match sells unlocks).
 	RobuxUnlocks.allow(function(player, id)
 		return shops[player] ~= nil

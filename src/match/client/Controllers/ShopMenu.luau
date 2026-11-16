@@ -14,11 +14,12 @@
 -- the price in a corner, an eye badge on a rental: try it this run) with its name on a dark strip across its top
 -- and rows of icon tags (Codex) across its bottom: a rental's family and "This run", a good's kind and where it
 -- goes; short offers (a phone) one row of both. Then the reroll button (a die over its coin price, rising each
--- time: ShopRules.rerollCost; RequestRerollShop). Tapping a rental starts it: the open slots wiggle and tapping one
--- rents the form into it for the run (RequestRentOffer, ShopRules.rentProblem); tapping the offer again cancels.
--- Tapping a rented slot on the Offers tab asks to discard that rental (RequestDiscardRental), freeing the slot.
--- Where the match sells unlocks the tap asks first (ConfirmBox): rent it, or unlock it for good with Cogs into the
--- loadout (RequestBuyUnlock); the header shows the Cogs. Tapping a good buys it (RequestBuyGood,
+-- time: ShopRules.rerollCost; RequestRerollShop). The player always picks a rental's slot (user 2026-11-15): tapping
+-- a rental makes the open slots wiggle and tapping one rents the form into it for the run (RequestRentOffer,
+-- ShopRules.rentProblem; tapping the offer again cancels), or the offer is dragged onto a slot. Tapping a rented slot
+-- on the Offers tab asks to discard that rental (RequestDiscardRental), freeing the slot. Where the match sells
+-- unlocks, once the slot is picked the box asks (ConfirmBox): rent it there, or unlock it for good with Cogs into
+-- that slot (RequestBuyUnlock); the header shows the Cogs. Tapping a good buys it (RequestBuyGood,
 -- ShopRules.goodProblem): a potion or kit flies into the tray (BuildController's trap bar, keys 7-8), the Core
 -- Patch heals the Core at once (once a round for the team).
 -- Loadout: swaps the weapon and traps (LoadoutSwap: Traps, Weapons and, where the match sells unlocks, Deals subtabs, details on hover or tap, drag onto a
@@ -40,9 +41,11 @@
 -- stall or dies, or the loadout menu (the sandbox's) opens. While it's open there's no placing (BuildController
 -- puts the picked defense away) and no attacking (WeaponController). The server checks everything again.
 -- Listeners (onEvent) hear what happens at the menu, for the stall's shopkeeper.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
@@ -85,6 +88,10 @@ local TAB_ICON = 34
 local KINDS_GAP = 12
 -- The status line's room kept at its right for the swap cost on the Loadout tab.
 local COST_ROOM = 90
+-- A press on a trap offer that moves further than DRAG_SLOP pixels (a finger: TOUCH_DRAG_SLOP) drags it toward a
+-- slot (the offers don't scroll, so no hold first).
+local DRAG_SLOP = 10
+local TOUCH_DRAG_SLOP = 14
 -- A helper card's icon at most, and its name and price lines.
 local HELPER_ICON = 40
 local HELPER_LINE = 22
@@ -487,9 +494,13 @@ function ShopMenu.start()
 	end
 
 	local offerItems: { Offer } = {}
+	local swap: LoadoutSwap.Swap
+	local bar: LoadoutBar.Bar
 	local buyUnlock = Remotes.get("RequestBuyUnlock")
-	-- The trap for good, for Cogs.
-	local function unlockIt(id: string, cost: number)
+	-- Where an unlock from an offer goes: the slot the player picked, and the offer's card (the form flies from it).
+	type Into = { slot: number, from: GuiObject }
+	-- The trap for good, for Cogs (into `into`'s slot when given).
+	local function unlockIt(id: string, cost: number, into: Into?)
 		local attributes = player:GetAttributes()
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
 		local bought = attributes[UnlockRules.ATTR.Bought] :: number? or 0
@@ -514,13 +525,17 @@ function ShopMenu.start()
 		then
 			deny(`Not enough Cogs · need {cost}`)
 		else
-			buyUnlock:FireServer(id)
+			buyUnlock:FireServer(id, into and into.slot)
+			if into then
+				bar.fly(into.from, id, into.slot)
+			end
 			Sounds.play("ShopBuy")
 			emit("Buy")
 		end
 	end
-	-- Asks before unlocking `id` for good (`lead` before the Cog price; `rent`: the offer's other choice).
-	local function askUnlock(id: string, lead: string, rent: (() -> ())?)
+	-- Asks before unlocking `id` for good (`lead` before the Cog price; `rent`: the offer's other choice; `into`: the
+	-- slot an offer goes in, which the player picked).
+	local function askUnlock(id: string, lead: string, rent: (() -> ())?, into: Into?)
 		local attributes = player:GetAttributes()
 		local staged = TutorialRules.staged(attributes)[id]
 		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
@@ -531,7 +546,7 @@ function ShopMenu.start()
 		local slots = LoadoutRules.readSlots(attributes)
 		local open = LoadoutRules.openSlots(attributes, sandbox or TestRules.cheat(player, "Slots"))
 		-- The tutorial's shop lesson puts its trap in a new slot (LoadoutService.give), replacing nothing.
-		local replaced = if staged then nil else LoadoutRules.replacedSlot(slots, open)
+		local replaced = if staged then nil elseif into then into.slot else LoadoutRules.replacedSlot(slots, open)
 		-- A weapon goes in hand, replacing the one held.
 		local held = attributes[WeaponRules.ATTR.Weapon]
 		local out = if Config.WEAPONS[id]
@@ -543,8 +558,13 @@ function ShopMenu.start()
 			title = ShopRules.displayName(id),
 			text = `{lead}Unlock for good: {cost} Cogs{if staged
 				then ""
-				else UnlockRules.discountNote(id, unlocks, deals, kept)}, `
-				.. (if out then `replacing {ShopRules.displayName(out)}` else "into your loadout"),
+				else UnlockRules.discountNote(id, unlocks, deals, kept)}`
+				.. (
+					if into
+						then "" -- `lead` names the slot.
+						elseif out then `, replacing {ShopRules.displayName(out)}`
+						else ", into your loadout"
+				),
 			action = if rent or staged then "Unlock" else `{cost} Cogs`,
 			-- The offer's Rent, or (not in the tutorial's lesson) the Robux unlock (RobuxUnlock, user 2026-11-14).
 			alt = if rent
@@ -566,21 +586,26 @@ function ShopMenu.start()
 				},
 			onConfirm = function()
 				asking = false
-				unlockIt(id, cost)
+				unlockIt(id, cost, into)
 			end,
 			onCancel = function()
 				asking = false
 			end,
 		})
 	end
-	local swap: LoadoutSwap.Swap
-	local bar: LoadoutBar.Bar
-	-- The offer being rented (waiting for a slot), or nil.
+	-- The offer waiting for a slot (tapped, or being dragged), or nil.
 	local renting: number? = nil
 
-	-- Rents offer `renting` into slot `slot`.
-	local function rentInto(slot: number)
-		local index = renting :: number
+	-- Whether trap offer `offer` can also be unlocked for good here (the box asks: unlock or rent).
+	local function unlockable(offer: string): boolean
+		local attributes = player:GetAttributes()
+		return attributes[ShopRules.ATTR.SellsUnlocks] == true
+			and not UnlockRules.has(UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]), offer)
+	end
+
+	-- Trap offer `index` into slot `slot`, the player's pick (user 2026-11-15: never one picked for them): rented, or
+	-- where unlocks sell (and not `asked` yet) the box asks first, unlock for good or rent, naming the slot.
+	local function chooseSlot(index: number, slot: number, asked: boolean?)
 		renting = nil
 		local attributes = player:GetAttributes()
 		local offer = ShopRules.readOffers(attributes)[index]
@@ -594,6 +619,13 @@ function ShopMenu.start()
 			deny(`{ShopRules.displayName(offer)} is already in your loadout`)
 		elseif problem == "Closed" then
 			deny(LoadoutRules.closedText(slot))
+		elseif not asked and unlockable(offer) then
+			local held = slots[slot]
+			local lead = `Into slot {slot}{if held then `, replacing {ShopRules.displayName(held)}` else ""}. `
+				.. `Rent for this run: {ShopRules.rentCost(offer)} coins. `
+			askUnlock(offer, lead, function()
+				chooseSlot(index, slot, true)
+			end, { slot = slot, from = offerItems[index].button :: GuiObject })
 		elseif problem == "TooPoor" then
 			short(ShopRules.rentCost(offer))
 		else
@@ -629,7 +661,7 @@ function ShopMenu.start()
 	-- swapping that slot.
 	bar = LoadoutBar.new(panel, function(slot)
 		if renting and tab == "Offers" and slot ~= LoadoutBar.WEAPON then
-			rentInto(slot)
+			chooseSlot(renting, slot)
 			return
 		end
 		local attributes = player:GetAttributes()
@@ -743,45 +775,157 @@ function ShopMenu.start()
 		end
 	end
 
-	for index = 1, Config.SHOP_OFFERS do
-		local item = makeOffer(panel, `Offer{index}`)
-		-- Waits for a slot to rent into; a second tap on the same offer cancels.
-		local function startRent()
-			if renting == index then
+	-- Whether trap offer `index` may wait for a slot: still there, and the rent affordable or (where unlocks sell) the
+	-- box's unlock still open; a refusal says why.
+	local function canPick(index: number): boolean
+		local attributes = player:GetAttributes()
+		local offer = ShopRules.readOffers(attributes)[index]
+		local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
+		if not offer then
+			deny("Already bought")
+			return false
+		elseif coins < ShopRules.rentCost(offer) and not unlockable(offer) then
+			short(ShopRules.rentCost(offer))
+			return false
+		end
+		return true
+	end
+
+	-- Dragging a trap offer onto a slot (user 2026-11-15; tapping it then a slot works too): the press on an offer
+	-- now (which one, where it began), the ghost following the pointer and the slot under it. The last press became a
+	-- drag (its offer's Activated is skipped).
+	local press: InputObject? = nil
+	local pressIndex = 0
+	local pressStart = Vector2.zero
+	local ghost: FormTile.Tile? = nil
+	local dropSlot: number? = nil
+	local dragged = false
+	local function pointOf(input: InputObject): Vector2
+		if input.UserInputType == Enum.UserInputType.Touch then
+			return Vector2.new(input.Position.X, input.Position.Y)
+		end
+		return UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	end
+	-- `point` (screen pixels) in panel pixels.
+	local function inPanel(point: Vector2): Vector2
+		local scale = if panel.Size.X.Offset > 0 then panel.AbsoluteSize.X / panel.Size.X.Offset else 1
+		return (point - panel.AbsolutePosition) / scale
+	end
+	-- A trap slot under `point` (screen pixels), or nil.
+	local function trapSlotAt(point: Vector2): number?
+		local slot = bar.slotAt(point)
+		return if slot ~= LoadoutBar.WEAPON then slot else nil
+	end
+	local function endDrag()
+		press, dropSlot = nil, nil
+		if ghost then
+			ghost.button:Destroy()
+			ghost = nil
+		end
+	end
+	local function startDrag(point: Vector2)
+		local offer = ShopRules.readOffers(player:GetAttributes())[pressIndex]
+		if not offer or not canPick(pressIndex) then
+			press = nil
+			return
+		end
+		IconTips.hide()
+		dragged = true
+		renting = pressIndex
+		local from = offerItems[pressIndex].button
+		-- A slot tile's size, so it doesn't hide the slots it's dropped on.
+		local side = math.min(bar.iconSize(), from.Size.X.Offset, from.Size.Y.Offset)
+		local made = FormTile.new(panel, "DragOffer")
+		made.set(offer, { level = false, rimmed = true })
+		made.button.Active = false
+		made.button.Interactable = false
+		made.button.AnchorPoint = Vector2.new(0.5, 0.5)
+		made.button.Size = UDim2.fromOffset(side, side)
+		made.button.ZIndex = 10
+		local at = inPanel(point)
+		made.button.Position = UDim2.fromOffset(at.X, at.Y)
+		ghost = made
+	end
+	RunService.Heartbeat:Connect(function()
+		local input = press
+		if not input then
+			return
+		end
+		if not screen.Enabled or tab ~= "Offers" or asking then
+			if ghost then
 				renting = nil
-				return
 			end
-			local attributes = player:GetAttributes()
-			local coins = attributes[BuildRules.ATTR.Coins] :: number? or 0
-			local offer = ShopRules.readOffers(attributes)[index]
-			if not offer then
-				deny("Already bought")
-			elseif coins < ShopRules.rentCost(offer) then
-				short(ShopRules.rentCost(offer))
-			else
-				renting = index
-				Sounds.play("UiClick")
+			endDrag()
+			return
+		end
+		local point = pointOf(input)
+		if not ghost then
+			local slop = if input.UserInputType == Enum.UserInputType.Touch then TOUCH_DRAG_SLOP else DRAG_SLOP
+			if (point - pressStart).Magnitude > slop then
+				startDrag(point)
 			end
 		end
+		local shown = ghost
+		if shown then
+			local at = inPanel(point)
+			shown.button.Position = UDim2.fromOffset(at.X, at.Y)
+			dropSlot = trapSlotAt(point)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		local current = press
+		if not current then
+			return
+		end
+		local mouse = Enum.UserInputType.MouseButton1
+		if input ~= current and not (input.UserInputType == mouse and current.UserInputType == mouse) then
+			return
+		end
+		if ghost then
+			-- Dropped on a slot: that's the pick; anywhere else drops the offer back.
+			local slot = trapSlotAt(pointOf(current))
+			local index = pressIndex
+			endDrag()
+			if slot then
+				chooseSlot(index, slot)
+			else
+				renting = nil
+			end
+			return
+		end
+		endDrag()
+	end)
+
+	for index = 1, Config.SHOP_OFFERS do
+		local item = makeOffer(panel, `Offer{index}`)
+		item.button.InputBegan:Connect(function(input)
+			local kind = input.UserInputType
+			if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+				return
+			end
+			local offer = ShopRules.readOffers(player:GetAttributes())[index]
+			dragged = false
+			endDrag()
+			if offer and not ShopRules.isGood(offer) then
+				press, pressIndex, pressStart = input, index, pointOf(input)
+			end
+		end)
+		-- A trap offer waits for a slot tap (a second tap on it cancels); a good is bought.
 		item.button.Activated:Connect(function()
-			local attributes = player:GetAttributes()
-			local offer = ShopRules.readOffers(attributes)[index]
-			local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+			if dragged then
+				dragged = false
+				return
+			end
+			local offer = ShopRules.readOffers(player:GetAttributes())[index]
 			if offer and ShopRules.isGood(offer) then
 				renting = nil
 				buyIt(index, offer)
-				return
+			elseif renting == index then
+				renting = nil
+			elseif canPick(index) then
+				renting = index
+				Sounds.play("UiClick")
 			end
-			if
-				renting == index
-				or not offer
-				or attributes[ShopRules.ATTR.SellsUnlocks] ~= true
-				or UnlockRules.has(unlocks, offer)
-			then
-				startRent()
-				return
-			end
-			askUnlock(offer, `Rent for this run: {ShopRules.rentCost(offer)} coins. `, startRent)
 		end)
 		offerItems[index] = item
 	end
@@ -1252,8 +1396,10 @@ function ShopMenu.start()
 		bar.update({
 			weapon = weapon,
 			slots = slots,
-			status = if pick
-				then `Tap a slot for {ShopRules.displayName(pick)} · it stays there this run`
+			picked = if ghost then dropSlot else nil,
+			status = if pick and ghost
+				then `Drop {ShopRules.displayName(pick)} on a slot · it stays there this run`
+				elseif pick then `Tap a slot for {ShopRules.displayName(pick)} · it stays there this run`
 				elseif next(rented) then "Rent a trap or buy a potion or kit · tap a rented slot to discard it"
 				else "Rent a trap for this run, or buy a potion or kit for your tray",
 			warn = false,

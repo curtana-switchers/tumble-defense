@@ -11,8 +11,8 @@
 -- Picks come from the player's pool: the starter forms plus their unlocks (Common.Unlocks); `checkUnlocks` swaps out locked
 -- picks noted in the match's setup (checked here again) once their profile loads. The tutorial closes slots and
 -- hands traps out (`give`). Swaps are saved (Common.SavedLoadout) unless `start`'s `keep` is off (the sandbox, the
--- tutorial); a newly owned trap fills the first empty open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) does replace
--- the last open slot if none is empty, for free (the confirm box names it). A Weekly Challenge run (`preset`) plays
+-- tutorial); a newly owned trap fills the first empty open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) goes in the slot the player picked
+-- (a shop offer), else replaces the last open slot if none is empty, for free (the confirm box names it). A Weekly Challenge run (`preset`) plays
 -- the week's loadout in every slot, with no swaps or saves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -257,10 +257,10 @@ function LoadoutService.give(player: Player, id: Types.DefenseId)
 	end
 end
 
--- Puts form `id`, just bought for good at a stall, in `player`'s loadout, free: a weapon in hand; a trap where
--- Unlocks.onGranted put it (an empty open slot) if there was one, otherwise over the last open slot
--- (LoadoutRules.replacedSlot).
-function LoadoutService.equipBought(player: Player, id: string)
+-- Puts form `id`, just bought for good at a stall, in `player`'s loadout, free: a weapon in hand; a trap in open
+-- slot `chosen` if given (a shop offer: the player picked it, user 2026-11-15), else where Unlocks.onGranted put it
+-- (an empty open slot) if there was one, otherwise over the last open slot (LoadoutRules.replacedSlot).
+function LoadoutService.equipBought(player: Player, id: string, chosen: number?)
 	local own = slots[player]
 	if not own then
 		return
@@ -268,7 +268,19 @@ function LoadoutService.equipBought(player: Player, id: string)
 		WeaponService.equip(player, id :: Types.WeaponId)
 		saveLoadout(player)
 		return
-	elseif LoadoutRules.slotOf(own, id) then
+	end
+	local at = LoadoutRules.slotOf(own, id :: Types.DefenseId)
+	if chosen and chosen <= LoadoutService.openSlots(player) and at ~= chosen then
+		-- Out of the slot onGranted gave it (left empty again), over what the chosen slot held.
+		local new = table.clone(own)
+		if at then
+			new[at] = nil
+		end
+		new[chosen] = id :: Types.DefenseId
+		setSlots(player, new)
+		saveLoadout(player)
+		return
+	elseif at then
 		-- Its rental (if it was one) ends: it's theirs now, saved where it is.
 		setSlots(player, own)
 		saveLoadout(player)
