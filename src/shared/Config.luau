@@ -186,7 +186,7 @@ Config.ARENA_ORIGIN = CFrame.new()
 -- no test progress ships.
 Config.TEST_BUILD = true
 -- Testers besides the experience's owner (UserIds). Everyone is a tester in Studio.
-Config.TESTERS = table.freeze({ 67852162 } :: { number })
+Config.TESTERS = table.freeze({ 67852162, 15417396 } :: { number })
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).
 Config.PLACE_IDS = table.freeze({ Lobby = 121236392765023, Match = 113892069936240 })
