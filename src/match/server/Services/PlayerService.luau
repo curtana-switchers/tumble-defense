@@ -41,6 +41,7 @@ local connections: { [Player]: RBXScriptConnection } = {}
 -- Each player's trusted position, for the character it was set on. Set when the server places a character.
 local trusted: { [Player]: { character: Model, shadow: MoveRules.Shadow } } = {}
 local hurtCallbacks: { (Player, number, number) -> () } = {}
+local hitCallbacks: { (Player) -> () } = {}
 -- Server time each player last lost HP, for regen.
 local hurtAt: { [Player]: number } = {}
 -- Each player's melee shield: HP left, the weapon it was last checked with, and the server time it was last hit or
@@ -101,6 +102,11 @@ function PlayerService.onHurt(callback: (player: Player, hp: number, maxHp: numb
 	table.insert(hurtCallbacks, callback)
 end
 
+-- Calls `callback` with the player each time `damage` hits them, even when their shield soaks it all (Riposte).
+function PlayerService.onHit(callback: (player: Player) -> ())
+	table.insert(hitCallbacks, callback)
+end
+
 -- The weapon in a player's hand.
 local function weaponOf(player: Player): Types.WeaponId?
 	return WeaponRules.toWeapon(player:GetAttribute(WeaponRules.ATTR.Weapon))
@@ -146,6 +152,9 @@ function PlayerService.damage(player: Player, amount: number)
 		end
 		-- A hit the shield soaked whole is still a hit: HP regen waits on it too.
 		hurtAt[player] = time
+		for _, callback in hitCallbacks do
+			task.spawn(callback, player)
+		end
 		if taken > 0 then
 			humanoid:TakeDamage(taken)
 		end

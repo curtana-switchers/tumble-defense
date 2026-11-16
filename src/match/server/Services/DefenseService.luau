@@ -799,6 +799,9 @@ function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): num
 	return stats.cooldown * cooldown
 end
 
+-- Seconds ahead Snapback looks to find which way an enemy walks.
+local SNAP_LOOK = 0.25
+
 -- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power, its owner's level
 -- of its form (FormLevels), its Killbox Mark
 -- (used up) and raised by its Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large
@@ -838,6 +841,7 @@ function DefenseService.strike(
 		multiplier *= EnemyService.takeKillbox(enemy.instance)
 	end
 	local dealt = stats.damage * multiplier
+	local wasFrozen = stats.shardBurst ~= nil and EnemyService.hasStatus(enemy.instance, "Frozen")
 	if EnemyService.hit(enemy.instance, dealt, stats.element, stats.piercesArmor, credit) then
 		-- A thread's kill blast: part of the hit to whoever stands around it.
 		local blast = stats.killBlast
@@ -855,9 +859,10 @@ function DefenseService.strike(
 		end
 		return
 	end
-	local statuses: { Types.StatusId } = table.clone(
-		if large and stats.largeStatuses then stats.largeStatuses elseif stats.status then { stats.status } else {}
-	)
+	-- Overgrowth: large enemies but bosses get its own status.
+	local largeStatuses = if large and not (stats.rootsLarge and not enemy.boss) then stats.largeStatuses else nil
+	local statuses: { Types.StatusId } =
+		table.clone(if largeStatuses then largeStatuses elseif stats.status then { stats.status } else {})
 	local cycle = stats.statusCycle
 	if cycle then
 		local turn = statusTurns[defense] or 0
@@ -882,13 +887,133 @@ function DefenseService.strike(
 			end
 		end
 	end
+	-- Pinned, Skewer: smaller than large enemies are held for `pin` seconds.
+	if stats.pin and not large then
+		EnemyService.applyStatus(enemy.instance, "Rooted", credit, stats.pin / Config.STATUSES.Rooted.duration)
+	end
+	if stats.shardBurst and not wasFrozen and EnemyService.hasStatus(enemy.instance, "Frozen") then
+		DefenseService.shardBurst(defense, enemy, stats.shardBurst)
+	end
 	if stats.grip then
 		DefenseService.grab(stats, body, enemy, credit)
 		return
 	end
+	if stats.snapback then
+		DefenseService.snapback(enemy, stats.snapback, credit)
+		return
+	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then
-		EnemyService.knock(enemy.instance, velocity, credit, stats.push == "Inward")
+		local more: EnemyService.KnockExtra? = nil
+		local crash = stats.crash
+		if stats.wallSlam or crash then
+			more = {
+				slam = stats.wallSlam,
+				landed = if crash
+					then function(at: Vector3)
+						DefenseService.crash(
+							defense,
+							stats.damage * crash.damage * power,
+							crash.radius,
+							enemy.instance,
+							at
+						)
+					end
+					else nil,
+			}
+		end
+		EnemyService.knock(enemy.instance, velocity, credit, stats.push == "Inward", nil, nil, more)
+	end
+end
+
+-- Crash Landing (DefenseStats.crash): `knocked` comes down at `at` on the other grounded enemies within `radius`
+-- studs, hitting each for `damage` (times its owner's level of the form) as Heavy and Staggering it.
+function DefenseService.crash(defense: Model, damage: number, radius: number, knocked: Folder, at: Vector3)
+	local credit = DefenseService.credit(defense)
+	local dealt = damage * FormLevels.damage(credit.userId, credit.form)
+	local count = 0
+	for _, other in EnemyService.snapshot() do
+		local offset = other.position - at
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - other.radius
+		if other.instance ~= knocked and not other.flying and gap <= radius and count < Config.THREAD_BLAST_MAX then
+			count += 1
+			if not EnemyService.hit(other.instance, dealt, "Heavy", false, credit) then
+				EnemyService.applyStatus(other.instance, "Staggered", credit)
+			end
+		end
+	end
+	RemoteService.fireAllClients("ThreadBlast", at, radius, "Heavy")
+end
+
+-- Snapback (DefenseStats.snapback): yanks `enemy` up to `studs` back the way it was walking (against its route).
+function DefenseService.snapback(enemy: EnemyService.EnemyBody, studs: number, credit: Types.Credit)
+	local ahead = EnemyService.predict(enemy.instance, SNAP_LOOK)
+	local forward = if ahead
+		then Vector3.new(ahead.X - enemy.position.X, 0, ahead.Z - enemy.position.Z)
+		else Vector3.zero
+	if forward.Magnitude < 1e-3 then
+		return
+	end
+	local to = enemy.position - forward.Unit * studs
+	EnemyService.knock(enemy.instance, DefenseRules.skidTo(enemy.position, to, Config.KNOCK_MAX_SPEED), credit, true)
+end
+
+-- Shard Burst (DefenseStats.shardBurst): `enemy` just froze, so `shards.stacks` of Chilled go on up to
+-- Config.THREAD_BLAST_MAX others within `shards.radius` studs of it.
+function DefenseService.shardBurst(defense: Model, enemy: EnemyService.EnemyBody, shards: Types.PerkShards)
+	local credit = DefenseService.credit(defense)
+	local count = 0
+	for _, other in EnemyService.snapshot() do
+		local offset = other.position - enemy.position
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - other.radius
+		if other.instance ~= enemy.instance and gap <= shards.radius and count < Config.THREAD_BLAST_MAX then
+			count += 1
+			for _ = 1, shards.stacks do
+				EnemyService.applyStatus(other.instance, "Chilled", credit)
+			end
+		end
+	end
+	RemoteService.fireAllClients("ThreadBlast", enemy.position, shards.radius, "Ice")
+end
+
+-- Hot Feet (DefenseStats.hotFeet): `enemy` stepped off `defense`, so it leaves Lava under it every `feet.every`
+-- seconds for `feet.seconds`, each print lasting `feet.lasts`.
+function DefenseService.footprints(defense: Model, enemy: Folder, feet: Types.PerkFootprints)
+	local credit = DefenseService.credit(defense)
+	local prints = math.max(1, math.floor(feet.seconds / feet.every + 0.5))
+	for index = 1, prints do
+		MatchClock.delay(feet.every * index, function()
+			local at = EnemyService.getPosition(enemy)
+			if at then
+				SurfaceService.place(Vector3.new(at.X, groundAt(at), at.Z), 0, "Lava", credit, feet.lasts)
+			end
+		end)
+	end
+end
+
+-- Hover Blade (DefenseStats.hover): a hit of `share` of `stats.damage` on every enemy within `hover.radius` studs
+-- of `point` (its flight's end), as `stats` hits but without its statuses or push.
+function DefenseService.hoverCut(
+	defense: Model,
+	stats: Types.DefenseStats,
+	body: CFrame,
+	zone: Types.Zone,
+	point: Vector3
+)
+	local hover = stats.hover
+	if not hover then
+		return
+	end
+	local cut = table.clone(stats)
+	cut.damage *= hover.share
+	cut.status, cut.largeStatuses, cut.extraStatus, cut.stacks, cut.statusCycle = nil, nil, nil, nil, nil
+	cut.knockback, cut.lift, cut.push, cut.leaves, cut.hover = 0, 0, "None", nil, nil
+	for _, enemy in EnemyService.snapshot() do
+		local offset = enemy.position - point
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
+		if not enemy.flying and gap <= hover.radius then
+			DefenseService.strike(defense, cut, body, zone, enemy)
+		end
 	end
 end
 

@@ -100,6 +100,8 @@ type Enemy = {
 	-- When the plan's slam lands (EnemyRules.slam, or a pull slam: EnemyService.pullSlam) and its damage, until it does.
 	slamAt: number?,
 	slamDamage: number,
+	-- A knock's `landed` (KnockExtra): when the flight touches down and what to call with where it is then.
+	landing: { at: number, call: (position: Vector3) -> () }?,
 	nextAttackAt: number,
 	-- The `nextAttackAt` a melee hit already put off (EnemyService.delayAttack), so each attack is put off once.
 	delayedAttackAt: number?,
@@ -184,6 +186,9 @@ type Arrow = {
 	-- Who loosed it (a Vampiric one heals when it hits).
 	source: Folder,
 }
+
+-- More a trap's threads add to a knock (EnemyService.knock).
+export type KnockExtra = { slam: number?, landed: ((position: Vector3) -> ())? }
 
 -- An enemy's body at some moment: `position` is its ground point, `radius` its body radius, `left` its route
 -- distance to the Core (from where it rejoins, while knocked; EnemyRules.leftToEnd) and `hp` its HP; `tags` are
@@ -1114,6 +1119,12 @@ function EnemyService.hit(
 	local form = credit and credit.form
 	local weapon = if form and Config.WEAPONS[form] then form else nil
 	return strike(instance, amount, element, piercesArmor, credit, weapon)
+end
+
+-- How many armor pieces an enemy still wears (0 once it's gone).
+function EnemyService.armorPieces(instance: Folder): number
+	local enemy = enemies[instance]
+	return if enemy then #enemy.armor else 0
 end
 
 -- Shows the next hit on an enemy as a critical one (its client pops a crit number). Call before the hit.
@@ -2160,6 +2171,7 @@ local function launch(instance: Folder, enemy: Enemy, knock: Types.Knock)
 	enemy.plan = plan
 	local slamAt, impact = EnemyRules.slam(plan)
 	enemy.slamAt, enemy.slamDamage = slamAt, EnemyRules.slamDamage(impact)
+	enemy.landing = nil
 	instance:SetAttribute(ATTR.KnockSpeed, knock.speed)
 	instance:SetAttribute(ATTR.KnockOrigin, knock.origin)
 	instance:SetAttribute(ATTR.KnockVelocity, knock.velocity)
@@ -2249,14 +2261,16 @@ end
 -- without one, as a boss throwing its own, takes that away). A `pull` (Lodestone Rune, Magnet Core) drags toward a
 -- spot: light enemies go no further than it aims, and one dragged along its path walks on from where it stops. A
 -- `dragged` pull (Iron Claw) ignores the enemy's weight and size, so it reaches the spot unless armor or resistance
--- holds it back.
+-- holds it back. `extra` (trap threads): its wall slam deals `slam` times as much, and `landed` is called with
+-- where it is once its flight touches down (not when it falls into a pit).
 function EnemyService.knock(
 	instance: Folder,
 	velocity: Vector3,
 	credit: Types.Credit?,
 	pull: boolean?,
 	thrown: boolean?,
-	dragged: boolean?
+	dragged: boolean?,
+	extra: KnockExtra?
 ): boolean
 	local enemy = enemies[instance]
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
@@ -2316,6 +2330,14 @@ function EnemyService.knock(
 	-- A stunned or stopped enemy (speed 0) still walks back, at its unstunned speed, rather than snapping to the path.
 	local speed = if enemy.speed > 0 then enemy.speed else enemy.stats.speed * enemy.auraSpeed
 	launch(instance, enemy, { origin = origin, velocity = scaled, at = time, rejoinMax = rejoinMax, speed = speed })
+	local plan = enemy.plan
+	if extra and plan then
+		enemy.slamDamage *= extra.slam or 1
+		local landed = extra.landed
+		if landed and not plan.pitted then
+			enemy.landing = { at = plan.landAt, call = landed }
+		end
+	end
 	if knockListener then
 		knockListener(instance, enemy.kind, credit)
 	end
@@ -2805,6 +2827,11 @@ function EnemyService.start(
 				if strike(instance, enemy.slamDamage, "Physical", nil, by) then
 					continue
 				end
+			end
+			local landing = enemy.landing
+			if landing and time >= landing.at then
+				enemy.landing = nil
+				task.spawn(landing.call, (locate(enemy, time)))
 			end
 			local plan = enemy.plan
 			-- A boss climbs back out where it fell in, hurt.

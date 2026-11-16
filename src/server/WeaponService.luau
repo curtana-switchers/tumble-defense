@@ -77,6 +77,8 @@ export type Targets = {
 	knock: (instance: Folder, velocity: Vector3, credit: Types.Credit?) -> boolean,
 	-- A pull slam on a just-knocked enemy (EnemyService.pullSlam).
 	pullSlam: (instance: Folder, damage: number) -> (),
+	-- How many armor pieces an enemy still wears (Shrapnel; 0 once it's gone).
+	armorPieces: (instance: Folder) -> number,
 	-- Leaves a surface under a point (the match's SurfaceService; none in the lobby).
 	leave: ((position: Vector3, surface: Types.SurfaceKind, radius: number, credit: Types.Credit?) -> ())?,
 }
@@ -114,6 +116,8 @@ type Holder = {
 	-- timer knows whether a later hit came.
 	streak: number,
 	streakHits: number,
+	-- Riposte: an enemy hurt the player since their last hit landed (`hurt`).
+	riposte: boolean,
 	-- A thrown weapon is out, and the attack that came in meanwhile (aim, origin, when).
 	thrownOut: boolean,
 	queued: { aim: Vector3, origin: Vector3, at: number }?,
@@ -121,6 +125,9 @@ type Holder = {
 }
 
 local WeaponService = {}
+
+-- Seconds after a Bowling Blow's knock that the enemies in its way are hit.
+local BOWL_DELAY = 0.15
 
 local holders: { [Player]: Holder } = {}
 local hooks: Hooks
@@ -218,6 +225,7 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 		spellbreakAt = 0,
 		streak = 0,
 		streakHits = 0,
+		riposte = false,
 		thrownOut = false,
 		connection = player.CharacterAdded:Connect(function(character)
 			arm(player, character)
@@ -226,6 +234,14 @@ function WeaponService.add(player: Player, weapon: Types.WeaponId)
 	player:SetAttribute(WeaponRules.ATTR.Weapon, weapon)
 	if player.Character then
 		task.spawn(arm, player, player.Character)
+	end
+end
+
+-- An enemy hurt `player` (PlayerService.onHit): their next hit that lands gets Riposte's bonus, if they have it.
+function WeaponService.hurt(player: Player)
+	local holder = holders[player]
+	if holder then
+		holder.riposte = true
 	end
 end
 
@@ -406,6 +422,13 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 	local trails = PerkRules.trails(threads)
 	local killHeal = PerkRules.killHeal(threads)
 	local lifesteal = PerkRules.lifesteal(threads)
+	local shrapnel = PerkRules.shrapnel(threads)
+	local fullSwing = PerkRules.fullSwing(threads)
+	local bowl = PerkRules.bowl(threads)
+	local riposte = PerkRules.riposte(threads)
+	-- The chain's last link: its hard blow (Bowling Blow).
+	local chain = stats.chain
+	local hardBlow = chain ~= nil and (chainStep - 1) % #chain + 1 == #chain
 	local melee = Config.WEAPON_FRAMEWORKS[stats.framework].hit == "Arc"
 	holder.attackCount += 1
 	local nthDamage = PerkRules.nthDamage(threads, holder.attackCount)
@@ -452,6 +475,35 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				targets.hit(body.instance, damage * blast.share, link.element, nil, credit)
 			end
 		end
+	end
+
+	-- Bowling Blow: `body`, knocked with `velocity`, bowls through the enemies within `bowl.length` studs behind it
+	-- (on its way), each hit for `bowl.share` of `damage` and Staggered a moment later.
+	local function bowlThrough(body: Body, velocity: Vector3, damage: number, rule: Types.PerkBowl)
+		local flat = Vector3.new(velocity.X, 0, velocity.Z)
+		if flat.Magnitude < 1e-3 then
+			return
+		end
+		local start = body.position
+		local finish = start + flat.Unit * rule.length
+		local struck: { Folder } = {}
+		for _, other in bodiesFor(player, now()) do
+			local gap = WeaponRules.segmentDistance(start, finish, other.position) - other.radius - body.radius
+			if other.instance ~= body.instance and gap <= 0 and #struck < Config.THREAD_BLAST_MAX then
+				table.insert(struck, other.instance)
+			end
+		end
+		if #struck == 0 then
+			return
+		end
+		RemoteService.fireAllClients("ThreadWave", start, finish, body.radius * 2, link.element)
+		task.delay(BOWL_DELAY, function()
+			for _, instance in struck do
+				if not targets.hit(instance, damage * rule.share, link.element, nil, credit) then
+					targets.applyStatus(instance, "Staggered", credit)
+				end
+			end
+		end)
 	end
 
 	local equips = holder.equips
@@ -504,14 +556,19 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 			critChance = forced
 		end
 		local crit = critRandom:NextNumber() < critChance
+		-- Riposte: the first hit to land after an enemy hurt the player.
+		local riposted = riposte > 1 and holder.riposte
 		local dealt = damage
 			* PerkRules.hitBonus(threads, target)
 			* WeaponRules.debuffMultiplier(stats, has)
 			* (if splash then 1 else WeaponRules.statusBonus(stats, has))
 			* (if crit then critDamage else otherwise)
-		if crit then
+			* (if riposted then riposte else 1)
+		holder.riposte = false
+		if crit or riposted then
 			targets.showCrit(instance)
 		end
+		local pieces = if shrapnel then targets.armorPieces(instance) else 0
 		local killed = targets.hit(instance, dealt, link.element, nil, credit)
 		heal(dealt * lifesteal)
 		if melee and not killed then
@@ -526,6 +583,14 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 				holder.blastReadyAt[blast] = hitAt + (blast.cooldown or 0)
 				blastAround(body, dealt, blast, hitAt)
 			end
+		end
+		-- Shrapnel: a spray at the enemies around, at full damage when the blow broke armor off.
+		if shrapnel then
+			local broke = pieces > 0 and targets.armorPieces(instance) < pieces
+			blastAround(body, dealt, {
+				radius = shrapnel.radius,
+				share = if broke then shrapnel.armorShare else shrapnel.share,
+			}, hitAt)
 		end
 		for _, trail in trails do
 			local leave = targets.leave
@@ -579,6 +644,9 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		if not shrugged and (knockback ~= 0 or link.lift > 0) then
 			local velocity = WeaponRules.knockVelocity(from, body.position, aim, knockback, link.lift)
 			local knocked = targets.knock(instance, velocity, credit)
+			if knocked and bowl and hardBlow and knockback > 0 then
+				bowlThrough(body, velocity, dealt, bowl)
+			end
 			if knocked and knockback < 0 and stats.pullSlam then
 				targets.pullSlam(instance, damage * stats.pullSlam)
 			end
@@ -1009,9 +1077,40 @@ local function attack(player: Player, sentAim: Vector3, sentOrigin: Vector3)
 		local hits = findHits(player, stats, link, character, origin, strikeAim, seen, pierce)
 		-- Momentum: this strike gets the streak so far, then a hit adds to it and a miss starts it over.
 		local boost = WeaponRules.streakBoost(stats, holder.streak)
+		local streakRules = stats.streak
+		local full = streakRules ~= nil and holder.streak >= streakRules.max
 		for i, body in hits do
 			tracked = tracked or body.instance
 			land(body, step, last, origin, pierceFalloff ^ (i - 1) * boost)
+		end
+		-- Full Swing: at full Momentum a wave goes on ahead past the swing's reach.
+		local flat = Vector3.new(strikeAim.X, 0, strikeAim.Z)
+		if fullSwing and full and flat.Magnitude > 1e-3 then
+			flat = flat.Unit
+			local already: { [Folder]: true } = {}
+			for _, body in hits do
+				already[body.instance] = true
+			end
+			local reach = link.range + fullSwing.length
+			local wall = workspace:Raycast(origin, flat * reach, arenaParams(character))
+			local length = if wall then wall.Distance else reach
+			for _, body in bodiesFor(player, seen) do
+				local center = body.position + Vector3.new(0, body.radius, 0)
+				if
+					not already[body.instance]
+					and WeaponRules.inLine(origin, flat, center, body.radius, length, fullSwing.width / 2)
+				then
+					land(body, step, last, origin, fullSwing.share * boost)
+				end
+			end
+			local ground = Vector3.new(origin.X, position.Y, origin.Z)
+			RemoteService.fireAllClients(
+				"ThreadWave",
+				ground + flat * math.min(link.range, length),
+				ground + flat * length,
+				fullSwing.width,
+				link.element
+			)
 		end
 		local streak = stats.streak
 		if streak and stillHeld() then

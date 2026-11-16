@@ -690,6 +690,18 @@ export type DefenseStats = {
 	heatMax: number?,
 	-- With `heat`: each hit at full heat also gives Burning to enemies within this many studs of the target.
 	wildfire: number?,
+	-- Thread behaviours (Types.PerkStats): a knock's wall slam deals `wallSlam` times as much; a launched enemy
+	-- lands with a `crash`; enemies smaller than large are Rooted for `pin` seconds; a Snare's `snapback` yanks its
+	-- enemy that many studs back along its path; `rootsLarge` gives large enemies but bosses its `status`, not its
+	-- `largeStatuses`; `hover` (a chakram), `hotFeet` (a contact trap's leavers) and `shardBurst` as their types say.
+	wallSlam: number?,
+	crash: PerkCrash?,
+	pin: number?,
+	snapback: number?,
+	rootsLarge: boolean?,
+	hover: PerkHover?,
+	hotFeet: PerkFootprints?,
+	shardBurst: PerkShards?,
 	-- Traps only: hits whoever is in its zone a second time, its windup after the first hit (the way back).
 	returns: boolean?,
 	-- Traps only: checks its zone every frame, not every Config.DEFENSE_TICK, so it fires the instant an enemy
@@ -1275,6 +1287,31 @@ export type PerkNth = { count: number, damage: number }
 -- A weapon leaves `surface` of `radius` studs under what it hits, at most once every `cooldown` seconds.
 export type PerkTrail = { surface: SurfaceKind, radius: number, cooldown: number }
 
+-- Crash Landing: an enemy the trap launches lands on the others within `radius` studs of where it comes down,
+-- hitting each for `damage` times the trap's damage and Staggering it.
+export type PerkCrash = { radius: number, damage: number }
+
+-- Hover Blade: the blade stops at its flight's end for `seconds`, hitting every enemy within `radius` studs of it
+-- `ticks` times, each for `share` of the trap's damage, before it comes back.
+export type PerkHover = { seconds: number, radius: number, ticks: number, share: number }
+
+-- Hot Feet: an enemy that steps off leaves Lava under it every `every` seconds for `seconds`, each lasting `lasts`.
+export type PerkFootprints = { seconds: number, every: number, lasts: number }
+
+-- Shard Burst: an enemy the trap freezes gives `stacks` of Chilled to the others within `radius` studs.
+export type PerkShards = { radius: number, stacks: number }
+
+-- Shrapnel: every hit gives `share` of it to the others within `radius` studs, `armorShare` when it broke armor.
+export type PerkShrapnel = { radius: number, share: number, armorShare: number }
+
+-- Full Swing: at full Momentum a swing also hits the enemies in a `width`-stud line up to `length` studs past its
+-- reach, for `share` of its damage.
+export type PerkWave = { length: number, width: number, share: number }
+
+-- Bowling Blow: the chain's hardest blow knocks its target through the enemies within `length` studs behind it,
+-- each hit for `share` of the blow and Staggered.
+export type PerkBowl = { length: number, share: number }
+
 -- A gnome's or decoy's blast on death: `damage` (a gnome's: times its own hit) to enemies within `radius`.
 export type PerkDeathBlast = { radius: number, damage: number }
 
@@ -1312,14 +1349,16 @@ export type DareBrings = { kind: EnemyKind, chance: number, icon: RowIcon }
 -- range, `arc` adds degrees to Arc weapons, `knockback` multiplies then `knockbackAdd` and `lift` add, `status` adds
 -- a stack with every strike, `element` makes the attack's last strike also hit with that element, `bonus`, `arcs`,
 -- `killbox`, `momentum`, `spellbreak`, `blast`, `killBlast`, `echo`, `everyNth`, `trail` and `killHeal` (HP per kill)
--- as above; `pierce` lets a shot go through that many more enemies; `bounces` (Thrown) adds bounces.
+-- as above, `shrapnel`, `fullSwing` and `bowl` as their types say, `riposte` multiplies the next hit after an enemy
+-- hurt the player; `pierce` lets a shot go through that many more enemies; `bounces` (Thrown) adds bounces.
 -- On traps: `damage`, `cooldown`, `reach`, `hp` multiply, `knockback` multiplies knockback and lift, `status` replaces
 -- the hit's status (and its `statusCycle`), `extraStatus` adds one more on every hit, `stacks` adds that many more
 -- stacks of each status, `leavesRadius`, `chain` and `pierce` add, `leaves` sets its surface, `element` its element,
 -- `chainAny` lets a chain jump to anyone, `volley`, `splash`, `targets`, `bounces`, `boltEvery` and `magnet` add,
 -- `split` adds, `boltDamage` multiplies, `returns` fires it twice, `fullSmall` removes its small-enemy penalty,
 -- `grabsFlyers` and `dragsLarge` widen an Iron Claw's grab,
--- `wildfire` sets its full-heat Burning spread,
+-- `wildfire` sets its full-heat Burning spread, `wallSlam`, `crash`, `pin`, `snapback`, `rootsLarge`, `hover`,
+-- `hotFeet` and `shardBurst` set those (DefenseStats; the form-specific Rares),
 -- `bonus` and `killBlast` work as on weapons, `prey` (towers) adds to the tower's list. Auras: `heal`, `bountyCoins`
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
 -- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
@@ -1378,6 +1417,18 @@ export type PerkStats = {
 	-- Share of hands it is in the draw for at all (a seldom-dealt Rare); always when nil.
 	dealChance: number?,
 	wildfire: number?,
+	wallSlam: number?,
+	crash: PerkCrash?,
+	pin: number?,
+	snapback: number?,
+	rootsLarge: boolean?,
+	hover: PerkHover?,
+	hotFeet: PerkFootprints?,
+	shardBurst: PerkShards?,
+	shrapnel: PerkShrapnel?,
+	fullSwing: PerkWave?,
+	bowl: PerkBowl?,
+	riposte: number?,
 	killBlast: PerkBlast?,
 	blast: PerkBlast?,
 	echo: PerkEcho?,

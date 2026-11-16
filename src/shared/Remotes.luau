@@ -193,6 +193,9 @@ Remotes.NAMES = table.freeze({
 	-- Server to client only: (point, radius, element) a thread's blast (hit, kill or fallen gnome's) went off at
 	-- `point`, hitting enemies within `radius` studs, for its area on the floor (Effects.blastArea).
 	"ThreadBlast",
+	-- Server to client only: (from, to, width, element) a weapon thread's wave (Full Swing) swept along the floor from
+	-- `from` to `to`, `width` studs across (Effects.wave).
+	"ThreadWave",
 	-- Server to client only: (id, icon, text) a game tip's card (TipRules; TipService): Loss on the end screen, the
 	-- rest over the loadout bar (TutorialHints).
 	"GameTip",

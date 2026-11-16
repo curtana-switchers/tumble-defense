@@ -62,6 +62,11 @@ local BLASTS_PER_SECOND_LOW = 5
 local blastSecond, blastsThisSecond = 0, 0
 -- Echo ripples: ECHO_SHELLS shimmering shells, ECHO_GAP seconds apart, each growing from ECHO_FROM to ECHO_TO times
 -- the enemy's radius over ECHO_TIME as it fades (one shell in low detail).
+-- Full Swing's wave: seconds it takes to sweep, and how thick and tall the crescent is.
+local WAVE_TIME = 0.22
+local WAVE_THICK = 0.6
+local WAVE_HEIGHT = 2.2
+local WAVE_START = 0.3
 local ECHO_SHELLS = 2
 local ECHO_GAP = 0.08
 local ECHO_TIME = 0.3
@@ -354,8 +359,40 @@ function Effects.echoRipple(center: Vector3, radius: number, color: Color3)
 	end
 end
 
--- Shows every thread blast the server sends (ThreadBlast).
+-- A weapon thread's wave (Full Swing): a glowing slab `width` studs across sweeping low from `from` to `to`,
+-- fading as it goes.
+function Effects.wave(from: Vector3, to: Vector3, width: number, color: Color3)
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	if flat.Magnitude < 1e-3 then
+		return
+	end
+	local function frameAt(point: Vector3): CFrame
+		return CFrame.lookAt(point, point + flat.Unit)
+	end
+	local slab =
+		effectPart(Vector3.new(width, WAVE_HEIGHT, WAVE_THICK), frameAt(from), color, Enum.PartType.Block, WAVE_START)
+	local tween = TweenService:Create(
+		slab,
+		TweenInfo.new(WAVE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ CFrame = frameAt(to), Transparency = 1 }
+	)
+	tween.Completed:Once(function()
+		slab:Destroy()
+	end)
+	tween:Play()
+	Effects.burst(to, color, 8, 12, 0.4)
+end
+
+-- Shows every thread blast the server sends (ThreadBlast) and wave (ThreadWave).
 function Effects.listenBlasts()
+	Remotes.get("ThreadWave").OnClientEvent
+		:Connect(function(from: unknown, to: unknown, width: unknown, element: unknown)
+			if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or typeof(width) ~= "number" then
+				return
+			end
+			local color = Config.ELEMENT_COLORS[element :: any] or Config.ELEMENT_COLORS["Physical" :: any]
+			Effects.wave(from, to, width, color)
+		end)
 	Remotes.get("ThreadBlast").OnClientEvent:Connect(function(point: unknown, radius: unknown, element: unknown)
 		if typeof(point) ~= "Vector3" or typeof(radius) ~= "number" or radius <= 0 then
 			return

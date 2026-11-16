@@ -1225,6 +1225,7 @@ function MatchService.start(setup: Types.MatchSetup)
 			delayAttack = EnemyService.delayAttack,
 			knock = EnemyService.knock,
 			pullSlam = EnemyService.pullSlam,
+			armorPieces = EnemyService.armorPieces,
 			leave = function(position, surface, radius, credit)
 				local ground = Vector3.new(position.X, RouteService.groundAt(position), position.Z)
 				SurfaceService.place(ground, radius, surface, credit)
@@ -1234,6 +1235,7 @@ function MatchService.start(setup: Types.MatchSetup)
 		buff = BuffService.get,
 		position = PlayerService.position,
 	})
+	PlayerService.onHit(WeaponService.hurt)
 	-- Trap threads are dealt for forms the player has placed, then for the rest of their loadout bar to fill a hand.
 	PerkService.start(state, function(player)
 		local bar: { Types.DefenseId } = {}

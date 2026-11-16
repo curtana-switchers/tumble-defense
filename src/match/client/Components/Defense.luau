@@ -15,7 +15,8 @@
 -- again (Iron Claw). Ball: a ball flies from its Muzzle along each Chain line in turn, through enemies and off
 -- walls (Ricochet).
 -- Wheel: the wheel spins while it works and sparks at most once per cooldown (Thornwheel). Chakram: a spinning blade
--- flies from its Muzzle to the zone's end and back (Chakram Launcher).
+-- flies from its Muzzle to the zone's end and back (Chakram Launcher), spinning in place there a while first with
+-- its owner's Hover Blade thread (Specs).
 -- Each plays its sound and bursts in its element's color where the hit lands,
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. It is dim too while the mount it stands on is broken (Unmounted), and a broken
@@ -37,6 +38,7 @@ local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -619,11 +621,9 @@ return function(instance: Instance): Types.Cleanup
 			return (os.clock() - started) * CHAKRAM_SPIN
 		end
 		place(from, 0)
-		animate(flight, function(alpha)
-			place(from:Lerp(to, alpha), spun())
-		end, function()
-			Effects.burst(to, element, 8, 14, 0.4)
-			Sounds.play(stats.sound, to)
+		local hover =
+			PerkRules.specialize(stats, PerkRules.decodeIds(instance:GetAttribute(PerkRules.ATTR.Specs))).hover
+		local function back()
 			animate(flight, function(alpha)
 				place(to:Lerp(from, alpha), spun())
 			end, function()
@@ -631,6 +631,26 @@ return function(instance: Instance): Types.Cleanup
 				tooth1:Destroy()
 				tooth2:Destroy()
 			end)
+		end
+		animate(flight, function(alpha)
+			place(from:Lerp(to, alpha), spun())
+		end, function()
+			Effects.burst(to, element, 8, 14, 0.4)
+			Sounds.play(stats.sound, to)
+			if not hover then
+				back()
+				return
+			end
+			-- Hover Blade: spins in place, throwing sparks on each cut.
+			local cuts = 0
+			animate(hover.seconds, function(alpha)
+				place(to, spun())
+				local due = math.floor(alpha * hover.ticks)
+				if due > cuts then
+					cuts = due
+					Effects.burst(to, element, 6, 12, 0.3)
+				end
+			end, back)
 		end)
 	end
 

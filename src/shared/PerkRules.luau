@@ -728,6 +728,45 @@ function PerkRules.nthDamage(threads: { PerkStats }, count: number): number
 	return multiplier
 end
 
+-- The first Shrapnel in `threads`, if any.
+function PerkRules.shrapnel(threads: { PerkStats }): Types.PerkShrapnel?
+	for _, thread in threads do
+		if thread.shrapnel then
+			return thread.shrapnel
+		end
+	end
+	return nil
+end
+
+-- The first Full Swing in `threads`, if any.
+function PerkRules.fullSwing(threads: { PerkStats }): Types.PerkWave?
+	for _, thread in threads do
+		if thread.fullSwing then
+			return thread.fullSwing
+		end
+	end
+	return nil
+end
+
+-- The first Bowling Blow in `threads`, if any.
+function PerkRules.bowl(threads: { PerkStats }): Types.PerkBowl?
+	for _, thread in threads do
+		if thread.bowl then
+			return thread.bowl
+		end
+	end
+	return nil
+end
+
+-- The damage multiplier `threads` give the next hit after an enemy hurt the player (Riposte); 1 when none.
+function PerkRules.riposte(threads: { PerkStats }): number
+	local multiplier = 1
+	for _, thread in threads do
+		multiplier = math.max(multiplier, thread.riposte or 1)
+	end
+	return multiplier
+end
+
 -- Every surface trail `threads` have.
 function PerkRules.trails(threads: { PerkStats }): { Types.PerkTrail }
 	local list = {}
@@ -848,6 +887,16 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		end
 		if spec.wildfire then
 			result.wildfire = math.max(result.wildfire or 0, spec.wildfire)
+		end
+		result.wallSlam = spec.wallSlam or result.wallSlam
+		result.crash = spec.crash or result.crash
+		result.pin = spec.pin or result.pin
+		result.snapback = spec.snapback or result.snapback
+		result.hover = spec.hover or result.hover
+		result.hotFeet = spec.hotFeet or result.hotFeet
+		result.shardBurst = spec.shardBurst or result.shardBurst
+		if spec.rootsLarge then
+			result.rootsLarge = true
 		end
 		if spec.bonus then
 			local bonuses = table.clone(result.bonuses or {})
@@ -1030,6 +1079,11 @@ local function seconds(value: number): string
 	return `{UpgradeRules.short(value)}s`
 end
 
+-- "4 studs", "1 stud".
+local function plural(value: number, unit: string): string
+	return `{UpgradeRules.short(value)} {unit}{if value == 1 then "" else "s"}`
+end
+
 local function row(icon: Types.RowIcon, text: string, tone: RowTone, when: { Types.RowIcon }?, after: string?): Row
 	return { parts = { { icon = icon, text = text } }, when = when, after = after, tone = tone }
 end
@@ -1079,6 +1133,24 @@ local function statusRows(stats: PerkStats): { Row }
 		if status then
 			table.insert(rows, row(status, "", "Gain"))
 		end
+	end
+	if stats.pin then
+		table.insert(rows, row("Rooted", "", "Gain", nil, seconds(stats.pin)))
+	end
+	if stats.rootsLarge then
+		table.insert(rows, row("Rooted", "", "Gain", nil, "big enemies too"))
+	end
+	if stats.crash then
+		table.insert(rows, row("Staggered", "", "Gain", nil, "where it lands"))
+	end
+	if stats.bowl then
+		table.insert(rows, row("Staggered", "", "Gain", nil, "behind the target"))
+	end
+	if stats.shardBurst then
+		table.insert(
+			rows,
+			row("Chilled", `+{stats.shardBurst.stacks}`, "Gain", { "Frozen" }, plural(stats.shardBurst.radius, "stud"))
+		)
 	end
 	local element = stats.element
 	local status = if element then Config.ELEMENT_STATUS[element :: Types.Element] else nil
@@ -1266,6 +1338,14 @@ local function givesStatuses(stats: any, contracts: { Types.ContractId }?): { [T
 				end
 			elseif key == "element" and Config.ELEMENT_STATUS[inner] then
 				found[Config.ELEMENT_STATUS[inner]] = true
+			elseif key == "pin" or key == "rootsLarge" then
+				found.Rooted = true
+			elseif key == "crash" or key == "bowl" then
+				found.Staggered = true
+			elseif key == "shardBurst" then
+				found.Chilled = true
+			elseif key == "hotFeet" then
+				walk(Config.SURFACES.Lava)
 			elseif key == "leaves" and Config.SURFACES[inner] then
 				walk(Config.SURFACES[inner])
 			elseif key == "contracts" and inner == true then

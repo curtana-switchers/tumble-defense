@@ -186,6 +186,10 @@ return function(instance: Instance): Types.Cleanup
 		for enemy in streak do
 			if not on[enemy] then
 				streak[enemy] = nil
+				-- Hot Feet: it walks off leaving burning footprints.
+				if stats.hotFeet then
+					DefenseService.footprints(trap, enemy, stats.hotFeet)
+				end
 			end
 		end
 		for enemy, last in hitAt do
@@ -296,8 +300,20 @@ return function(instance: Instance): Types.Cleanup
 			DefenseService.crunch(trap, stats, zone, pulled)
 			DefenseService.leave(trap, stats, zone.cframe.Position)
 			charged()
+			-- Hover Blade: the blade stops at its flight's end and cuts around it before it comes back.
+			local hover = stats.hover
+			if hover then
+				local point = (zone.cframe * CFrame.new(0, zone.size.Y / 2, 0)).Position
+				for tick = 1, hover.ticks do
+					MatchClock.delay(hover.seconds * tick / hover.ticks, function()
+						if alive and not DefenseService.off(trap, MatchClock.now()) then
+							DefenseService.hoverCut(trap, stats, body, zone, point)
+						end
+					end)
+				end
+			end
 			if stats.returns then
-				MatchClock.delay(stats.windup, function()
+				MatchClock.delay(stats.windup + (if hover then hover.seconds else 0), function()
 					if not alive or DefenseService.off(trap, MatchClock.now()) then
 						return
 					end

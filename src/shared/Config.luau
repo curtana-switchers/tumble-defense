@@ -6311,13 +6311,13 @@ Config.PERKS = {
 	},
 
 	-- Rares: each changes how one item plays. Traps.
-	DoubleSpring = {
-		displayName = "Double Spring",
+	CrashLanding = {
+		displayName = "Crash Landing",
 		kind = "Rare",
 		forms = { "SpringPad" },
-		returns = true,
-		big = "×2",
-		line = "Fires twice each time it triggers",
+		crash = { radius = 5, damage = 2 },
+		big = "5 studs",
+		line = "Enemies it launches crash into those where they land, hitting and Staggering them",
 	},
 	StickyLanding = {
 		displayName = "Sticky Landing",
@@ -6328,13 +6328,13 @@ Config.PERKS = {
 		big = "Goo",
 		line = "Leaves a slowing patch of Goo where it fires",
 	},
-	Aftershock = {
-		displayName = "Aftershock",
+	WallSlam = {
+		displayName = "Wall Slam",
 		kind = "Rare",
 		forms = { "BatteringRam" },
-		returns = true,
-		big = "×2",
-		line = "Slams twice each time it triggers",
+		wallSlam = 3,
+		big = "×3",
+		line = "Enemies it rams into a wall take triple slam damage",
 	},
 	RamSpikes = {
 		displayName = "Ram Spikes",
@@ -6353,13 +6353,13 @@ Config.PERKS = {
 		big = "60%",
 		line = "Enemies it kills burst, hitting those around them",
 	},
-	DoubleDrop = {
-		displayName = "Double Drop",
+	Pinned = {
+		displayName = "Pinned",
 		kind = "Rare",
 		forms = { "StoneCrusher" },
-		returns = true,
-		big = "×2",
-		line = "Drops twice each time it triggers",
+		pin = 1.5,
+		big = "1.5s",
+		line = "Enemies it crushes are pinned under the rubble (Rooted); big enemies are only Staggered",
 	},
 	TwinClaws = {
 		displayName = "Twin Claws",
@@ -6435,14 +6435,13 @@ Config.PERKS = {
 		big = "Ice",
 		line = "Its blade Chills everything it cuts",
 	},
-	RazorReturn = {
-		displayName = "Razor Return",
+	HoverBlade = {
+		displayName = "Hover Blade",
 		kind = "Rare",
 		forms = { "ChakramLauncher" },
-		extraStatus = "Bruised",
-		stacks = 1,
-		big = "Bruises",
-		line = "Every pass Bruises enemies, twice over",
+		hover = { seconds = 1, radius = 3.5, ticks = 4, share = 0.5 },
+		big = "1s",
+		line = "The blade stops at the end of its flight and spins for a second, cutting everything around it",
 	},
 	StormFront = {
 		displayName = "Storm Front",
@@ -6528,14 +6527,13 @@ Config.PERKS = {
 		big = "Goo",
 		line = "Leaves a slowing pool where it sprays",
 	},
-	Venomous = {
-		displayName = "Venomous",
+	Skewer = {
+		displayName = "Skewer",
 		kind = "Rare",
 		forms = { "SpikeTiles" },
-		extraStatus = "Bruised",
-		stacks = 1,
-		big = "Bruises",
-		line = "Spikes Bruise enemies, twice over",
+		pin = 0.8,
+		big = "0.8s",
+		line = "Spikes hold enemies in place (Rooted), so they are still on it for the next jab; big enemies shrug it off",
 	},
 	Caltrops = {
 		displayName = "Caltrops",
@@ -6561,13 +6559,13 @@ Config.PERKS = {
 		big = "+4 studs",
 		line = "A far wider pool of Goo",
 	},
-	Searing = {
-		displayName = "Searing",
+	HotFeet = {
+		displayName = "Hot Feet",
 		kind = "Rare",
 		forms = { "HotCoals" },
-		stacks = 2,
-		big = "+2 stacks",
-		line = "Sets enemies Burning far harder",
+		hotFeet = { seconds = 3, every = 0.5, lasts = 2 },
+		big = "3s",
+		line = "Enemies leave burning footprints of Lava for 3 seconds after they step off",
 	},
 	Wildfire = {
 		displayName = "Wildfire",
@@ -6577,14 +6575,13 @@ Config.PERKS = {
 		big = "4 studs",
 		line = "At full heat, its hits set enemies near the target Burning too",
 	},
-	BarbedSnare = {
-		displayName = "Barbed Snare",
+	Snapback = {
+		displayName = "Snapback",
 		kind = "Rare",
 		forms = { "Snare" },
-		extraStatus = "Bruised",
-		stacks = 1,
-		big = "Bruises",
-		line = "Snared enemies are Bruised, twice over",
+		snapback = 8,
+		big = "8 studs",
+		line = "Its snap yanks the enemy back the way it came",
 	},
 	StickySnare = {
 		displayName = "Sticky Snare",
@@ -6595,13 +6592,13 @@ Config.PERKS = {
 		big = "Goo",
 		line = "Leaves a slowing patch of Goo when it snaps",
 	},
-	Frostbite = {
-		displayName = "Frostbite",
+	ShardBurst = {
+		displayName = "Shard Burst",
 		kind = "Rare",
 		forms = { "IcicleTiles" },
-		stacks = 2,
-		big = "+2 stacks",
-		line = "Enemies freeze solid much sooner",
+		shardBurst = { radius = 4, stacks = 2 },
+		big = "4 studs",
+		line = "When an enemy freezes on it, the ice bursts and Chills the enemies around it",
 	},
 	IceField = {
 		displayName = "Ice Field",
@@ -6612,14 +6609,13 @@ Config.PERKS = {
 		big = "Ice Patch",
 		line = "Leaves a patch of ice under enemies",
 	},
-	ThornedRoots = {
-		displayName = "Thorned Roots",
+	Overgrowth = {
+		displayName = "Overgrowth",
 		kind = "Rare",
 		forms = { "BrambleBed" },
-		extraStatus = "Bruised",
-		stacks = 1,
-		big = "Bruises",
-		line = "Rooted enemies are Bruised, twice over",
+		rootsLarge = true,
+		big = "Big",
+		line = "Roots big enemies too, not just Staggers them; bosses are still only Staggered",
 	},
 	Bog = {
 		displayName = "Bog",
@@ -7029,13 +7025,13 @@ Config.PERKS = {
 		big = "50%",
 		line = "Each hit shakes everyone around the target",
 	},
-	HammerEcho = {
-		displayName = "Hammer Echo",
+	BowlingBlow = {
+		displayName = "Bowling Blow",
 		kind = "Rare",
 		weapons = { "WarHammer" },
-		echo = { share = 0.5, delay = 0.25 },
-		big = "+50%",
-		line = "Each hit lands again a moment later",
+		bowl = { length = 10, share = 0.5 },
+		big = "50%",
+		line = "The hard third blow bowls its target through the enemies behind it, hitting and Staggering them",
 	},
 	Crater = {
 		displayName = "Crater",
@@ -7045,13 +7041,13 @@ Config.PERKS = {
 		big = "Goo",
 		line = "Every blow leaves a slowing crater of Goo",
 	},
-	SoulCrusher = {
-		displayName = "Soul Crusher",
+	Shrapnel = {
+		displayName = "Shrapnel",
 		kind = "Rare",
 		weapons = { "Maul" },
-		killBlast = { radius = 12, share = 0.75 },
-		big = "75%",
-		line = "Enemies it kills burst, hitting those around them",
+		shrapnel = { radius = 6, share = 0.3, armorShare = 1 },
+		big = "100%",
+		line = "Every blow sprays shrapnel at the enemies around; armor it breaks flies off at full damage",
 	},
 	ChainReaction = {
 		displayName = "Chain Reaction",
@@ -7090,9 +7086,9 @@ Config.PERKS = {
 		displayName = "Riposte",
 		kind = "Rare",
 		weapons = { "ShortSword" },
-		echo = { share = 0.6, delay = 0.2 },
-		big = "+60%",
-		line = "Each hit lands again a moment later",
+		riposte = 3,
+		big = "×3",
+		line = "After an enemy hits you, your next hit deals triple damage",
 	},
 	BloodDrinker = {
 		displayName = "Blood Drinker",
@@ -7110,13 +7106,13 @@ Config.PERKS = {
 		big = "40%",
 		line = "Each hit shakes everyone around the target",
 	},
-	Reaper = {
-		displayName = "Reaper",
+	FullSwing = {
+		displayName = "Full Swing",
 		kind = "Rare",
 		weapons = { "Greatsword" },
-		killBlast = { radius = 12, share = 0.75 },
-		big = "75%",
-		line = "Enemies it kills burst, hitting those around them",
+		fullSwing = { length = 8, width = 3, share = 0.6 },
+		big = "+8 studs",
+		line = "At full Momentum, each swing sends a wave on ahead, hitting enemies up to 8 studs further",
 	},
 	TwinBite = {
 		displayName = "Twin Bite",
