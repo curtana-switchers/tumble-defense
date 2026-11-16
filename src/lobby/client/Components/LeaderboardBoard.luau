@@ -3,7 +3,8 @@
 -- on two posts under a brass trim, with a SurfaceGui (in PlayerGui, so its buttons take clicks and taps). The title
 -- row holds two switches (DESIGN: Board sections and friends): the section (Competitive, the default, or Casual:
 -- LeaderboardRules.SECTIONS) and the view (Global or Friends); the last picks stay for the session. Then tabs for the
--- categories (Config.LEADERBOARD_CATEGORIES), then for the boards in the picked one, then the picked board's top
+-- categories (Config.LEADERBOARD_CATEGORIES: Overall, Maps, Challenges), then for the boards in the picked one
+-- (Overall: Best Score, Wins, Kills, Level), then the picked board's top
 -- entries (LeaderboardRules, read from the attributes on ReplicatedStorage's LeaderboardRules.FOLDER, by board key:
 -- LeaderboardRules.boardKey, sectionKey), your own row in gold, friends in light blue with a friend icon. The
 -- "Maps" category instead picks a campaign map (tap it for the next), a stage (- and +) and a Config.MAP_BOARDS
@@ -47,8 +48,6 @@ local SWITCH_ICON = 14
 local FRIEND_ICON = 12
 local MAPS = "Maps"
 local CHALLENGES = "Challenges"
--- Letters of room each category tab gets besides its name's (its padding).
-local CATEGORY_ROOM = 3
 -- The Challenges tab's boards: each kind's (ChallengeRules.KINDS) solo and team.
 local CHALLENGE_TABS: { { id: string, name: string, kind: Types.ChallengeKind, team: boolean } } = {}
 for _, kind: Types.ChallengeKind in ChallengeRules.KINDS do
@@ -518,21 +517,11 @@ return function(marker: Instance): () -> ()
 		refresh()
 	end
 
-	-- The category tabs share their row by their names' lengths (plus CATEGORY_ROOM letters each), so a long name
-	-- such as "Challenges" isn't cut short.
+	-- The category tabs (Overall, Maps, Challenges) share their row evenly.
 	local categories = Config.LEADERBOARD_CATEGORIES
-	local letters = 0
-	for _, name in categories do
-		letters += #name + CATEGORY_ROOM
-	end
-	local free = rowWidth - 2 * Ui.PAD - (#categories - 1) * Ui.GAP
-	local x = Ui.PAD
-	for _, name in categories do
+	for i, name in categories do
 		local button = Ui.button(categoryRow, name, name, "Body")
-		local each = free * (#name + CATEGORY_ROOM) / letters
-		button.Position = UDim2.fromOffset(x, 0)
-		button.Size = UDim2.fromOffset(each, TAB_HEIGHT)
-		x += each + Ui.GAP
+		Ui.placeInRow(button, rowWidth, i, #categories, 0, TAB_HEIGHT)
 		button.Activated:Connect(function()
 			category = name
 			layoutBoards()

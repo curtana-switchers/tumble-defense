@@ -4800,10 +4800,11 @@ end)() :: {
 })
 -- Global leaderboards (Common.Leaderboards, LeaderboardRules; user 2026-11-03: data-driven, the final set picked
 -- after a player survey). Each ranks one number a player's profile gives (`source`, a LeaderboardRules.SOURCES
--- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
--- OrderedDataStore, so renaming one starts it over. Run boards are kept per section (LeaderboardRules.SECTIONS, a
+-- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order; user 2026-11-16:
+-- Overall, Maps, Challenges, the last two built by the board itself). `id` names its OrderedDataStore, so renaming
+-- one starts it over (the tabs' 0.9.39.0 regroup kept every id; only `name`, the tab's text, got shorter). Run boards are kept per section (LeaderboardRules.SECTIONS, a
 -- run's kind; DESIGN: Board sections and friends); `allRuns` boards count every run, the same in both sections.
-Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Challenges" }) :: { string }
+Config.LEADERBOARD_CATEGORIES = table.freeze({ "Overall", "Maps", "Challenges" }) :: { string }
 -- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and stage, each ranking a
 -- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
 -- `lowest` first). `id` names its OrderedDataStore with the map and stage, so renaming one starts it over.
@@ -4815,16 +4816,10 @@ Config.MAP_BOARDS = table.freeze({
 	table.freeze({ id = "Time", name = "Fastest Clear", stat = "time", lowest = true }),
 }) :: { { id: string, name: string, stat: string, lowest: boolean? } }
 Config.LEADERBOARDS = table.freeze({
-	table.freeze({ id = "BestScore", name = "Best Run Score", category = "Runs", source = "bestScore" }),
-	table.freeze({ id = "Wins", name = "Wins", category = "Runs", source = "wins", allRuns = true }),
-	table.freeze({ id = "Kills", name = "Enemies Defeated", category = "Combat", source = "kills", allRuns = true }),
-	table.freeze({
-		id = "AccountLevel",
-		name = "Account Level",
-		category = "Account",
-		source = "accountLevel",
-		allRuns = true,
-	}),
+	table.freeze({ id = "BestScore", name = "Best Score", category = "Overall", source = "bestScore" }),
+	table.freeze({ id = "Wins", name = "Wins", category = "Overall", source = "wins", allRuns = true }),
+	table.freeze({ id = "Kills", name = "Kills", category = "Overall", source = "kills", allRuns = true }),
+	table.freeze({ id = "AccountLevel", name = "Level", category = "Overall", source = "accountLevel", allRuns = true }),
 }) :: { { id: string, name: string, category: string, source: string, allRuns: boolean? } }
 -- Entries each board shows, and seconds between the lobby's reads of the boards. The Friends view (Common.Leaderboards)
 -- reads at most `friends` of a player's friends (those in the server, then online, then the rest), each friend's
