@@ -30,7 +30,7 @@ local CURB = 2 -- the fence's stone curb (too low for a trap grid)
 local FENCE = 16 -- the border fence's top
 local FENCE_BLOCK = 64 -- its unseen wall's top: higher than any jump or knock
 local SHORT = 8 -- the short fences' top
-local STAGE = 6 -- the Stage's floor
+local STAGE = 8 -- the Stage's floor: two rows of wall grid on its front (6 until 0.9.44.0)
 local PEW = 3 -- the pews' top (too low for a trap grid)
 local GRAVE_TOP = 1 -- a grave plot's raised turf (too low for a trap grid)
 local CELLAR = 14 -- a gate cellar's top
@@ -121,7 +121,7 @@ local ROWS = {
 	"Fyyhhhhhwwwyhhhhhy+ssssssssssssssssssssss+yhhhhhywwwhhhhhyyF", -- 23
 	"Fyyhhhhhwwwyhhhhhy+ssssssssssssssssssssss+yhhhhhywwwhhhhhyyF", -- 24
 	"Fyyhhhhhwwwyhhhhhy+ssssssssssssssssssssss+yhhhhhywwwhhhhhyyF", -- 25
-	"Fyyhhhhhwwwyhhhhhy+ssssssssssssssssssssss+yhhhhhywwwhhhhhyyF", -- 26
+	"Fyyhhhhhwwwyhhhhhy+rrrssssssssssssssssrrr+yhhhhhywwwhhhhhyyF", -- 26
 	"Fyyyyyyywwwyyyyyyy+rrrkkkkkkkkkkkkkkkkrrr+yyyyyyywwwyyyyyyyF", -- 27
 	"Ffffffffgggfffffff+rrrkkkkkkkkkkkkkkkkrrr+fffffffgggfffffffF", -- 28
 	"Fggggggggggggggggg+rrrkkkkkkkkkkkkkkkkrrr+gggggggggggggggggF", -- 29
@@ -700,8 +700,8 @@ local function build(model: Model)
 	dressSubCore(dressing)
 
 	-- The Stage's two ramps, up the nave's side aisles: open toward the nave, so closed underneath like the Stage.
-	MapPlan.ramp(plan, "StageWestRamp", 19, 27, 21, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
-	MapPlan.ramp(plan, "StageEastRamp", 38, 27, 40, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
+	MapPlan.ramp(plan, "StageWestRamp", 19, 26, 21, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
+	MapPlan.ramp(plan, "StageEastRamp", 38, 26, 40, 29, 0, STAGE, "N", STAGE_LOOK, CHURCH)
 
 	-- Gates, numbered in the order they open (Config.MAP_GROUP_RUNS `lanes`): the two north ones are the primary lanes.
 	local gates = MapKit.folder(model, "Gates")

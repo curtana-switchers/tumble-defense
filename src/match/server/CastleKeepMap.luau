@@ -17,13 +17,13 @@ local MapPlan = require(script.Parent.MapPlan)
 
 local ID = "CastleKeep"
 local WEST, NORTH = -80, 66
-local RAISE = 6 -- the Hedge Garden's and the Castle's floors
+local RAISE = 8 -- the Hedge Garden's and the Castle's floors (6 until 0.9.44.0: the Garden's front took no 2x2 trap)
 local CASTLE_ROOF = RAISE + 24 -- underside of the Castle's roofs
 local INNER = CASTLE_ROOF + 3 -- inner walls, one cell thick, and pillars (a stud over the 2-thick roofs)
 local WALL = INNER + 4 -- curtain walls' tops
 local MASS = CASTLE_ROOF -- the flat roofs of the buildings between rooms
 local LOW_WALL = 12 -- the walls round the Entrance, low enough to see the world beyond
-local HEDGE = RAISE + 4 -- hedges' tops
+local HEDGE = RAISE + 8 -- hedges' tops: two rows of wall grid each side (4 until 0.9.44.0)
 local CORE_Z = -46
 
 local look = MapKit.look
@@ -81,7 +81,7 @@ local ROWS = {
 	"LLLLLLLLLLeeeeeeeeeeeeeeeeeeeeLLLLLLLLLL", -- 3
 	"LLLLLLLLLLeeeeeeeeeeeeeeeeeeeeLLLLLLLLLL", -- 4
 	"LLLLLLLLLLeeeeeeeeeeeeeeeeeeeeLLLLLLLLLL", -- 5
-	"#+++++++++eeeeeeeeeeeeeeeeeeee+++++++++#", -- 6
+	"#+++++++++rrrreeeeeeeeeeeerrrr+++++++++#", -- 6
 	"#+ccccccc+rrrrGGGGGGGGGGGGrrrr+ccccccc+#", -- 7
 	"#+ccccccc+rrrrGGGGGGGGGGGGrrrr+ccccccc+#", -- 8
 	"#+cccOOcc+rrrrGGGGGGGGGGGGrrrr+ccOOccc+#", -- 9
@@ -448,10 +448,8 @@ end
 
 -- The Entrance: a dirt track from the gate to both ramps, crates and a barrel in its back corners.
 local function dressEntrance(parent: Instance)
-	decor(parent, "Track", -3, 0, 46, 3, 0.1, 62, DIRT)
-	decor(parent, "Track", -34, 0, 42, 34, 0.1, 46, DIRT)
-	decor(parent, "Track", -34, 0, 38, -30, 0.1, 42, DIRT)
-	decor(parent, "Track", 30, 0, 38, 34, 0.1, 42, DIRT)
+	decor(parent, "Track", -3, 0, 50, 3, 0.1, 62, DIRT)
+	decor(parent, "Track", -34, 0, 46, 34, 0.1, 50, DIRT)
 	for _, side in { -1, 1 } do
 		local x = side * 38
 		decor(parent, "Crate", x - 1.5, 0, 50.5, x + 1.5, 3, 53.5, CRATE)
@@ -473,8 +471,8 @@ end
 local function build(model: Model)
 	local plan = MapPlan.build(model, WEST, NORTH, ROWS, KEYS, CASTLE_ROOFS, ROOFS)
 
-	MapPlan.ramp(plan, "GardenWestRamp", 10, 7, 13, 9, RAISE, 0, "N", PATH)
-	MapPlan.ramp(plan, "GardenEastRamp", 26, 7, 29, 9, RAISE, 0, "N", PATH)
+	MapPlan.ramp(plan, "GardenWestRamp", 10, 6, 13, 9, RAISE, 0, "N", PATH)
+	MapPlan.ramp(plan, "GardenEastRamp", 26, 6, 29, 9, RAISE, 0, "N", PATH)
 
 	local dressing = folder(model, "Dressing")
 	crenellate(dressing)
