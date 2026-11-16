@@ -196,8 +196,8 @@ end
 -- Once `player`'s profile loads, replaces the starting weapon and starter traps they joined with (still where they
 -- were) that they haven't unlocked: the weapon with Config.DEFAULT_WEAPON, a trap with the first default or starter
 -- trap not in their slots. Call right after `add` for a player
--- joining with lobby picks (not a rejoin or sandbox).
-function LoadoutService.checkUnlocks(player: Player)
+-- joining with lobby picks (not a rejoin or sandbox). `quiet`: no warning for each (a solo Studio match's test picks).
+function LoadoutService.checkUnlocks(player: Player, quiet: boolean?)
 	local own = slots[player]
 	local weapon = WeaponService.weaponOf(player)
 	if not own or not weapon then
@@ -212,7 +212,9 @@ function LoadoutService.checkUnlocks(player: Player)
 		end
 		unchecked[player] = nil
 		if WeaponService.weaponOf(player) == weapon and not UnlockRules.has(unlocks, weapon) then
-			warn(`[LoadoutService] {player.Name} joined with locked weapon {weapon}`)
+			if not quiet then
+				warn(`[LoadoutService] {player.Name} joined with locked weapon {weapon}`)
+			end
 			WeaponService.equip(player, Config.DEFAULT_WEAPON)
 		end
 		local new = table.clone(current)
@@ -221,7 +223,9 @@ function LoadoutService.checkUnlocks(player: Player)
 			local id = picks[index]
 			local rented = rentals[player] and rentals[player][index] ~= nil
 			if id and not rented and new[index] == id and not UnlockRules.has(unlocks, id) then
-				warn(`[LoadoutService] {player.Name} joined with locked trap {id}`)
+				if not quiet then
+					warn(`[LoadoutService] {player.Name} joined with locked trap {id}`)
+				end
 				new[index] = nil
 				for _, list in { Config.DEFAULT_TRAPS, LoadoutRules.STARTER_TRAPS } do
 					for _, spare in list do

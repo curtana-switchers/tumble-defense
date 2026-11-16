@@ -27,20 +27,18 @@ PortalRules.SIDE_GAP = 1.2
 
 export type State = "Hidden" | "Tear" | "Open"
 
--- What portal `index` shows: open in combat if its lane is open, else a tear; the next lane's portal shows its tear
--- in the build phase before the wave that opens it (`newLane`); the rest are hidden. The test range's are all open.
-function PortalRules.state(index: number, phase: unknown, openLanes: unknown, newLane: unknown, range: unknown): State
+-- What portal `index` shows: open in combat if its spawn is open, else a tear; hidden while its spawn is shut. A new
+-- portal opens with the build phase before its wave (MatchService.prepareWave: `openLanes` counts it then, NewLane), so
+-- its tear appears there first. The test range's are all open.
+function PortalRules.state(index: number, phase: unknown, openLanes: unknown, range: unknown): State
 	if range == true then
 		return "Open"
 	end
 	local open = if typeof(openLanes) == "number" then openLanes else math.huge
-	if index <= open then
-		return if phase == "Combat" then "Open" else "Tear"
+	if index > open then
+		return "Hidden"
 	end
-	if index == open + 1 and newLane == true then
-		return "Tear"
-	end
-	return "Hidden"
+	return if phase == "Combat" then "Open" else "Tear"
 end
 
 return PortalRules

@@ -159,7 +159,8 @@ state.Name = MatchRules.STATE_FOLDER
 local match: Match
 -- Groups this match's funnel steps (one match per server).
 local session = HttpService:GenerateGUID(false)
--- A test match in Studio (MatchRules.ATTR.Sandbox): any loadout, swaps free, Config.SANDBOX_COINS.
+-- A test match in Studio with Workspace TestSandbox true, or the Testing Range (MatchRules.ATTR.Sandbox): any loadout,
+-- swaps free, Config.SANDBOX_COINS.
 local sandbox = false
 -- The test range (MatchRules.ATTR.Range): the Testing Range (a sandbox) or the Practice Yard.
 local range = false
@@ -774,7 +775,8 @@ local function addPlayer(player: Player)
 	if practice then
 		LoadoutService.useSaved(player)
 	elseif not sandbox and not challenge then
-		LoadoutService.checkUnlocks(player)
+		-- A solo Studio match starts on Config.TEST_TRAPS (LoadoutRules.startingTraps): locked ones are expected there.
+		LoadoutService.checkUnlocks(player, RunService:IsStudio() and match.setup.party == nil)
 	end
 	-- Back in the same round (the stall is open in combat too): the same offers and reroll price.
 	local sameShop = run ~= nil and run.shopFor == buildKey()
@@ -1101,8 +1103,16 @@ function MatchService.start(setup: Types.MatchSetup)
 	tutorialMode = setup.mode == "Tutorial"
 	practice = setup.mode == "Practice"
 	range = setup.mode == "Range" or practice
+	-- A Studio match plays like a real one unless Workspace TestSandbox is true (user 2026-11-16: cheats are opt-in,
+	-- through Settings' cheat mode or this switch).
 	sandbox = setup.mode == "Range"
-		or (not tutorialMode and not practice and RunService:IsStudio() and setup.party == nil)
+		or (
+			not tutorialMode
+			and not practice
+			and RunService:IsStudio()
+			and setup.party == nil
+			and workspace:GetAttribute("TestSandbox") == true
+		)
 	local ref = setup.challenge
 	if setup.mode == "Survival" and ref then
 		local run = ChallengeRules.roll(ref.kind, ref.period)

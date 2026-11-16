@@ -439,8 +439,8 @@ function MatchHud.start()
 	bossWarning.Size = UDim2.fromOffset(420, 42)
 	bossWarning.TextColor3 = BOSS_COLOR
 	bossWarning.LayoutOrder = 3
-	-- In the build phase before a wave that opens a new enemy lane (NewLane).
-	local laneWarning = Ui.label(prompt, "LaneWarning", "NEW ENEMY PATH NEXT WAVE!", "Title")
+	-- In the build phase before a wave that opens a new enemy portal (NewLane).
+	local laneWarning = Ui.label(prompt, "LaneWarning", "NEW PORTAL NEXT WAVE!", "Title")
 	laneWarning.Size = UDim2.fromOffset(LANE_WIDTH, LANE_HEIGHT)
 	laneWarning.TextSize = LANE_TEXT
 	laneWarning.TextColor3 = COLOR.Coin
@@ -836,7 +836,7 @@ function MatchHud.start()
 			banner.TextColor3 = COLOR.Build
 			bannerSub.Text = if state:GetAttribute(ATTR.BossNext)
 				then "Build phase · A boss is coming!"
-				elseif state:GetAttribute(ATTR.NewLane) then "Build phase · A new enemy path is opening!"
+				elseif state:GetAttribute(ATTR.NewLane) then "Build phase · A new portal is opening!"
 				else "Build phase"
 			showXp = true
 			Sounds.play("WaveCleared")
@@ -846,14 +846,14 @@ function MatchHud.start()
 		bannerAt = os.clock()
 	end)
 
-	-- A sub-core fell: its lanes open from the next wave.
+	-- A sub-core fell: its portals open from the next wave.
 	state:GetAttributeChangedSignal(ATTR.SubCoreFell):Connect(function()
 		if typeof(state:GetAttribute(ATTR.SubCoreFell)) ~= "number" then
 			return
 		end
 		banner.Text = "THE CRYSTAL SHATTERED"
 		banner.TextColor3 = COLOR.Combat
-		bannerSub.Text = "More enemy paths open next wave!"
+		bannerSub.Text = "More portals open next wave!"
 		showXp = false
 		Sounds.play("BossWarn")
 		bannerAt = os.clock()

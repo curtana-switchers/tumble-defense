@@ -1,7 +1,7 @@
 --!strict
 -- An enemy portal (PortalRules; a marker from MapService.addPortals) drawn by PortalLook: hidden until its lane opens,
 -- a thin tear in the build phase, torn open (with a flash) as combat starts and pulled shut after it
--- (PortalRules.state from MatchState's Phase, OpenLanes, NewLane and Range).
+-- (PortalRules.state from MatchState's Phase, OpenLanes and Range).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -76,7 +76,6 @@ return function(marker: Instance): Types.Cleanup
 			index,
 			state:GetAttribute(ATTR.Phase),
 			state:GetAttribute(ATTR.OpenLanes),
-			state:GetAttribute(ATTR.NewLane),
 			state:GetAttribute(ATTR.Range)
 		)
 	end
@@ -117,7 +116,7 @@ return function(marker: Instance): Types.Cleanup
 	end
 
 	local connections = {}
-	for _, name in { ATTR.Phase, ATTR.OpenLanes, ATTR.NewLane, ATTR.Range } do
+	for _, name in { ATTR.Phase, ATTR.OpenLanes, ATTR.Range } do
 		table.insert(connections, state:GetAttributeChangedSignal(name):Connect(update))
 	end
 	local shownOpen, shownPresence = -1, -1
