@@ -50,16 +50,16 @@ function TutorialSpots.tileOf(name: string, size: number?): (number?, number?, n
 	return index, x, z, BuildRules.footprintCFrame(grid, x, z, size or 1, 0)
 end
 
--- The line of cells from map spot `from`'s cell to spot `to`'s (BuildRules.line, Config.LINE_MAX long at most):
--- its grid, cells and a line defense's rotation along it. Nil when either spot is missing or they're on different
--- grids.
-function TutorialSpots.lineOf(from: string, to: string): (number?, { { number } }?, number?)
-	local fromGrid, x1, z1 = TutorialSpots.tileOf(from)
-	local toGrid, x2, z2 = TutorialSpots.tileOf(to)
+-- The line of `size` x `size` pieces (1 by default) from map spot `from`'s footprint to spot `to`'s (BuildRules.line,
+-- Config.LINE_MAX pieces at most): its grid, each piece's first cell and a line defense's rotation along it. Nil when
+-- either spot is missing or they're on different grids.
+function TutorialSpots.lineOf(from: string, to: string, size: number?): (number?, { { number } }?, number?)
+	local fromGrid, x1, z1 = TutorialSpots.tileOf(from, size)
+	local toGrid, x2, z2 = TutorialSpots.tileOf(to, size)
 	if not fromGrid or fromGrid ~= toGrid or not x1 or not z1 or not x2 or not z2 then
 		return nil, nil, nil
 	end
-	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
+	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX, size)
 	return fromGrid, cells, rotation
 end
 

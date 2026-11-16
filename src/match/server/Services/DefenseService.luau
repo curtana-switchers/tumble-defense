@@ -479,8 +479,9 @@ function DefenseService.place(
 	return defense
 end
 
--- Places a line of `id` (a `line` defense) from (x1, z1) toward (x2, z2) for `player` (BuildRules.line), skipping
--- cells where it doesn't fit and stopping once they can't pay. Returns how many were placed.
+-- Places a line of `id` (a `line` defense) from its footprint at (x1, z1) toward the one at (x2, z2) for `player`
+-- (BuildRules.line, edge to edge), skipping pieces that don't fit and stopping once they can't pay. Returns how
+-- many were placed.
 function DefenseService.placeLine(
 	player: Player,
 	id: Types.DefenseId,
@@ -491,10 +492,10 @@ function DefenseService.placeLine(
 	z2: number
 ): number
 	local stats = Config.DEFENSES[id]
-	if not stats or not stats.line or stats.size ~= 1 then
+	if not stats or not stats.line then
 		return 0
 	end
-	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX)
+	local cells, rotation = BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX, stats.size)
 	local count = 0
 	RouteService.batch(function()
 		for _, cell in cells do

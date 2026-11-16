@@ -604,12 +604,16 @@ return function(instance: Instance): Types.Cleanup
 		local up = zone.cframe.UpVector
 		local far = (zone.cframe * CFrame.new(0, zone.size.Y / 2, 0)).Position
 		local to = from + up * math.max(MIN_STRIKE, up:Dot(far - from))
-		local disc = makePart("Chakram", Vector3.new(0.2, CHAKRAM_SIZE, CHAKRAM_SIZE), stats.color, workspace)
+		-- As big as the launcher's own Blade (grown with its footprint, DefenseModel).
+		local blade = instance:FindFirstChild("Blade")
+		local scale = if blade and blade:IsA("BasePart") then blade.Size.Y / CHAKRAM_SIZE else 1
+		local disc =
+			makePart("Chakram", Vector3.new(0.2, CHAKRAM_SIZE * scale, CHAKRAM_SIZE * scale), stats.color, workspace)
 		disc.Shape = Enum.PartType.Cylinder
 		disc.Material = Enum.Material.Metal
 		-- A hair apart in thickness, so the crossed teeth share no face plane.
-		local tooth1 = makePart("Tooth", Vector3.new(CHAKRAM_TOOTH, 0.12, 0.5), stats.color, workspace)
-		local tooth2 = makePart("Tooth", Vector3.new(0.5, 0.14, CHAKRAM_TOOTH), stats.color, workspace)
+		local tooth1 = makePart("Tooth", Vector3.new(CHAKRAM_TOOTH * scale, 0.12, 0.5 * scale), stats.color, workspace)
+		local tooth2 = makePart("Tooth", Vector3.new(0.5 * scale, 0.14, CHAKRAM_TOOTH * scale), stats.color, workspace)
 		local function place(point: Vector3, spun: number)
 			local frame = CFrame.new(point) * CFrame.Angles(0, spun, 0)
 			disc.CFrame = frame * CFrame.Angles(0, 0, math.pi / 2)

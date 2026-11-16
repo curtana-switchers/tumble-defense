@@ -85,6 +85,28 @@ local function makePart(name: string, parent: Instance?): Part
 	return part
 end
 
+-- Looks drawn for a 1x1 footprint (ONE_CELL wide) and grown to a bigger one (every trap but the auras went 2x2 in
+-- 0.9.40.0): while `grow` is set, `add` scales each part's place and size about `grow.origin` (the body's top
+-- frame) by `grow.scale` (across the face, out of it, across the face). Each one's growth out of the face: 1 keeps a
+-- flat tile flat; its Config `height` is its 1x1 height times this, so it's drawn at its old height.
+local ONE_CELL = 3.6
+local GROWN: { [string]: number } = {
+	SpikeTiles = 1,
+	IcicleTiles = 1,
+	Snare = 1,
+	LavaCauldron = 1.5,
+	LightningSpire = 1.5,
+	ArrowTower = 1.5,
+	SunPrism = 1.5,
+	ChakramLauncher = 1.5,
+}
+local grow: { origin: CFrame, scale: Vector3 }? = nil
+
+-- How much the look being built grows across the face (1 outside a grown build).
+local function grownBy(): number
+	return if grow then grow.scale.X else 1
+end
+
 -- A part of `model` at `at` (world space).
 local function add(
 	model: Model,
@@ -96,6 +118,18 @@ local function add(
 	shape: Enum.PartType?
 ): Part
 	local part = makePart(name, model)
+	if grow then
+		local rel = grow.origin:ToObjectSpace(at)
+		local scale = grow.scale
+		local turn = rel - rel.Position
+		at = grow.origin * CFrame.new(rel.Position * scale) * turn
+		-- Each of the part's own axes stretches by the scale along the way it points.
+		size = Vector3.new(
+			size.X * (turn.RightVector * scale).Magnitude,
+			size.Y * (turn.UpVector * scale).Magnitude,
+			size.Z * (turn.LookVector * scale).Magnitude
+		)
+	end
 	part.Size = size
 	part.Color = color
 	part.CFrame = at
@@ -172,7 +206,9 @@ function DefenseModel.poseStrike(model: Model, out: number): Vector3?
 	local loopY = model:GetAttribute("LoopY")
 	if typeof(loopY) == "number" then
 		local share = if typeof(maxOut) == "number" and maxOut > 0 then out / maxOut else 0
-		local radius = SNARE_RADIUS * (1 - SNARE_SHRINK * share)
+		local loopRadius = model:GetAttribute("LoopRadius")
+		local radius = (if typeof(loopRadius) == "number" then loopRadius else SNARE_RADIUS)
+			* (1 - SNARE_SHRINK * share)
 		local length = 2 * math.pi * radius / SNARE_SEGMENTS * 1.15
 		for k = 1, SNARE_SEGMENTS do
 			local segment = model:FindFirstChild(`Loop{k}`)
@@ -711,9 +747,12 @@ local function buildSnare(model: Model, stats: Types.DefenseStats, top: CFrame, 
 		)
 	end
 	for k = 1, SNARE_SEGMENTS do
-		add(model, `Loop{k}`, Vector3.new(0.16, 0.16, 0.1), ROPE, top, Enum.Material.Fabric)
+		-- Every other segment a little thicker, so where neighbours overlap their faces never share a plane.
+		local thick = if k % 2 == 0 then 0.2 else 0.16
+		add(model, `Loop{k}`, Vector3.new(thick, thick, 0.1), ROPE, top, Enum.Material.Fabric)
 	end
 	model:SetAttribute("LoopY", -0.13)
+	model:SetAttribute("LoopRadius", SNARE_RADIUS * grownBy())
 	model:SetAttribute("MaxOut", SNARE_LIFT)
 end
 
@@ -1559,7 +1598,8 @@ local function buildHead(model: Model, stats: Types.DefenseStats, top: CFrame, s
 			"Spout",
 			Vector3.new(0.5, 0.8 * u, 0.8 * u),
 			darken(skull, 0.3),
-			top * CFrame.new(0, 0.13, 1.9 * u) * VERTICAL,
+			-- Its end a hair past the Mouth's underside, so they share no face plane.
+			top * CFrame.new(0, 0.15, 1.9 * u) * VERTICAL,
 			Enum.Material.CorrodedMetal,
 			Enum.PartType.Cylinder
 		)
@@ -1874,7 +1914,17 @@ local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFr
 		top * CFrame.new(0.95, 1.1, 0.48),
 		Enum.Material.Fabric
 	)
-	buildTurretBow(model, stats.color, top, 0.8, 0.3)
+	-- Its aim attributes are in the body's frame: built at its grown scale, outside `grow`.
+	local grown = grow
+	grow = nil
+	buildTurretBow(
+		model,
+		stats.color,
+		top,
+		0.8 * (if grown then grown.scale.X else 1),
+		0.3 * (if grown then grown.scale.Y else 1)
+	)
+	grow = grown
 end
 
 -- A plank platform with iron corner brackets, a post and a brass turntable, and a big crossbow on it
@@ -2430,6 +2480,7 @@ function DefenseModel.build(
 	zone: Types.Zone?,
 	skin: string?
 ): Model
+	grow = nil
 	skin = if Skins.fits(skin, look) then skin else nil
 	stats = Skins.stats(stats, skin)
 	local model = Instance.new("Model")
@@ -2456,6 +2507,15 @@ function DefenseModel.build(
 		end
 	elseif look == "SwingingLog" then
 		buildSwingingLog(model, stats, top, size, zone)
+	elseif BUILDERS[look] and GROWN[look] and size.X > ONE_CELL + 0.01 then
+		-- Drawn at 1x1 and grown to the footprint (`grow`).
+		local across, out = size.X / ONE_CELL, GROWN[look]
+		grow = { origin = top, scale = Vector3.new(across, out, across) }
+		-- Builders never yield, so no other build sees it.
+		BUILDERS[look](model, stats, top, Vector3.new(ONE_CELL, size.Y / out, ONE_CELL))
+		grow = nil
+		DefenseModel.poseStrike(model, 0)
+		DefenseModel.poseAim(model, nil, 1)
 	elseif BUILDERS[look] then
 		BUILDERS[look](model, stats, top, size)
 		DefenseModel.poseStrike(model, 0)

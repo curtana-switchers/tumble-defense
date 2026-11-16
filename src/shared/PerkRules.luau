@@ -1704,7 +1704,8 @@ local function throws(stats: any): boolean
 	if (stats.knockback or 0) ~= 0 or (stats.lift or 0) > 0 or stats.grip then
 		return true
 	end
-	for _, step in stats.chain or {} do
+	-- A weapon's chain steps; a tower's `chain` is a jump reach (a number).
+	for _, step in if type(stats.chain) == "table" then stats.chain else {} do
 		if typeof(step) == "table" and throws(step) then
 			return true
 		end

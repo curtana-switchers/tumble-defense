@@ -76,6 +76,12 @@ local function lead(): Player?
 	return match.players()[1]
 end
 
+-- Form `form`'s footprint size (1 when it isn't a defense).
+local function sizeOf(form: string?): number
+	local stats = if form then Config.DEFENSES[form] else nil
+	return if stats then stats.size else 1
+end
+
 local function current(): TutorialRules.Step?
 	if not beatAt or not stepAt then
 		return nil
@@ -131,7 +137,8 @@ function refreshLine(): boolean
 	if not tileAt or not line then
 		return false
 	end
-	local _, cells = TutorialSpots.lineOf(line[1], line[2])
+	local size = sizeOf(step and step.form)
+	local _, cells = TutorialSpots.lineOf(line[1], line[2], size)
 	local open = {}
 	if cells then
 		for _, cell in cells do
@@ -144,7 +151,7 @@ function refreshLine(): boolean
 	tileAt.cells = open
 	local grid = DefenseService.grids()[tileAt.grid]
 	tileAt.cframe = if grid and open[1]
-		then BuildRules.footprintCFrame(grid, open[1][1], open[1][2], 1, 0)
+		then BuildRules.footprintCFrame(grid, open[1][1], open[1][2], size, 0)
 		else CFrame.identity
 	return TutorialRules.encodeTile(tileAt.grid, open) ~= was
 end
@@ -166,8 +173,7 @@ local function enter(player: Player, beat: number, step: number)
 	end
 	local tile, line = now.tile, now.line
 	if tile then
-		local size = if now.form and Config.DEFENSES[now.form] then Config.DEFENSES[now.form].size else 1
-		local grid, x, z, cframe = TutorialSpots.tileOf(tile, size)
+		local grid, x, z, cframe = TutorialSpots.tileOf(tile, sizeOf(now.form))
 		if grid and x and z and cframe then
 			-- A bigger form's footprint: its corner cell (any footprint covering it fits).
 			tileAt = { grid = grid, cells = { { x, z } }, cframe = cframe }
@@ -175,7 +181,7 @@ local function enter(player: Player, beat: number, step: number)
 			warn(`[TutorialService] no tile spot {tile} on a grid: placing anywhere`)
 		end
 	elseif line then
-		local grid, cells = TutorialSpots.lineOf(line[1], line[2])
+		local grid, cells = TutorialSpots.lineOf(line[1], line[2], sizeOf(now.form))
 		if grid and cells then
 			tileAt = { grid = grid, cells = cells, cframe = CFrame.identity }
 			refreshLine()
@@ -341,7 +347,7 @@ end
 
 -- Whether a placement (remote `name`, form `form`, then its grid and cells) fits the step's valid cells: a single
 -- one (RequestPlaceDefense) by its footprint, turned the step's `face` way when it has one; a line
--- (RequestPlaceLine) only when every cell of it is a valid one.
+-- (RequestPlaceLine) only when every piece of it starts on a valid cell (the step's own pieces, edge to edge).
 local function onTile(attributes: { [string]: unknown }, name: string, form: string, ...: unknown): boolean
 	local grid, x1, z1, x2, z2 = ...
 	if type(grid) ~= "number" or type(x1) ~= "number" or type(z1) ~= "number" then
@@ -352,7 +358,7 @@ local function onTile(attributes: { [string]: unknown }, name: string, form: str
 			return true
 		end
 		-- Cells already built on are skipped by the placement anyway.
-		for _, cell in BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX) do
+		for _, cell in BuildRules.line(x1, z1, x2, z2, Config.LINE_MAX, sizeOf(form)) do
 			if
 				not TutorialRules.onTile(attributes, grid, cell[1], cell[2], 1)
 				and not DefenseService.at(grid, cell[1], cell[2])
@@ -363,8 +369,9 @@ local function onTile(attributes: { [string]: unknown }, name: string, form: str
 		return true
 	end
 	local stats = Config.DEFENSES[form]
-	local size = if stats then stats.size else 1
-	if not TutorialRules.onTile(attributes, grid, x1, z1, size) then
+	local size = sizeOf(form)
+	-- A line form's piece starts on a valid cell exactly, so the rest of the line still fits edge to edge.
+	if not TutorialRules.onTile(attributes, grid, x1, z1, if stats and stats.line then 1 else size) then
 		return false
 	end
 	-- RequestPlaceDefense's rotation follows the cell (`x2` here).

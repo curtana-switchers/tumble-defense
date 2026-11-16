@@ -756,17 +756,17 @@ function TutorialGuide.start()
 		spotRing.Parent = nil
 		if typeof(tileAt) == "CFrame" then
 			local cell = Config.GRID_CELL_SIZE
-			-- One tile: its form's footprint; a line: one cell each.
+			-- One tile or each piece of a line: its form's footprint.
 			local grid, cells = TutorialRules.tileCells(player:GetAttributes())
 			local form = if step and step.form then Config.DEFENSES[step.form] else nil
-			local size = if #cells == 1 and form then form.size else 1
+			local size = if form then form.size else 1
 			glow.Size = Vector3.new(cell * size - TILE_INSET, TILE_THICK, cell * size - TILE_INSET)
 			glow.CFrame = tileAt * CFrame.new(0, TILE_LIFT, 0)
 			glow.Parent = workspace
 			target, height = glow, 0
 			local ghosts = step ~= nil and step.line ~= nil
 			for index, at in cells do
-				local face = if grid then BuildController.footprintAt(grid, at[1], at[2], 1) else nil
+				local face = if grid then BuildController.footprintAt(grid, at[1], at[2], size) else nil
 				if not face then
 					continue
 				end
@@ -777,7 +777,7 @@ function TutorialGuide.start()
 					local tall = GHOST_TO - GHOST_FROM
 					cellPart(
 						"Ghost",
-						Vector3.new(cell - GHOST_INSET, tall, cell - GHOST_INSET),
+						Vector3.new(cell * size - GHOST_INSET, tall, cell * size - GHOST_INSET),
 						face * CFrame.new(0, GHOST_FROM + tall / 2, 0)
 					)
 				end

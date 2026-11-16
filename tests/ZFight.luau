@@ -10,6 +10,7 @@ local ROOTS = {
 	workspace:FindFirstChild("Arenas"),
 	workspace:FindFirstChild("EnemyVisuals"),
 	workspace:FindFirstChild("Scenery"),
+	workspace:FindFirstChild("Defenses"), -- placed defenses (place every form to check its model)
 }
 local GROUND = -0.6
 -- Pairs checked by the user and allowed (part names, sorted): the Clerk's stamp mark on his sheet (2026-11-06).

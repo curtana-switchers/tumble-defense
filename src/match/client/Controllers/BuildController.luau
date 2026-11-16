@@ -1570,7 +1570,7 @@ function BuildController.start()
 		local coins = (player:GetAttribute(ATTR.Coins) :: number? or 0) + gifts * stats.cost
 		local pieces, turns = { { x, z } }, rotation
 		if start then
-			pieces, turns = BuildRules.line(start.x, start.z, x, z, Config.LINE_MAX)
+			pieces, turns = BuildRules.line(start.x, start.z, x, z, Config.LINE_MAX, stats.size)
 		end
 		turns = BuildRules.placedRotation(grid, stats, turns)
 		-- Each piece's problem, paying for the ones before it that fit; the blocking ones' walk cells.
@@ -1602,7 +1602,14 @@ function BuildController.start()
 			)
 			if
 				not problem
-				and not TutorialRules.onTile(player:GetAttributes(), gridIndex, piece[1], piece[2], stats.size)
+				-- A line form's pieces start on the step's cells exactly (TutorialService.onTile).
+				and not TutorialRules.onTile(
+					player:GetAttributes(),
+					gridIndex,
+					piece[1],
+					piece[2],
+					if stats.line then 1 else stats.size
+				)
 			then
 				problem = "NotTheTile"
 			end

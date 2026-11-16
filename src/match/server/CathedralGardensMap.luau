@@ -37,7 +37,7 @@ local CELLAR = 14 -- a gate cellar's top
 local CORE_Z = 36
 local DOOR_TOP = 18 -- the South Door's opening; its passage (lintel and gallery) has a 2-deep ceiling grid there
 local PLINTH = 2 -- the sub-core's pedestal top: low, so the crystal over it floats at enemy height (a Goblin's head)
-local HEDGE = 4 -- the hedges before the South Door (one row of wall grid on each side)
+local HEDGE = 8 -- the hedges before the South Door: two rows of wall grid each side, for 2x2 traps (4 until 0.9.40.0)
 
 -- Looks: pale limestone Cathedral with a dark slate roof, marble chancel, oak pews; dusky lawns, mossy grave turf.
 local look = MapKit.look

@@ -139,7 +139,8 @@ function TutorialHook.stage(player: Player)
 		end
 		table.insert(staged, defense)
 	end
-	local fromGrid, cells, rotation = TutorialSpots.lineOf(HOOK.barricade[1], HOOK.barricade[2])
+	local fromGrid, cells, rotation =
+		TutorialSpots.lineOf(HOOK.barricade[1], HOOK.barricade[2], Config.DEFENSES.Barricade.size)
 	if not fromGrid or not cells or not rotation then
 		warn("[TutorialHook] the Barricade line's spots aren't on one grid")
 		return

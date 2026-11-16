@@ -25,8 +25,9 @@ Remotes.NAMES = table.freeze({
 	"RequestPlaceDefense",
 	-- (hut, contract) Once, by its owner: the Contract of a placed Gnome Hut (SummonService).
 	"RequestSetContract",
-	-- (defenseId, grid, x1, z1, x2, z2) Build phase: place a line of a `line` defense (size 1) from cell (x1, z1)
-	-- to (x2, z2) on grid `grid` (BuildRules.line), each turned along the line. Cells that don't fit are skipped.
+	-- (defenseId, grid, x1, z1, x2, z2) Build phase: place a line of a `line` defense from its footprint at (x1, z1)
+	-- toward the one at (x2, z2) on grid `grid` (BuildRules.line, edge to edge), each turned along the line. Pieces
+	-- that don't fit are skipped.
 	"RequestPlaceLine",
 	-- (defense: Model in the Defenses folder) Build phase: sell your defense for a refund.
 	"RequestSellDefense",

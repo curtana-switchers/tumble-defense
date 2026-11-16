@@ -863,20 +863,30 @@ function BuildRules.share(reward: number, playerCount: number): number
 	return math.max(1, math.floor(reward * math.max(1 / playerCount, Config.KILL_SHARE_MIN) + 0.5))
 end
 
--- The cells of a line dragged from (x1, z1) toward (x2, z2), snapped to a row, a column or a diagonal and at most
--- `max` long, first cell first, and the quarter turns that face each piece along it.
-function BuildRules.line(x1: number, z1: number, x2: number, z2: number, max: number): ({ { number } }, number)
+-- The pieces of a line of `size` x `size` footprints (1 when left out) dragged from the footprint at (x1, z1) toward
+-- the one at (x2, z2), snapped to a row, a column or a diagonal, edge to edge and at most `max` pieces: each piece's
+-- first cell (BuildRules.snap), first piece first, and the quarter turns that face each piece along it. The last
+-- piece stops at the aimed footprint, never past it.
+function BuildRules.line(
+	x1: number,
+	z1: number,
+	x2: number,
+	z2: number,
+	max: number,
+	size: number?
+): ({ { number } }, number)
+	local step = size or 1
 	local dx, dz = x2 - x1, z2 - z1
 	if math.abs(dx) >= 2 * math.abs(dz) then
 		dz = 0
 	elseif math.abs(dz) >= 2 * math.abs(dx) then
 		dx = 0
 	end
-	local length = math.min(math.max(math.abs(dx), math.abs(dz)), max - 1)
+	local length = math.min(math.floor(math.max(math.abs(dx), math.abs(dz)) / step), max - 1)
 	local sx, sz = math.sign(dx), math.sign(dz)
 	local cells = {}
 	for k = 0, math.max(length, 0) do
-		table.insert(cells, { x1 + sx * k, z1 + sz * k })
+		table.insert(cells, { x1 + sx * k * step, z1 + sz * k * step })
 	end
 	return cells, if sx == 0 and sz ~= 0 then 1 else 0
 end

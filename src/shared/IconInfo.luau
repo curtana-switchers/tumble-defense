@@ -62,7 +62,7 @@ local INFO: { [string]: Info } = {
 		text = "A potion for your tray: take less damage for the whole run",
 	},
 	TeamRepairKit = { name = "Team Repair Kit", text = "A kit for your tray: repairs every defense of the team, free" },
-	BarricadeCrate = { name = "Barricade Crate", text = "A kit for your tray: your next 12 Barricades are free" },
+	BarricadeCrate = { name = "Barricade Crate", text = "A kit for your tray: your next 6 Barricades are free" },
 	AutoRepair = {
 		name = "Auto Repair",
 		text = "A kit for your tray: your defenses repair as each build phase starts, this run",

@@ -227,7 +227,8 @@ TutorialActions.checks = {
 	-- the line.
 	Lined = function(_player, call)
 		local spots = call.spots or {}
-		local grid, cells = TutorialSpots.lineOf(spots[1] or "", spots[2] or "")
+		local stats = Config.DEFENSES[call.form or ""]
+		local grid, cells = TutorialSpots.lineOf(spots[1] or "", spots[2] or "", stats and stats.size)
 		if not grid or not cells then
 			return true
 		end
