@@ -882,10 +882,56 @@ function DefenseService.strike(
 			end
 		end
 	end
+	if stats.grip then
+		DefenseService.grab(stats, body, enemy, credit)
+		return
+	end
 	local velocity = DefenseRules.pushVelocity(stats, body, zone, enemy.position)
 	if velocity.Magnitude > 0 then
 		EnemyService.knock(enemy.instance, velocity, credit, stats.push == "Inward")
 	end
+end
+
+-- Studs an Iron Claw drags an enemy's body to short of its wall.
+local DRAG_GAP = 0.5
+
+-- An Iron Claw's grab (DefenseStats.grip) on `enemy`, from a claw whose body has `body`: dragged to the wall's foot in
+-- front of it; a large one (unless `stats.dragsLarge`) and any boss held for `stats.grip` seconds instead, then
+-- dragged `stats.nudge` studs toward it and let go.
+function DefenseService.grab(
+	stats: Types.DefenseStats,
+	body: CFrame,
+	enemy: EnemyService.EnemyBody,
+	credit: Types.Credit
+)
+	local out = Vector3.new(body.UpVector.X, 0, body.UpVector.Z)
+	out = if out.Magnitude > 1e-3 then out.Unit else Vector3.zero
+	local function dragTo(from: Vector3, most: number)
+		local stop = body.Position + out * (enemy.radius + DRAG_GAP)
+		local offset = Vector3.new(stop.X - from.X, 0, stop.Z - from.Z)
+		if offset.Magnitude < DRAG_GAP then
+			return
+		end
+		local to = from + offset.Unit * math.min(offset.Magnitude, most)
+		local velocity = DefenseRules.skidTo(from, to, Config.KNOCK_MAX_SPEED)
+		EnemyService.knock(enemy.instance, velocity, credit, true, nil, true)
+	end
+	local large = DefenseRules.isLarge(enemy.radius)
+	if enemy.boss or (large and not stats.dragsLarge) then
+		local held = EnemyService.grip(enemy.instance, stats.grip or 0)
+		local nudge = stats.nudge or 0
+		if enemy.boss or nudge <= 0 then
+			return
+		end
+		MatchClock.delay(held, function()
+			local at = EnemyService.getPosition(enemy.instance)
+			if at then
+				dragTo(at, nudge)
+			end
+		end)
+		return
+	end
+	dragTo(enemy.position, math.huge)
 end
 
 -- A pull's crunch (DefenseStats.crunch): Config.CRUNCH.delay after `defense` pulled `pulled` (two or more) toward

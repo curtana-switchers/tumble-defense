@@ -2,7 +2,7 @@
 -- A trap fires once any enemy touches its zone (DefenseRules; checked every Config.DEFENSE_TICK, or every frame
 -- when `quick`), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (or its `targets` nearest the middle, large ones first with
--- `prefersLarge`; DefenseService.strike), and
+-- `prefersLarge`; DefenseService.strike; a `grip` claw picks them as it fires and hits those still in reach), and
 -- leaves its surface under the zone. A `contact` trap (Spike Tiles, Tar Pit, Hot Coals) instead hits each enemy on it
 -- on its own, as soon as it steps on and again every cooldown while it stays, and leaves its surface at most once
 -- per cooldown; with `heat` (Hot Coals) each hit in a row on an enemy that stays on is stronger. One with `returns` (Chakram Launcher) hits whoever is in its zone again, its windup after the first
@@ -28,10 +28,11 @@ local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 
-local function inZone(zone: Types.Zone): { EnemyService.EnemyBody }
+-- The enemies in `zone`, but airborne flyers with `skipsFlyers` (DefenseStats).
+local function inZone(zone: Types.Zone, skipsFlyers: boolean?): { EnemyService.EnemyBody }
 	local found = {}
 	for _, body in EnemyService.snapshot() do
-		if DefenseRules.contains(zone, body.position, body.radius) then
+		if not (skipsFlyers and body.flying) and DefenseRules.contains(zone, body.position, body.radius) then
 			table.insert(found, body)
 		end
 	end
@@ -41,7 +42,7 @@ end
 -- The enemies in `zone` a hit lands on: all of them, or the `stats.targets` nearest its middle (large ones
 -- first with `stats.prefersLarge`).
 local function struck(zone: Types.Zone, stats: Types.DefenseStats): { EnemyService.EnemyBody }
-	local found = inZone(zone)
+	local found = inZone(zone, stats.skipsFlyers)
 	local targets = stats.targets
 	if not targets or #found <= targets then
 		return found
@@ -237,7 +238,7 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		nextCheck = if stats.quick then 0 else time + Config.DEFENSE_TICK
-		local found = inZone(zone)
+		local found = inZone(zone, stats.skipsFlyers)
 		if stats.contact then
 			touch(found, time)
 			return
@@ -247,14 +248,35 @@ return function(instance: Instance): Types.Cleanup
 		end
 		cooldown = DefenseService.cooldown(trap, stats)
 		readyAt, firedAt = time + cooldown, time
+		-- A claw picks whom it grabs as it fires and reaches for the first where it will be (Target, Grip).
+		local grabbing = if stats.grip then struck(zone, stats) else nil
+		local first = grabbing and grabbing[1]
+		if first then
+			trap:SetAttribute(ATTR.Target, EnemyService.predict(first.instance, stats.windup) or first.position)
+			trap:SetAttribute(ATTR.Grip, first.boss or (DefenseRules.isLarge(first.radius) and not stats.dragsLarge))
+		end
 		trap:SetAttribute(ATTR.FiredAt, time)
 		MatchClock.delay(stats.windup, function()
 			-- A Daze during the windup cancels the strike.
 			if not alive or DefenseService.off(trap, MatchClock.now()) then
 				return
 			end
+			local hits: { EnemyService.EnemyBody } = if grabbing then {} else struck(zone, stats)
+			if grabbing then
+				-- The ones it reached for, if still in reach.
+				local reached = {}
+				for _, enemy in inZone(zone, stats.skipsFlyers) do
+					reached[enemy.instance] = enemy
+				end
+				for _, enemy in grabbing do
+					local now = reached[enemy.instance]
+					if now then
+						table.insert(hits, now)
+					end
+				end
+			end
 			local pulled: { Folder } = {}
-			for _, enemy in struck(zone, stats) do
+			for _, enemy in hits do
 				DefenseService.strike(trap, stats, body, zone, enemy)
 				if stats.crunch and EnemyService.isKnocked(enemy.instance) then
 					table.insert(pulled, enemy.instance)

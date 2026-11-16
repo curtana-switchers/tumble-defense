@@ -1574,8 +1574,9 @@ Config.DEFENSES = {
 			{ cost = 180, damage = 9, cooldown = 2 },
 		},
 	},
-	-- Shoots a claw out of its wall that grabs the biggest enemy in reach and yanks it back toward the wall:
-	-- Slowed and Staggered on large ones; small ones slip out (a third of the damage, only Slowed).
+	-- Shoots a claw out of its wall as far as the enemy it grabs (the biggest in reach) and drags it back to the
+	-- wall's foot (across a pit, into it), Slowed; small ones take a third of the damage. Ogres and bigger are held
+	-- still (`grip`), Staggered, then nudged toward the wall and let go (DefenseStats.grip). Flyers are left alone.
 	IronClaw = {
 		displayName = "Iron Claw",
 		order = 14,
@@ -1594,14 +1595,17 @@ Config.DEFENSES = {
 		cooldown = 4,
 		windup = 0.2,
 		damage = 45,
-		knockback = -18,
-		lift = 8,
-		push = "Outward",
+		knockback = 0,
+		lift = 0,
+		push = "None",
 		status = "Slowed",
 		largeStatuses = { "Slowed", "Staggered" },
 		smallDamage = 0.35,
 		targets = 1,
 		prefersLarge = true,
+		grip = 1.2,
+		nudge = 3,
+		skipsFlyers = true,
 		sound = "ClawClamp",
 		shot = "Claw",
 		upgrades = {
@@ -6363,7 +6367,7 @@ Config.PERKS = {
 		forms = { "IronClaw" },
 		targets = 1,
 		big = "+1 grab",
-		line = "Grabs one more enemy each time",
+		line = "Grabs and drags a second enemy each time",
 	},
 	ScrapClaw = {
 		displayName = "Scrap Claw",
@@ -6371,7 +6375,24 @@ Config.PERKS = {
 		forms = { "IronClaw" },
 		fullSmall = true,
 		big = "100%",
-		line = "Full damage to small enemies too",
+		line = "Full damage to the small enemies it drags",
+	},
+	SkyClaw = {
+		displayName = "Sky Claw",
+		kind = "Rare",
+		forms = { "IronClaw" },
+		grabsFlyers = true,
+		big = "Flyers",
+		line = "Also grabs flyers out of the air and drags them down",
+	},
+	HeavyHaul = {
+		displayName = "Heavy Haul",
+		kind = "Rare",
+		forms = { "IronClaw" },
+		dragsLarge = true,
+		dealChance = 0.35,
+		big = "Ogres",
+		line = "Drags Ogres to the wall too, not just holds them; bosses are still only held",
 	},
 	Backswing = {
 		displayName = "Backswing",

@@ -119,6 +119,13 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.push == "Inward" then
 		table.insert(lines, "Pulls enemies toward its middle, harder the closer they are")
 	end
+	if stats.grip then
+		local held = if stats.dragsLarge then "bosses" else "big enemies and bosses"
+		table.insert(lines, `Drags the enemy it grabs to its wall; {held} are held still for {stats.grip}s instead`)
+	end
+	if stats.skipsFlyers then
+		table.insert(lines, "Can't grab flyers")
+	end
 	if stats.smallDamage then
 		table.insert(lines, `Small enemies take {math.floor(stats.smallDamage * 100 + 0.5)}% damage`)
 	end

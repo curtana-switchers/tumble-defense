@@ -199,6 +199,7 @@ export type EnemyBody = {
 	tags: { [Types.EnemyTag]: true },
 	-- A flyer on its air lane: `position` is up in the air (floor surfaces don't reach it).
 	flying: boolean,
+	boss: boolean,
 }
 
 -- A player's root counts as in reach up to this far above the top of an enemy's body.
@@ -1612,6 +1613,7 @@ function EnemyService.bodies(time: number): { EnemyBody }
 			marked = time < enemy.markedUntil,
 			tags = enemy.tags,
 			flying = enemy.airborne,
+			boss = enemy.stats.boss ~= nil,
 		})
 	end
 	return result
@@ -2219,6 +2221,25 @@ local function takeOff(instance: Folder, enemy: Enemy, time: number)
 	walk(instance, enemy, distance, time)
 end
 
+-- Holds an enemy still, not attacking, for `seconds` (Iron Claw's grip), shorter as it builds resistance to being
+-- held in place (the Rooted crowd control, and its ccResist); never cuts a longer hold short. Ends a Ranged enemy's
+-- draw. Returns the seconds it holds for (0: shrugged off, gone or falling into a pit).
+function EnemyService.grip(instance: Folder, seconds: number): number
+	local enemy = enemies[instance]
+	if not enemy or (enemy.plan and enemy.plan.pitted) then
+		return 0
+	end
+	local time = now()
+	local held = seconds * StatusRules.resist(enemy.cc, "Rooted", time, enemy.stats.ccResist)
+	if held <= 0 then
+		return 0
+	end
+	cancelDraw(instance, enemy, time)
+	enemy.holdUntil = math.max(enemy.holdUntil, time + held)
+	rewalk(instance, enemy, time)
+	return held
+end
+
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its weight and size's knockback
 -- and its armor (ArmorRules.knockResist), never below Config.KNOCK_MIN_SHARE of it, and by its resistance to
 -- knocks (the sideways part Knockback, the upward part Launch; StatusRules.resist, weaker still for an Elite and
@@ -2226,13 +2247,16 @@ end
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit. Counts for `credit`, which its slam and pit fall go to (a knock
 -- without one, as a boss throwing its own, takes that away). A `pull` (Lodestone Rune, Magnet Core) drags toward a
--- spot: light enemies go no further than it aims, and one dragged along its path walks on from where it stops.
+-- spot: light enemies go no further than it aims, and one dragged along its path walks on from where it stops. A
+-- `dragged` pull (Iron Claw) ignores the enemy's weight and size, so it reaches the spot unless armor or resistance
+-- holds it back.
 function EnemyService.knock(
 	instance: Folder,
 	velocity: Vector3,
 	credit: Types.Credit?,
 	pull: boolean?,
-	thrown: boolean?
+	thrown: boolean?,
+	dragged: boolean?
 ): boolean
 	local enemy = enemies[instance]
 	if not enemy or (enemy.plan and enemy.plan.pitted) or velocity.Magnitude ~= velocity.Magnitude then
@@ -2268,8 +2292,9 @@ function EnemyService.knock(
 	local up = if velocity.Y > 0
 		then velocity.Y * StatusRules.resist(enemy.cc, "Launch", time, enemy.stats.ccResist)
 		else velocity.Y
+	local weight = if dragged then 1 else enemy.stats.knockback
 	local scaled = (sideways + Vector3.new(0, up, 0))
-		* math.max(enemy.stats.knockback * (1 - ArmorRules.knockResist(enemy.armor)), Config.KNOCK_MIN_SHARE)
+		* math.max(weight * (1 - ArmorRules.knockResist(enemy.armor)), Config.KNOCK_MIN_SHARE)
 		* StatusRules.knockback(enemy.statuses)
 	if enemy.trait == "Bouncer" then
 		scaled *= REBOUND.knock or 1

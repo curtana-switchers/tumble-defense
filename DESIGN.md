@@ -161,7 +161,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Kinetic | Spring Pad ✓ | F | trap | Launches up and along its arrow; light enemies fly far, heavy ones only lifted |
 | | Battering Ram ✓ | W | trap | Ram pushes enemies sideways along its facing |
 | | Stone Crusher ✓ | C | trap | Stone slam: area damage + Staggered |
-| | Iron Claw ✓ | W | trap | Grabs a large enemy: Slowed + Staggered; weak vs small ones |
+| | Iron Claw ✓ | W | trap | Reaches out to the enemy it grabs and drags it to the wall (into pits between); Ogres and bosses held still, then tugged; no flyers; weak vs small ones |
 | Sentry | Arrow Tower ✓ | F/W | tower | Rapid volleys of arrows vs groups; low damage per hit |
 | | Ballista ✓ | F/W | tower | Slow, accurate, armor-piercing bolts |
 | | Lightning Spire ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |

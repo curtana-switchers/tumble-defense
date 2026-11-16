@@ -217,7 +217,8 @@ end
 
 -- Up to `count` (default Config.PERK_CARDS) thread cards for `set`, each a different thread that `fits`: each card is
 -- Rare with chance Config.THREAD_RARE_CHANCE (a Common when no Rare fits, and the other way round), then a thread is
--- drawn evenly and a place for it among the items it fits. Perks in `skip` and `repeats` cards are left out.
+-- drawn evenly and a place for it among the items it fits. Perks in `skip` and `repeats` cards are left out, and one
+-- with a `dealChance` is in the draw only that share of the time.
 function PerkRules.roll(
 	set: PerkSet,
 	dares: { Types.PerkId },
@@ -244,7 +245,7 @@ function PerkRules.roll(
 		if PerkRules.fits(set, dares, { perk = perk }, weapon, traps) then
 			table.insert(cards, { perk = perk })
 		end
-		if #cards > 0 then
+		if #cards > 0 and (not stats.dealChance or random:NextNumber() < stats.dealChance) then
 			table.insert(if stats.kind == "Rare" then rares else commons, cards)
 		end
 	end
@@ -839,6 +840,12 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if spec.fullSmall then
 			result.smallDamage = nil
 		end
+		if spec.grabsFlyers then
+			result.skipsFlyers = nil
+		end
+		if spec.dragsLarge then
+			result.dragsLarge = true
+		end
 		if spec.wildfire then
 			result.wildfire = math.max(result.wildfire or 0, spec.wildfire)
 		end
@@ -1278,7 +1285,7 @@ end
 
 -- True when weapon, trap form or thread `stats` throws enemies: a knock, lift or pull, on itself or a chain step.
 local function throws(stats: any): boolean
-	if (stats.knockback or 0) ~= 0 or (stats.lift or 0) > 0 then
+	if (stats.knockback or 0) ~= 0 or (stats.lift or 0) > 0 or stats.grip then
 		return true
 	end
 	for _, step in stats.chain or {} do

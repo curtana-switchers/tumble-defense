@@ -50,6 +50,8 @@ BuildRules.ATTR = table.freeze({
 	BlastRadius = "BlastRadius",
 	BoltAt = "BoltAt",
 	Target = "Target",
+	-- Iron Claw: true when the enemy it grabs as it fires (at its Target) is held, not dragged (DefenseStats.grip).
+	Grip = "Grip",
 	Chain = "Chain",
 	Jam = "Jam",
 	DazedUntil = "DazedUntil",

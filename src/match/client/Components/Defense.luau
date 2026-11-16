@@ -400,7 +400,25 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- Out open, speeding up, to land as the windup ends; snaps shut, yanks back fast and opens.
+	-- How far the claw reaches for its Target (the enemy it grabs): until the shut jaws' tips reach it, no further
+	-- than the zone's end.
+	local function clawOut(): number
+		local target = instance:GetAttribute(ATTR.Target)
+		if typeof(target) ~= "Vector3" then
+			return clawReach
+		end
+		local out = bodyPart.CFrame.UpVector
+		local gap = (target - bodyPart.Position):Dot(out) - bodyPart.Size.Y / 2
+		return math.clamp(gap - bodyPart.Size.Y - DefenseModel.CLAW_LENGTH, MIN_STRIKE, clawReach)
+	end
+	-- Seconds a dragged enemy skids `studs` to a stop (DefenseRules.skidTo: it slows evenly to the stop).
+	local function skidTime(studs: number): number
+		return math.max(math.sqrt(2 * math.max(studs, 0) / Config.KNOCK_FRICTION), CLAW_SHUT_TIME)
+	end
+
+	-- Out open, speeding up, to land on its target as the windup ends; snaps shut and drags it back to the wall as
+	-- fast as it skids, then opens. On a held enemy (Grip) it stays shut `grip` seconds, tugs it `nudge` studs back,
+	-- opens and draws back alone.
 	local clawing = false
 	local function claw()
 		local model = clawModel
@@ -408,23 +426,49 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		clawing = true
+		local reach = clawOut()
+		local held = instance:GetAttribute(ATTR.Grip) == true
+		local function open(from: number)
+			animate(BACK_TIME, function(alpha)
+				DefenseModel.poseClaw(model, from * (1 - alpha) * (1 - alpha), 1 - alpha)
+			end, function()
+				DefenseModel.poseClaw(model, 0, 0)
+				clawing = false
+			end)
+		end
 		animate(flight, function(alpha)
-			DefenseModel.poseClaw(model, clawReach * alpha * alpha, 0)
+			DefenseModel.poseClaw(model, reach * alpha * alpha, 0)
 		end, function()
 			animate(CLAW_SHUT_TIME, function(alpha)
-				DefenseModel.poseClaw(model, clawReach, alpha)
+				DefenseModel.poseClaw(model, reach, alpha)
 			end, function()
 				local head = model:FindFirstChild("Head")
 				if head and head:IsA("BasePart") then
 					Effects.burst(head.Position, element, 12, 20, 0.6)
 				end
-				animate(BACK_TIME, function(alpha)
-					DefenseModel.poseClaw(model, clawReach * (1 - alpha) * (1 - alpha), 1)
-				end, function()
-					animate(CLAW_OPEN_TIME, function(alpha)
-						DefenseModel.poseClaw(model, 0, 1 - alpha)
+				if not held then
+					local back = skidTime(reach)
+					animate(back, function(alpha)
+						DefenseModel.poseClaw(model, reach * (1 - alpha) * (1 - alpha), 1)
 					end, function()
+						animate(CLAW_OPEN_TIME, function(alpha)
+							DefenseModel.poseClaw(model, 0, 1 - alpha)
+						end, function()
+							clawing = false
+						end)
+					end)
+					return
+				end
+				local tug = math.min(stats.nudge or 0, reach)
+				MatchClock.delay(stats.grip or 0, function()
+					if not model.Parent then
 						clawing = false
+						return
+					end
+					animate(skidTime(tug), function(alpha)
+						DefenseModel.poseClaw(model, reach - tug * (1 - (1 - alpha) * (1 - alpha)), 1)
+					end, function()
+						open(reach - tug)
 					end)
 				end)
 			end)

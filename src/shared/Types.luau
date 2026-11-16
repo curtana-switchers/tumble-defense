@@ -673,6 +673,14 @@ export type DefenseStats = {
 	targets: number?,
 	-- With `targets`: large enemies in the zone are picked before smaller ones.
 	prefersLarge: boolean?,
+	-- A grabbing wall trap (Iron Claw): each enemy it hits is dragged to the foot of its wall (EnemyService.knock,
+	-- dragged); a large one (and every boss) is instead held still for `grip` seconds (EnemyService.grip), then
+	-- dragged `nudge` studs toward the wall and let go. With `dragsLarge`, large enemies but bosses are dragged too.
+	grip: number?,
+	nudge: number?,
+	dragsLarge: boolean?,
+	-- Never targets airborne flyers, nor fires for them alone.
+	skipsFlyers: boolean?,
 	-- Traps only: each enemy on it is hit on its own every cooldown while it stays on, instead of the trap firing
 	-- once per cooldown at whoever is on it then.
 	contact: boolean?,
@@ -1310,6 +1318,7 @@ export type DareBrings = { kind: EnemyKind, chance: number, icon: RowIcon }
 -- stacks of each status, `leavesRadius`, `chain` and `pierce` add, `leaves` sets its surface, `element` its element,
 -- `chainAny` lets a chain jump to anyone, `volley`, `splash`, `targets`, `bounces`, `boltEvery` and `magnet` add,
 -- `split` adds, `boltDamage` multiplies, `returns` fires it twice, `fullSmall` removes its small-enemy penalty,
+-- `grabsFlyers` and `dragsLarge` widen an Iron Claw's grab,
 -- `wildfire` sets its full-heat Burning spread,
 -- `bonus` and `killBlast` work as on weapons, `prey` (towers) adds to the tower's list. Auras: `heal`, `bountyCoins`
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
@@ -1363,6 +1372,11 @@ export type PerkStats = {
 	boltEvery: number?,
 	boltDamage: number?,
 	fullSmall: boolean?,
+	-- Iron Claw: `grabsFlyers` lifts its `skipsFlyers`, `dragsLarge` sets its own (DefenseStats).
+	grabsFlyers: boolean?,
+	dragsLarge: boolean?,
+	-- Share of hands it is in the draw for at all (a seldom-dealt Rare); always when nil.
+	dealChance: number?,
 	wildfire: number?,
 	killBlast: PerkBlast?,
 	blast: PerkBlast?,
