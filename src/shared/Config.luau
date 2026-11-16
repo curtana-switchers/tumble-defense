@@ -80,12 +80,14 @@ Config.SURVIVAL_MAPS = table.freeze({
 		title = "MILLBROOK FARM",
 		group = "Easy",
 		color = "E6C34A",
+		leans = table.freeze({ "Goblin", "GliderGoblin" }),
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CastleKeep",
 		title = "CASTLE KEEP",
 		group = "Normal",
 		color = "C84B4B",
+		leans = table.freeze({ "Ogre", "Helmet", "Shield" }),
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CathedralGardens",
@@ -94,6 +96,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		color = "6A8CD8",
 		scenery = "Spooky",
 		crowd = 1.25,
+		leans = table.freeze({ "Swift", "Elite" }),
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "NightMarket",
@@ -102,6 +105,7 @@ Config.SURVIVAL_MAPS = table.freeze({
 		color = "E89A3C",
 		time = "Night",
 		crowd = 1.2,
+		leans = table.freeze({ "GoblinArcher", "OrcShaman" }),
 	} :: Types.MapInfo),
 } :: { Types.MapInfo })
 -- The map groups (user 2026-11-11, DESIGN: Maps and progression): 12 maps in 3 groups of 4 in time; easy maps have
@@ -266,20 +270,40 @@ Config.WAVE_HP = table.freeze({
 	2.92,
 	3, -- 21-30
 })
--- The things a run brings in, one new per wave at most, in this order (user 2026-11-12; SurvivalWaves): each enemy
--- kind, or what its TUTORIAL_CARDS card stands for ("Helmet" armor, "Shield" shields and chestplates, "Swift" every
--- aura, "Elite" Elites).
+-- The things a run may bring in, one new per wave at most (user 2026-11-12; SurvivalWaves): each enemy kind, or what
+-- its TUTORIAL_CARDS card stands for ("Helmet" armor, "Shield" shields and chestplates, "Swift" every aura, "Elite"
+-- Elites). Spread by stage (user 2026-11-15, content evaluation E1): `stage` is the first stage it comes in on an easy
+-- map, a normal map `ahead.Normal` stages sooner and a hard one `ahead.Hard`; a run brings in the ones its stage has,
+-- in this order, at its group's pace (one WAVE_TYPES slot each, so a stage with fewer just brings in fewer). A map's
+-- `leans` (MapInfo) come in right after the Goblins and in larger numbers (WAVE_BUILD `lean`); from stage `shuffleFrom`
+-- the order after them is shuffled by the week (ChallengeRules.week), Helmets still before Shields.
 Config.WAVE_TYPES = table.freeze({
 	"Goblin",
 	"Orc",
 	"Ogre",
-	"Helmet",
 	"GoblinArcher",
-	"Shield",
+	"Helmet",
 	"Swift",
+	"Elite",
+	"Shield",
 	"OrcShaman",
 	"GliderGoblin",
-	"Elite",
+})
+Config.WAVE_SPREAD = table.freeze({
+	stage = table.freeze({
+		Goblin = 1,
+		Orc = 1,
+		Ogre = 2,
+		GoblinArcher = 3,
+		Helmet = 4,
+		Swift = 5,
+		Elite = 6,
+		Shield = 7,
+		OrcShaman = 8,
+		GliderGoblin = 9,
+	}),
+	ahead = table.freeze({ Easy = 0, Normal = 2, Hard = 4 }),
+	shuffleFrom = 6,
 })
 -- Each map group's runs (Types.GroupRun; user 2026-11-12, DESIGN: Maps and progression). Every stage of a map plays
 -- its group's rounds: one wave per WAVE_TYPES entry, plus the boss's Mini and the boss (BossRules.waveBoss), plus
@@ -333,6 +357,10 @@ Config.WAVE_BUILD = table.freeze({
 	auras = table.freeze({ from = 1, to = 4 }),
 	elites = table.freeze({ from = 1, to = 3 }),
 	spread = table.freeze({ from = 8, to = 16 }),
+	-- A map's `leans` (MapInfo) have this times their `mix` share, armor share (up to `leanArmor`), aura and Elite
+	-- counts and flyer share.
+	lean = 1.6,
+	leanArmor = 0.85,
 })
 -- The Survival stages, 1 to 10 per map (DESIGN: Maps and progression; MatchRules.stage, Types.StageInfo; user
 -- 2026-11-11, replacing Easy/Normal/Hard; scaling user 2026-11-12: HP and Dares). Each multiplies every enemy's max

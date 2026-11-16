@@ -23,6 +23,8 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     when that is a Mini),
 --     TutorialNew (in a Survival run's build phase: Config.TUTORIAL_CARDS ids the coming wave brings in first,
 --     comma-joined; players below ACCOUNT_LEVEL.earlyLevels see their cards),
+--     NextEnemies (in a build phase: the coming wave's enemies, MatchRules.encodeNextEnemies; route ghosts wear
+--     them; nil in the range),
 --     Stage (a Survival run's stage, Config.STAGES; nil in the range and in the tutorial match),
 --     Map (the arena's id; MapRules.get gives a Survival map's title),
 --     NextStage (after a won full Survival run below the last stage: the next stage, which the end screen offers to
@@ -37,6 +39,65 @@ MatchRules.STATE_FOLDER = "MatchState"
 --     AutoReady (the HUD's AUTO check: true = on; off at each run's start), AutoReadyAt (when Auto Ready readies
 --     them this build phase; nil = it won't)
 -- Times are workspace:GetServerTimeNow() values; 0 means no timer.
+
+-- One look a coming wave sends (ATTR.NextEnemies): `count` enemies of `kind` wearing `armor`, Elites or not.
+export type NextEnemy = { kind: Types.EnemyKind, count: number, armor: { Types.ArmorId }, elite: boolean }
+
+-- `wave`'s enemies as an ATTR.NextEnemies string: one "Kind*count" entry per look, its armor pieces after "+" and
+-- "!" for Elites, ";"-joined (e.g. "Goblin*6;Orc*2+Helmet;Ogre*1!"); nil for none. Bosses aren't in a wave's list.
+function MatchRules.encodeNextEnemies(wave: Types.Wave?): string?
+	if not wave then
+		return nil
+	end
+	local order: { string } = {}
+	local counts: { [string]: number } = {}
+	for _, group in wave do
+		local key: string = group.kind
+		if group.armor then
+			key ..= "+" .. table.concat(group.armor, "+")
+		end
+		if group.elite then
+			key ..= "!"
+		end
+		if not counts[key] then
+			table.insert(order, key)
+		end
+		counts[key] = (counts[key] or 0) + group.count
+	end
+	local entries = {}
+	for _, key in order do
+		local at = string.find(key, "[+!]") or #key + 1
+		table.insert(entries, `{string.sub(key, 1, at - 1)}*{counts[key]}{string.sub(key, at)}`)
+	end
+	return if #entries > 0 then table.concat(entries, ";") else nil
+end
+
+-- An ATTR.NextEnemies string's looks (unknown kinds and armor left out); empty for nil.
+function MatchRules.decodeNextEnemies(text: unknown): { NextEnemy }
+	local result: { NextEnemy } = {}
+	if typeof(text) ~= "string" then
+		return result
+	end
+	for _, entry in string.split(text, ";") do
+		local kind, count, rest = string.match(entry, "^(%w+)%*(%d+)(.*)$")
+		if not kind or not (Config.ENEMIES :: any)[kind] then
+			continue
+		end
+		local armor: { Types.ArmorId } = {}
+		for piece in string.gmatch(rest :: string, "%+(%w+)") do
+			if (Config.ARMOR :: any)[piece] then
+				table.insert(armor, piece :: Types.ArmorId)
+			end
+		end
+		table.insert(result, {
+			kind = kind :: Types.EnemyKind,
+			count = tonumber(count) :: number,
+			armor = armor,
+			elite = string.find(rest :: string, "!", 1, true) ~= nil,
+		})
+	end
+	return result
+end
 MatchRules.ATTR = table.freeze({
 	Phase = "Phase",
 	PhaseEndsAt = "PhaseEndsAt",
@@ -71,6 +132,7 @@ MatchRules.ATTR = table.freeze({
 	OpenLanes = "OpenLanes",
 	NewLane = "NewLane",
 	TutorialNew = "TutorialNew",
+	NextEnemies = "NextEnemies",
 	Stage = "Stage",
 	Map = "Map",
 	NextStage = "NextStage",

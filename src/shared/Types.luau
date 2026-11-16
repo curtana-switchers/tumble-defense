@@ -38,6 +38,8 @@ export type MapInfo = {
 	scenery: SceneryStyle?,
 	-- Its waves' enemy counts times this (SurvivalWaves; default 1), for maps whose lanes share them.
 	crowd: number?,
+	-- The Config.WAVE_TYPES its runs lean on (SurvivalWaves; content evaluation E1): brought in early, more of them.
+	leans: { string }?,
 }
 export type SceneryStyle = "Spooky" | "Sky"
 

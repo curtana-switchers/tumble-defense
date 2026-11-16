@@ -228,6 +228,11 @@ local function refreshCounts()
 	end
 end
 
+-- The week whose wave order a run plays (SurvivalWaves.order): a Weekly Challenge's own, else this one.
+local function runWeek(): number
+	return if challenge then challenge.week else (ChallengeRules.week(os.time()))
+end
+
 -- Sets the run's waves: the tutorial match's own, else the map's for the stage (training runs dropped
 -- 2026-11-07: every Survival run is a full run, so a new player's clear earns its emblem).
 local function pickRun()
@@ -240,7 +245,7 @@ local function pickRun()
 		state:SetAttribute(ATTR.Stage, nil)
 		return
 	end
-	match.waves = SurvivalWaves.build(match.setup.map, match.stage)
+	match.waves = SurvivalWaves.build(match.setup.map, match.stage, runWeek())
 	state:SetAttribute(ATTR.WaveCount, #match.waves)
 	state:SetAttribute(ATTR.Stage, match.stage)
 end
@@ -299,6 +304,7 @@ local function prepareWave(wave: number)
 	local size: Types.BossSize? = waveBoss(wave)
 	state:SetAttribute(ATTR.BossNext, if size then BossRules.displayName(bossAt(wave), size) else nil)
 	state:SetAttribute(ATTR.TutorialNew, tutorialCards(wave))
+	state:SetAttribute(ATTR.NextEnemies, if range then nil else MatchRules.encodeNextEnemies(match.waves[wave]))
 	state:SetAttribute(ATTR.BossNextMini, if size == "Mini" then true else nil)
 	-- Lanes open with the build time, so the team sees the new route (and the warning) before its wave.
 	if not range and not tutorialMode then
@@ -1110,7 +1116,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	local waves = if range
 		then {}
 		elseif tutorialMode then Config.TUTORIAL_MATCH.waves
-		else SurvivalWaves.build(setup.map, stage)
+		else SurvivalWaves.build(setup.map, stage, runWeek())
 	match = {
 		setup = setup,
 		arena = MapService.loadArena(setup.map, Config.ARENA_ORIGIN),
