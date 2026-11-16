@@ -59,7 +59,8 @@ local practice = not RunService:IsStudio() and not Teleport.isReservedMatch()
 
 -- Studio: a TestMap attribute (a Survival map id) on Workspace picks the map, TestRange (true) runs the test range
 -- instead, TestPractice (true, over TestRange) the Practice Yard, TestTutorial (true) the tutorial match, TestStage (a Config.STAGES
--- number) the stage, TestChallenge (true) this week's Weekly Challenge (STUDIO_STATE).
+-- number) the stage, TestChallenge (true or "Weekly", or "Daily") this week's Weekly or today's Daily Challenge
+-- (STUDIO_STATE).
 local testMap = workspace:GetAttribute("TestMap")
 local studioMap = if RunService:IsStudio() and MapRules.isSurvival(testMap)
 	then testMap :: string
@@ -69,9 +70,16 @@ local studioStage: number? = if RunService:IsStudio() and MatchRules.isStage(tes
 	then testStage :: number
 	else nil
 local setup: Types.MatchSetup = { mode = "Survival", map = studioMap, party = nil, stage = studioStage }
--- Studio: Workspace TestChallenge (true) plays this week's Weekly Challenge (its map and stage, not TestMap's).
-if RunService:IsStudio() and workspace:GetAttribute("TestChallenge") == true then
-	setup.challenge = ChallengeRules.week(os.time())
+-- Studio: Workspace TestChallenge (true or "Weekly", or "Daily") plays this week's Weekly or today's Daily Challenge
+-- (its map and stage, not TestMap's); TestChallengePeriod (a number) plays that week or day instead.
+local testChallenge = workspace:GetAttribute("TestChallenge")
+if RunService:IsStudio() and (testChallenge == true or ChallengeRules.isKind(testChallenge)) then
+	local kind: Types.ChallengeKind = if testChallenge == "Daily" then "Daily" else "Weekly"
+	local period = workspace:GetAttribute("TestChallengePeriod")
+	setup.challenge = {
+		kind = kind,
+		period = if type(period) == "number" then period else (ChallengeRules.period(kind, os.time())),
+	}
 end
 -- Studio: Workspace TestCompetitive (true) makes the run Competitive (MatchRules.kindOf).
 if RunService:IsStudio() and workspace:GetAttribute("TestCompetitive") == true then
@@ -131,7 +139,7 @@ end
 -- Only a Survival run has a stage.
 local stageText = if setup.mode == "Survival" then `, stage {setup.stage or Config.DEFAULT_STAGE}` else ""
 if setup.challenge then
-	stageText ..= `, Weekly Challenge week {setup.challenge}`
+	stageText ..= `, {ChallengeRules.title(setup.challenge.kind)} {setup.challenge.period}`
 end
 local kind = MatchRules.kindOf(setup)
 if kind then

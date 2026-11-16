@@ -1205,21 +1205,41 @@ export type MatchSetup = {
 	traps: { [string]: { DefenseId } }?,
 	-- Survival only: the stage (Config.STAGES); nil plays Config.DEFAULT_STAGE.
 	stage: number?,
-	-- Survival only: the Weekly Challenge week this run plays (ChallengeRules.week; nil for a map pad's run). Its
-	-- map, stage, loadout and Dares come from ChallengeRules.roll(challenge), whatever the other fields say.
-	challenge: number?,
+	-- Survival only: the Daily or Weekly Challenge this run plays (nil for a map pad's run). Its map, stage, loadout
+	-- and Dares come from ChallengeRules.roll(challenge.kind, challenge.period), whatever the other fields say.
+	challenge: ChallengeRef?,
 	-- Survival only: a Competitive run (no Robux in the run, Competitive boards; MatchRules.kindOf); nil or false is
-	-- Casual. A Weekly Challenge run is always Competitive, whatever this says.
+	-- Casual. A Challenge run is always Competitive, whatever this says.
 	competitive: boolean?,
 }
 
 -- A run's kind (MatchRules.kindOf): Casual allows every Robux product and the stock; Competitive none of them.
 export type RunKind = "Casual" | "Competitive"
 
--- A Weekly Challenge week (ChallengeRules.roll): the same for everyone that week. `dares` are on all run besides
--- the stage's own; every player plays `weapon` and `traps` (slot order) at form level Config.CHALLENGE.level.
-export type ChallengeWeek = {
-	week: number,
+-- The Challenges (ChallengeRules): the Daily (one run a UTC day) and the Weekly (one a UTC week, from Monday).
+export type ChallengeKind = "Daily" | "Weekly"
+
+-- A challenge as a match setup names it: its kind and its period (the UTC day or week, ChallengeRules.period).
+export type ChallengeRef = { kind: ChallengeKind, period: number }
+
+-- A curated Weekly Challenge (Config.WEEKLY_CHALLENGES): its name, map, stage, loadout (weapon, then traps in any
+-- order) and the Dares on besides the stage's.
+export type ChallengeEntry = {
+	title: string,
+	map: string,
+	stage: number,
+	weapon: WeaponId,
+	traps: { DefenseId },
+	dares: { PerkId },
+}
+
+-- A challenge's run (ChallengeRules.roll): the same for everyone that day or week. `dares` are on all run besides
+-- the stage's own; every player plays `weapon` and `traps` (build menu order) at form level Config.CHALLENGE.level.
+export type ChallengeRun = {
+	kind: ChallengeKind,
+	period: number,
+	-- The Weekly's name (Config.WEEKLY_CHALLENGES); nil for a Daily.
+	title: string?,
 	map: string,
 	stage: number,
 	weapon: WeaponId,

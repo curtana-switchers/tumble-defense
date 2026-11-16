@@ -158,16 +158,19 @@ local function number(instance: Instance, name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
--- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; a Weekly Challenge's, the
--- week's too: the state's StageDares; the perks view lists them).
+-- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; a Challenge's, its own too:
+-- the state's StageDares; the perks view lists them).
 local function stageLine(stage: number, waveCount: number, state: Instance): string
 	local info = Config.STAGES[stage]
-	local weekly = state:GetAttribute(ChallengeRules.ATTR) ~= nil
-	local dares: { Types.PerkId } = if weekly
+	local kind = state:GetAttribute(ChallengeRules.ATTR)
+	local challenge = ChallengeRules.isKind(kind)
+	local dares: { Types.PerkId } = if challenge
 		then PerkRules.decodeIds(state:GetAttribute(PerkRules.ATTR.StageDares))
 		elseif info then info.dares
 		else {}
-	local line = if weekly then `Weekly Challenge · Stage {stage}` else `Stage {stage} · {waveCount} waves`
+	local line = if challenge
+		then `{ChallengeRules.title(kind :: Types.ChallengeKind)} · Stage {stage}`
+		else `Stage {stage} · {waveCount} waves`
 	return if #dares > 0 then `{line} · {ChallengeRules.dareText(dares)}` else line
 end
 

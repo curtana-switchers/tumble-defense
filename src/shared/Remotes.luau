@@ -156,8 +156,8 @@ Remotes.NAMES = table.freeze({
 	-- (map, stage, board, section) Lobby: the leaderboard shows a "Maps" board (LeaderboardRules.mapBoard); the server
 	-- reads it if it hasn't lately and mirrors it in the leaderboard folder's attribute of that key.
 	"RequestMapBoard",
-	-- (team) Lobby: the leaderboard shows this week's Weekly Challenge board (true: team, false: solo); read as
-	-- RequestMapBoard's, into the attribute ChallengeRules.boardKey.
+	-- (kind, team) Lobby: the leaderboard shows the current Daily or Weekly Challenge's board (Types.ChallengeKind;
+	-- true: team, false: solo); read as RequestMapBoard's, into the attribute ChallengeRules.boardKey.
 	"RequestChallengeBoard",
 	-- (key, online) Lobby: the leaderboard shows board `key` (an attribute name on its folder); `online`: the friends
 	-- the client sees online (Player:GetFriendsOnline). The server answers on the same remote (key, rows, friendIds,

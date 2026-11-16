@@ -411,19 +411,198 @@ Config.EMBLEMS = table.freeze({
 	bonus = table.freeze({ 100, 150, 200, 250, 300, 350, 400, 500, 600, 1000 }),
 	crown = table.freeze({ 50, 75, 100, 125, 150, 175, 200, 250, 300, 500 }),
 })
--- The Weekly Challenge (DESIGN: Weekly Challenge; ChallengeRules; user 2026-11-12): each UTC week (from Monday) one
--- run the same for everyone, rolled from the week number: a campaign map (in turn, so no map twice running), a stage
--- from `stages.from` to `stages.to`, a weapon (not Unarmed) and `traps` traps with a Tower, a Floor, a Wall and a
--- Ceiling one among them, and `dares` Dares always on besides the stage's own. Every form plays at form level `level`,
--- owned or not, and no form is rented, swapped or bought there. Ranked by score on a solo and a team board per week;
--- each player's first win of a week pays `bonus` (Cogs and account XP) once. Provisional.
+-- The Daily and Weekly Challenges (DESIGN: Challenges; ChallengeRules; user 2026-11-12, Daily and a hard Weekly
+-- 2026-11-15/16): one run the same for everyone each UTC day (the Daily, normal) and each UTC week from Monday (the
+-- Weekly, hard). The Daily is rolled from the day's number: a campaign map (in turn, so no map twice running), a
+-- stage from `stages.from` to `stages.to`, a weapon (not the starting DEFAULT_WEAPON; nor in a Weekly) and `traps`
+-- traps with a Tower, a Floor, a Wall and a Ceiling one among them, and `dares` Dares always on besides the stage's
+-- own. The Weekly is the next of
+-- WEEKLY_CHALLENGES. Every form plays at form level `level`, owned or not, and no form is rented, swapped or bought
+-- there. Each is ranked by score on a solo and a team board per day or week; each player's first win of a day or
+-- week pays `bonus[kind]` (Cogs and account XP) once. Provisional.
 Config.CHALLENGE = table.freeze({
-	stages = table.freeze({ from = 3, to = 7 }),
+	stages = table.freeze({ from = 3, to = 5 }),
 	traps = 6,
 	dares = 2,
 	level = 5,
-	bonus = table.freeze({ cogs = 400, xp = 300 }),
+	bonus = table.freeze({
+		Daily = table.freeze({ cogs = 150, xp = 100 }),
+		Weekly = table.freeze({ cogs = 800, xp = 600 }),
+	}),
 })
+-- The Weekly Challenge's runs (user 2026-11-15: hard, curated), one a week in this order, starting over after the
+-- last (ChallengeRules.roll). The campaign maps take turns. Each is a stage with a loadout (a weapon, then traps
+-- in any order: a Tower and a Floor, Wall and Ceiling trap among them) and `dares` always on besides the stage's.
+-- Rated with tests/StageCurve.luau (its Weekly table: about stage 8-9's toughness per coin on that map, at form
+-- level CHALLENGE.level) and a short live run each. Adding, removing or reordering entries changes the current
+-- week too: ship such changes near a Monday.
+Config.WEEKLY_CHALLENGES = table.freeze({
+	{
+		title = "Sky Raid",
+		map = "MillbrookFarm",
+		stage = 7,
+		weapon = "Longbow",
+		traps = { "ArrowTower", "SpringPad", "RainCloud", "BatteringRam", "SpikeTiles", "TarPit" },
+		dares = { "SkyRaid", "Hasty" },
+	},
+	{
+		title = "Iron Tide",
+		map = "CastleKeep",
+		stage = 7,
+		weapon = "WarHammer",
+		traps = { "Ballista", "GnomeHut", "StoneCrusher", "IronClaw", "Snare", "RustGargoyle" },
+		dares = { "Ironclad", "ThickHide" },
+	},
+	{
+		title = "Hex Choir",
+		map = "CathedralGardens",
+		stage = 8,
+		weapon = "SparkWand",
+		traps = { "LightningSpire", "IcicleTiles", "FrostGargoyle", "DragonHead", "TarPit", "JinxSigil" },
+		dares = { "Glowing", "Hexed" },
+	},
+	{
+		title = "Cursed Bazaar",
+		map = "NightMarket",
+		stage = 8,
+		weapon = "JinxBook",
+		traps = { "WispOrb", "JinxSigil", "LavaCauldron", "ChakramLauncher", "HotCoals", "BrambleBed" },
+		dares = { "Hexed", "Crowned" },
+	},
+	{
+		title = "Thick Skulls",
+		map = "MillbrookFarm",
+		stage = 6,
+		weapon = "Maul",
+		traps = { "BoulderCannon", "SpringPad", "SwingingLog", "BatteringRam", "Snare", "SpikeTiles" },
+		dares = { "ThickHide", "Horde", "Crowned" },
+	},
+	{
+		title = "Crown Guard",
+		map = "CastleKeep",
+		stage = 8,
+		weapon = "Halberd",
+		traps = { "SunPrism", "LodestoneRune", "StoneCrusher", "Thornwheel", "SpikeTiles", "WarBanner" },
+		dares = { "Crowned", "Ironclad" },
+	},
+	{
+		title = "Swift Shadows",
+		map = "CathedralGardens",
+		stage = 7,
+		weapon = "TwinDaggers",
+		traps = { "ArrowTower", "TarPit", "FrostGargoyle", "IronClaw", "IcicleTiles", "Snare" },
+		dares = { "Hasty", "Glowing" },
+	},
+	{
+		title = "Arrow Storm",
+		map = "NightMarket",
+		stage = 7,
+		weapon = "VolleyBow",
+		traps = { "Ballista", "DecoyDummy", "RainCloud", "DragonHead", "HotCoals", "SpikeTiles" },
+		dares = { "Horde", "SkyRaid" },
+	},
+	{
+		title = "Boomerang Blitz",
+		map = "MillbrookFarm",
+		stage = 7,
+		weapon = "Boomerang",
+		traps = { "ArrowTower", "SpringPad", "LavaCauldron", "ChakramLauncher", "Thornwheel", "BountyBoard" },
+		dares = { "Hasty", "Crowned" },
+	},
+	{
+		title = "Siege Lines",
+		map = "CastleKeep",
+		stage = 6,
+		weapon = "Arbalest",
+		traps = { "BoulderCannon", "SpikeTiles", "StoneCrusher", "BatteringRam", "LodestoneRune", "HealingFlower" },
+		dares = { "Shieldwall", "ThickHide", "Horde" },
+	},
+	{
+		title = "Elite Vigil",
+		map = "CathedralGardens",
+		stage = 8,
+		weapon = "Greatsword",
+		traps = { "SunPrism", "BrambleBed", "SwingingLog", "IronClaw", "Snare", "WarBanner" },
+		dares = { "Crowned" },
+	},
+	{
+		title = "Market Brawl",
+		map = "NightMarket",
+		stage = 8,
+		weapon = "Maul",
+		traps = { "LightningSpire", "SpringPad", "StoneCrusher", "BatteringRam", "TarPit", "GnomeHut" },
+		dares = { "Ironclad", "Hexed" },
+	},
+	{
+		title = "Fire and Brimstone",
+		map = "MillbrookFarm",
+		stage = 7,
+		weapon = "AlchemistBombs",
+		traps = { "WispOrb", "HotCoals", "LavaCauldron", "DragonHead", "TarPit", "ManaCrystal" },
+		dares = { "Hasty", "Glowing" },
+	},
+	{
+		title = "Last Wall",
+		map = "CastleKeep",
+		stage = 7,
+		weapon = "ShortSword",
+		traps = { "ArrowTower", "SpikeTiles", "RainCloud", "IronClaw", "Snare", "ThornHedge" },
+		dares = { "Shieldwall", "Hasty" },
+	},
+	{
+		title = "Thorn Garden",
+		map = "CathedralGardens",
+		stage = 7,
+		weapon = "Spear",
+		traps = { "Ballista", "BrambleBed", "RustGargoyle", "Thornwheel", "SpikeTiles", "ThornHedge" },
+		dares = { "Horde", "Ironclad", "Glowing" },
+	},
+	{
+		title = "Sunbeam Night",
+		map = "NightMarket",
+		stage = 6,
+		weapon = "SunbeamStaff",
+		traps = { "SunPrism", "IcicleTiles", "FrostGargoyle", "ChakramLauncher", "Snare", "HealingFlower" },
+		dares = { "Glowing", "Hasty", "Crowned" },
+	},
+	{
+		title = "Hook and Pit",
+		map = "MillbrookFarm",
+		stage = 8,
+		weapon = "HookCrossbow",
+		traps = { "LightningSpire", "SpringPad", "StoneCrusher", "BatteringRam", "JinxSigil", "LodestoneRune" },
+		dares = { "Horde", "Crowned" },
+	},
+	{
+		title = "Bolt Rain",
+		map = "CastleKeep",
+		stage = 7,
+		weapon = "RepeaterCrossbow",
+		traps = { "ArrowTower", "TarPit", "LavaCauldron", "DragonHead", "HotCoals", "BountyBoard" },
+		dares = { "ThickHide", "Glowing" },
+	},
+	{
+		title = "Glider Graveyard",
+		map = "CathedralGardens",
+		stage = 7,
+		weapon = "Shortbow",
+		traps = { "WispOrb", "DecoyDummy", "SwingingLog", "ChakramLauncher", "IcicleTiles", "Snare" },
+		dares = { "Shieldwall", "SkyRaid", "Crowned" },
+	},
+	{
+		title = "Midnight Hunt",
+		map = "NightMarket",
+		stage = 8,
+		weapon = "Longbow",
+		traps = { "Ballista", "GnomeHut", "RainCloud", "IronClaw", "BrambleBed", "WarBanner" },
+		dares = { "Hexed", "Shieldwall" },
+	},
+} :: { Types.ChallengeEntry })
+for _, entry in Config.WEEKLY_CHALLENGES do
+	table.freeze(entry.traps)
+	table.freeze(entry.dares)
+	table.freeze(entry)
+end
 Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
 Config.ENEMIES = {
 	Goblin = {
@@ -4624,7 +4803,7 @@ end)() :: {
 -- key) and sits in a `category` (LEADERBOARD_CATEGORIES, the lobby board's tabs, in this order). `id` names its
 -- OrderedDataStore, so renaming one starts it over. Run boards are kept per section (LeaderboardRules.SECTIONS, a
 -- run's kind; DESIGN: Board sections and friends); `allRuns` boards count every run, the same in both sections.
-Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Weekly" }) :: { string }
+Config.LEADERBOARD_CATEGORIES = table.freeze({ "Runs", "Combat", "Account", "Maps", "Challenges" }) :: { string }
 -- The "Maps" tab's boards (LeaderboardRules.mapBoard): one set per campaign map and stage, each ranking a
 -- player's best single run there by `stat` (a run's score, their own kills and damage, or a won run's seconds,
 -- `lowest` first). `id` names its OrderedDataStore with the map and stage, so renaming one starts it over.
@@ -5062,7 +5241,7 @@ Config.DJ = table.freeze({
 	}),
 })
 -- The VIP pad (user 2026-11-11; QueueService, PartyRules): in the VIP lounge, one pad holding every mode (each map,
--- the Weekly Challenge; the VIP leader picks), whose VIP leader may invite anyone in the lobby: the invite
+-- the Daily and Weekly Challenges; the VIP leader picks), whose VIP leader may invite anyone in the lobby: the invite
 -- lasts `inviteFor` seconds, a player can be invited by the same leader again after `reinvite` seconds, and taking
 -- it moves them onto the pad into the party.
 Config.VIP_PAD = table.freeze({ inviteFor = 30, reinvite = 20 })
@@ -5094,7 +5273,7 @@ Config.OVERCLOCK = table.freeze({ cooldown = 0.7, seconds = 90, coreLow = 0.35 }
 -- Pick retired into it): VIP_COINS more coins at a run's start (the Testing Range excepted), a gold VIP line over the
 -- head (TitleTags) and [VIP] in chat (ChatTags), the VIP lounge (VipGate), VIP Confetti, a run's Cogs times
 -- VIP_BOOST.cogs and its form and account XP times VIP_BOOST.xp (ProgressService; other XP boosts multiply with it;
--- one-off bonuses such as emblems and the Weekly Challenge's are left out) and Config.DEAL.vip more daily deals.
+-- one-off bonuses such as emblems and the Challenges' are left out) and Config.DEAL.vip more daily deals.
 -- Loadout Presets: LOADOUT_PRESETS saved loadouts at the lobby's loadout menu (PresetRules). Provisional.
 Config.VIP_COINS = 100
 Config.VIP_BOOST = table.freeze({ cogs = 1.25, xp = 1.5 })

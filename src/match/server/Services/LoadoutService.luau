@@ -12,7 +12,7 @@
 -- picks noted in the match's setup (checked here again) once their profile loads. The tutorial closes slots and
 -- hands traps out (`give`). Swaps are saved (Common.SavedLoadout) unless `start`'s `keep` is off (the sandbox, the
 -- tutorial); a newly owned trap fills the first empty open slot (Unlocks.onGranted), never replacing one; a trap bought for good at a stall (`equipBought`) goes in the slot the player picked
--- (a shop offer), else replaces the last open slot if none is empty, for free (the confirm box names it). A Weekly Challenge run (`preset`) plays
+-- (a shop offer), else replaces the last open slot if none is empty, for free (the confirm box names it). A Challenge run (`preset`) plays
 -- the week's loadout in every slot, with no swaps or saves.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -36,7 +36,7 @@ local slots: { [Player]: { [number]: Types.DefenseId } } = {}
 -- Player -> rented slot -> what that slot held before the first rental there ("": empty).
 local rentals: { [Player]: { [number]: Types.DefenseId } } = {}
 local sandboxMode = false
--- A Weekly Challenge run (`start`'s `preset`): everyone plays the week's loadout, every slot open.
+-- A Challenge run (`start`'s `preset`): everyone plays its loadout, every slot open.
 local presetMode = false
 -- Players whose picks (the match's setup) wait for `checkUnlocks`: only starter forms place.
 local unchecked: { [Player]: boolean } = {}
@@ -297,7 +297,7 @@ end
 
 -- `canSwap` says whether a player may change their loadout right now; `getWave` is the match's wave number
 -- (MatchRules.ATTR.Wave); `sandbox` is MatchRules.ATTR.Sandbox; `free` makes every swap free; `keep` saves swaps;
--- `preset` opens every slot for a Weekly Challenge's loadout (the caller keeps `canSwap` off there). Call once.
+-- `preset` opens every slot for a Challenge's loadout (the caller keeps `canSwap` off there). Call once.
 function LoadoutService.start(
 	canSwap: (player: Player) -> boolean,
 	getWave: () -> number,

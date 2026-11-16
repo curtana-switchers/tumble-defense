@@ -10,16 +10,17 @@
 -- leader's map progress and bought maps (EmblemRules.ATTR, OWNED_ATTR) gate it as QueueService does: a map you don't
 -- own shows its Cog price and Buy (ConfirmBox, RequestBuyMap; the first-buy tag when discounted) instead of Create
 -- Party, and the leader's stages past their highest open one are locked. The tutorial
--- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial"). The Weekly Challenge pad
--- (Mode "Challenge") shows this week's run on top instead of a stage (ChallengeRules.roll): its map and stage with the
--- time left (hold it for the rest), the loadout everyone plays as form tiles (hold one to read it), its Dares and
--- whether the player's first win this week still pays the bonus (ChallengeRules.CLAIMED_ATTR).
--- In a party on a map or Weekly Challenge pad, the run's kind (Casual or Competitive, MatchRules.kindOf) sits
--- in the header beside the title: its icon and word, a switch the leader taps ("Kind"; the Weekly is always
+-- map's pad adds Play the Tutorial (solo) under Create Party (RequestParty "Tutorial"). A Challenge pad
+-- (Mode "Daily" or "Weekly") shows today's or this week's run on top instead of a stage (ChallengeRules.roll): its
+-- map and stage with the time left (hold it for the rest; a Weekly's name there too), the loadout everyone plays as
+-- form tiles (hold one to read it), its Dares and whether the player's first win this day or week still pays the
+-- bonus (ChallengeRules.claimedAttr).
+-- In a party on a map or Challenge pad, the run's kind (Casual or Competitive, MatchRules.kindOf) sits
+-- in the header beside the title: its icon and word, a switch the leader taps ("Kind"; a Challenge is always
 -- Competitive), with its one line why (MatchRules.KINDS) under the members. The parties to join show their kind's icon
 -- on the leader's headshot. The card has no room for another row on a 640x360 phone (user 2026-11-14 mock-up rule).
 -- The VIP pad (Mode "Vip", PartyRules.VIP_PICKS) plays the mode its party picked, the card drawn as that mode's pad's:
--- its VIP leader's title is a button opening the picker (every map and the Weekly Challenge, two to a row;
+-- its VIP leader's title is a button opening the picker (every map and the Challenges, two to a row;
 -- the ones closed to them locked), and Invite takes the Friends only switch's place, opening a list of the lobby's
 -- players to invite (RequestParty "Invite"). Only a VIP creates a party there.
 local Players = game:GetService("Players")
@@ -285,13 +286,13 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local shown = false
 	-- Members in your party at the last refresh (0 out of one).
 	local partySize = 0
-	-- Whether the pad is a Survival map's (parties there pick a stage), or the Weekly Challenge's.
+	-- Whether the pad is a Survival map's (parties there pick a stage), or a Challenge's (its kind).
 	local survival = false
-	local weekly = false
+	local challengeKind: Types.ChallengeKind? = nil
 	-- The VIP pad, and the map the card is for (the pad's, or the VIP party's pick's).
 	local vipPad = false
 	local currentMap: string? = nil
-	-- The Weekly Challenge's time left as last drawn (redrawn when it changes).
+	-- The Challenge's time left as last drawn (redrawn when it changes).
 	local drawnLeft = ""
 	local refresh: () -> ()
 
@@ -311,10 +312,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local inner = WIDTH - 2 * Ui.PAD
 	local half = (inner - Ui.GAP) / 2
 
-	-- Whether this pad's runs have a kind (a map's, the Weekly Challenge's), and `party`'s.
+	-- Whether this pad's runs have a kind (a map's, a Challenge's), and `party`'s.
 	local function kindOf(party: PartyRules.Party): Types.RunKind?
 		local kind: Types.RunKind? = nil
-		if weekly or (survival and party.competitive) then
+		if challengeKind or (survival and party.competitive) then
 			kind = "Competitive"
 		elseif survival then
 			kind = "Casual"
@@ -451,19 +452,20 @@ function PartyCard.start(hidden: (boolean) -> ())
 		return y + Ui.TOUCH + Ui.GAP
 	end
 
-	-- This week's Weekly Challenge at `y`: its map, stage and time left on one line (hold it for its rounds, Dares,
-	-- form level and bonus), then the loadout's tiles; `full` (browsing) adds its Dares and the bonus. Kept short in
-	-- a party, where the card has its members and buttons too. Returns the next y.
-	local function weekBlock(y: number, full: boolean): number
-		local week, left = ChallengeRules.week(workspace:GetServerTimeNow())
-		local info = ChallengeRules.roll(week)
+	-- Today's Daily or this week's Weekly Challenge (`kind`) at `y`: its map, stage and time left on one line (hold
+	-- it for its name, rounds, Dares, form level and bonus), then the loadout's tiles; `full` (browsing) adds its
+	-- Dares and the bonus. Kept short in a party, where the card has its members and buttons too. Returns the next y.
+	local function challengeBlock(kind: Types.ChallengeKind, y: number, full: boolean): number
+		local period, left = ChallengeRules.period(kind, workspace:GetServerTimeNow())
+		local info = ChallengeRules.roll(kind, period)
 		local map = MapRules.get(info.map)
 		local roundCount = MatchRules.rounds(info.map)
 		drawnLeft = ChallengeRules.timeLeft(left)
 		local dares = ChallengeRules.dareText(ChallengeRules.allDares(info))
-		local claimed = player:GetAttribute(ChallengeRules.CLAIMED_ATTR)
-		local due = ChallengeRules.bonusDue(if type(claimed) == "number" then claimed else nil, week)
-		local bonus = Config.CHALLENGE.bonus
+		local claimed = player:GetAttribute(ChallengeRules.claimedAttr(kind))
+		local due = ChallengeRules.bonusDue(if type(claimed) == "number" then claimed else nil, period)
+		local bonus = Config.CHALLENGE.bonus[kind]
+		local span = if kind == "Daily" then "today" else "this week"
 		local heading = Ui.label(
 			body,
 			"Week",
@@ -477,16 +479,16 @@ function PartyCard.start(hidden: (boolean) -> ())
 		IconTips.hold(heading, function(): IconTips.Tip?
 			return {
 				icon = "Trophy",
-				title = "This week",
+				title = info.title or ChallengeRules.title(kind),
 				lines = {
-					{ text = `{roundCount} rounds on stage {info.stage}, the same for everyone` },
+					{ text = `{roundCount} rounds on stage {info.stage}, the same for everyone {span}` },
 					{ text = `Every form at level {Config.CHALLENGE.level}, owned or not; no swaps or rentals` },
 					{ text = `Dares always on: {dares}` },
 					{ text = "Ranked by score, solo and team boards apart" },
 					{
 						text = if due
-							then `First win this week: +{bonus.cogs} Cogs, +{bonus.xp} XP`
-							else "This week's bonus won",
+							then `First win {span}: +{bonus.cogs} Cogs, +{bonus.xp} XP`
+							else `Bonus won {span}`,
 					},
 					{ text = `Ends in {drawnLeft}` },
 				},
@@ -541,7 +543,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		table.sort(open, function(a, b)
 			return #a.members > #b.members
 		end)
-		local y = if weekly then weekBlock(0, true) else 0
+		local y = if challengeKind then challengeBlock(challengeKind, 0, true) else 0
 		for index = 1, math.min(#open, MAX_JOIN) do
 			local party = open[index]
 			local leader = PartyRules.leader(party)
@@ -636,8 +638,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 		if kind then
 			y = kindLine(kind, y)
 		end
-		if weekly then
-			y = weekBlock(y, false)
+		if challengeKind then
+			y = challengeBlock(challengeKind, y, false)
 		elseif survival then
 			local picked = Ui.label(body, "Stage", stageText(party.stage), "Heading")
 			picked.Position = UDim2.fromOffset(0, y)
@@ -670,8 +672,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 			hint.Size = UDim2.fromOffset(inner, LINE_HEIGHT)
 			y += LINE_HEIGHT + Ui.GAP
 		end
-		if weekly then
-			y = weekBlock(y, false)
+		if challengeKind then
+			y = challengeBlock(challengeKind, y, false)
 		elseif survival then
 			y = stagePicker(party, y)
 		end
@@ -760,7 +762,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		currentMap = if pick then pick.map else pad:GetAttribute("Map") :: string?
 		local modeName = PartyRules.modeTitle(playing, currentMap)
 		survival = playing == "Survival"
-		weekly = playing == "Challenge"
+		challengeKind = if ChallengeRules.isKind(playing) then playing :: Types.ChallengeKind else nil
 		close.Visible = party == nil
 		-- The run's kind in the header, beside a shorter title (count first, the name cut short if need be).
 		local kind = if party then kindOf(party) else nil
@@ -772,8 +774,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 			kindButton.TextColor3 = kindColor(kind)
 			Icons.paint(kindIcon, info.icon :: any)
 			local leads = PartyRules.leader(party) == player.UserId
-			Ui.paint(kindButton, if leads and not weekly then COLOR.Blue else COLOR.WoodDark)
-			if leads and not weekly then
+			Ui.paint(kindButton, if leads and not challengeKind then COLOR.Blue else COLOR.WoodDark)
+			if leads and not challengeKind then
 				onKind = function()
 					send("Kind", if party.competitive then 0 else 1)
 				end
@@ -845,7 +847,9 @@ function PartyCard.start(hidden: (boolean) -> ())
 		-- Map progress opens maps and stages (a leader's gates the party).
 		other:GetAttributeChangedSignal(EmblemRules.ATTR):Connect(refresh)
 		other:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(refresh)
-		other:GetAttributeChangedSignal(ChallengeRules.CLAIMED_ATTR):Connect(refresh)
+		for _, kind: Types.ChallengeKind in ChallengeRules.KINDS do
+			other:GetAttributeChangedSignal(ChallengeRules.claimedAttr(kind)):Connect(refresh)
+		end
 		if other == player then
 			-- The Buy button's price check, the VIP pad's lead (just bought VIP), and a toast for each map bought.
 			other:GetAttributeChangedSignal(AccountRules.ATTR.Cogs):Connect(refresh)
@@ -874,9 +878,10 @@ function PartyCard.start(hidden: (boolean) -> ())
 	task.spawn(function()
 		while true do
 			task.wait(1)
-			local weekLeft = weekly
-				and ChallengeRules.timeLeft(select(2, ChallengeRules.week(workspace:GetServerTimeNow())))
-			if card.Visible and weekly and weekLeft ~= drawnLeft then
+			local kind: Types.ChallengeKind? = challengeKind
+			local left = kind
+				and ChallengeRules.timeLeft(select(2, ChallengeRules.period(kind, workspace:GetServerTimeNow())))
+			if card.Visible and kind and left ~= drawnLeft then
 				refresh()
 			end
 		end

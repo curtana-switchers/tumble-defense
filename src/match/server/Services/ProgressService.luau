@@ -15,11 +15,12 @@
 -- (not a tutorial one; the tutorial's first win earns Tinker's Keep's, `finish`) earns each player its map's emblem
 -- pieces (Common.MapProgress), their one-off Cogs banked
 -- with the run's and named in the player attribute EMBLEM_ATTR for the end screen; every full run's numbers go to
--- its map and stage's "Maps" leaderboards (Leaderboards.submitRun). A Weekly Challenge run (`start`'s `week`) earns no
--- emblems and goes on the week's board instead (Leaderboards.submitChallenge, solo or team); a player's first win of
--- the week pays Config.CHALLENGE.bonus once (Common.ChallengeBonus), named in EMBLEM_ATTR like an emblem's Cogs. Its
--- forms play at a pinned level, so only forms the player owns bank XP there. Each run goes on
--- its kind's section of these run boards (`start`'s `competitive`; the Weekly's are Competitive only).
+-- its map and stage's "Maps" leaderboards (Leaderboards.submitRun). A Daily or Weekly Challenge run (`start`'s `challenge`)
+-- earns no emblems and goes on its day's or week's board instead (Leaderboards.submitChallenge, solo or team); a
+-- player's first win of the day or week pays Config.CHALLENGE.bonus[kind] once (Common.ChallengeBonus), named in
+-- EMBLEM_ATTR like an emblem's Cogs. Its forms play at a pinned level, so only forms the player owns bank XP there.
+-- Each run goes on its kind's section of these run boards (`start`'s `competitive`; a Challenge's are Competitive
+-- only).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -30,6 +31,7 @@ local AchievementRules = require(ReplicatedStorage.Shared.AchievementRules)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local Achievements = require(ServerScriptService.Common.Achievements)
 local ChallengeBonus = require(ServerScriptService.Common.ChallengeBonus)
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cosmetics = require(ServerScriptService.Common.Cosmetics)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
@@ -53,6 +55,7 @@ local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
 local StatsService = require(script.Parent.StatsService)
 local Titles = require(ServerScriptService.Common.Titles)
 local TumblePass = require(ServerScriptService.Common.TumblePass)
+local Types = require(ReplicatedStorage.Shared.Types)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
@@ -62,8 +65,8 @@ local XpBoosts = require(ServerScriptService.Common.XpBoosts)
 local ProgressService = {}
 
 -- A finished full run, for map progress and the map boards: its map, stage and whether one player played it;
--- `challenge`: the Weekly Challenge week it played (no emblems; the week's board and bonus instead).
-export type Run = { map: string, stage: number, solo: boolean, challenge: number? }
+-- `challenge`: the Daily or Weekly Challenge it played (no emblems; its board and bonus instead).
+export type Run = { map: string, stage: number, solo: boolean, challenge: Types.ChallengeRef? }
 
 -- The player attribute naming the emblem pieces a won run just earned (EmblemRules.describe; nil for none).
 ProgressService.EMBLEM_ATTR = "EmblemEarned"
@@ -88,7 +91,7 @@ local runEnded: { [number]: true } = {}
 -- UserIds whose run already banked as a run (AccountRules.gain: one early level per run, even banked twice
 -- around a rejoin).
 local runBanked: { [number]: true } = {}
--- The one-off emblem Cogs each player's won run earned (EmblemRules.bonus), or the Weekly Challenge bonus's, banked
+-- The one-off emblem Cogs each player's won run earned (EmblemRules.bonus), or a Challenge bonus's, banked
 -- with the run's, by UserId; and the bonus's account XP.
 local emblemCogs: { [number]: number } = {}
 local bonusXp: { [number]: number } = {}
@@ -98,9 +101,9 @@ local enabled = false
 -- The tutorial match (DESIGN: Tutorial match): nothing banks as it goes; a Skip banks its level 2 (`levelNow`) and
 -- its first win pays like a first win, once (`finish`).
 local tutorial = false
--- A Weekly Challenge run's week (nil off one).
-local challengeWeek: number? = nil
--- The map boards' section this run goes on (the Weekly Challenge is always Competitive).
+-- A Challenge run's challenge (nil off one).
+local challengeRun: Types.ChallengeRef? = nil
+-- The map boards' section this run goes on (a Challenge is always Competitive).
 local section: LeaderboardRules.Section = "Casual"
 
 -- What `player`'s form XP is multiplied by when banked (BoostRules.multiplier), shown to them as XpMultiplier.
@@ -132,10 +135,10 @@ local function bankForms(player: Player): { LevelRules.Gain }
 	paid[player.UserId] = given
 	local gains = {}
 	local multiplier = xpMultiplier(player)
-	-- The Weekly Challenge lends every form at a pinned level: only owned ones bank (none until unlocks load).
-	local owned = if challengeWeek then Unlocks.of(player) else nil
+	-- A Challenge lends every form at a pinned level: only owned ones bank (none until unlocks load).
+	local owned = if challengeRun then Unlocks.of(player) else nil
 	for form, formRecord in record.forms do
-		if challengeWeek and not (owned and UnlockRules.has(owned, form)) then
+		if challengeRun and not (owned and UnlockRules.has(owned, form)) then
 			continue
 		end
 		local xp = LevelRules.xp(formRecord)
@@ -296,11 +299,11 @@ local function formXpSoFar(player: Player): number
 	if not record then
 		return 0
 	end
-	-- As bankForms: of the Weekly Challenge's lent forms, only owned ones bank.
-	local owned = if challengeWeek then Unlocks.of(player) else nil
+	-- As bankForms: of a Challenge's lent forms, only owned ones bank.
+	local owned = if challengeRun then Unlocks.of(player) else nil
 	local xp = 0
 	for form, formRecord in record.forms do
-		if not challengeWeek or (owned and UnlockRules.has(owned, form)) then
+		if not challengeRun or (owned and UnlockRules.has(owned, form)) then
 			xp += LevelRules.xp(formRecord)
 		end
 	end
@@ -342,7 +345,7 @@ end
 -- map boards.
 function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 	for _, player in players do
-		local week = run and run.challenge
+		local challenge = run and run.challenge
 		if tutorial then
 			-- The tutorial pays like a first win, once (user 2026-11-14): its first win earns Tinker's Keep's
 			-- emblem (EmblemRules.TUTORIAL) and banks the run's account XP and Cogs with the emblem's; a replay,
@@ -359,16 +362,17 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 			end
 			continue
 		end
-		if enabled and run and week then
-			if won and ChallengeBonus.claim(player, week) then
-				emblemCogs[player.UserId] = Config.CHALLENGE.bonus.cogs
-				bonusXp[player.UserId] = Config.CHALLENGE.bonus.xp
+		if enabled and run and challenge then
+			local bonus = Config.CHALLENGE.bonus[challenge.kind]
+			if won and ChallengeBonus.claim(player, challenge.kind, challenge.period) then
+				emblemCogs[player.UserId] = bonus.cogs
+				bonusXp[player.UserId] = bonus.xp
 				player:SetAttribute(
 					ProgressService.EMBLEM_ATTR,
-					`Weekly Challenge bonus +{Config.CHALLENGE.bonus.cogs} Cogs`
+					`{ChallengeRules.title(challenge.kind)} bonus +{bonus.cogs} Cogs`
 				)
 			end
-			Leaderboards.submitChallenge(player, week, not run.solo, mapRun(player, won).score)
+			Leaderboards.submitChallenge(player, challenge, not run.solo, mapRun(player, won).score)
 		elseif enabled and run then
 			-- Tinker's Keep's emblem is the tutorial's alone, not a Survival win on its test pad's map.
 			local pieces: { EmblemRules.Piece } = if won and run.map ~= EmblemRules.TUTORIAL
@@ -394,13 +398,17 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 end
 
 -- `range`: the test range (nothing banks); `teaching`: the tutorial match (only `levelNow` and its first win bank);
--- `week`: a Weekly
--- Challenge run's week; `competitive`: a Competitive run (the run boards' section). Call once.
-function ProgressService.start(range: boolean, teaching: boolean?, week: number?, competitive: boolean?)
+-- `challenge`: a Challenge run's challenge; `competitive`: a Competitive run (the run boards' section). Call once.
+function ProgressService.start(
+	range: boolean,
+	teaching: boolean?,
+	challenge: Types.ChallengeRef?,
+	competitive: boolean?
+)
 	enabled = not range
 	section = if competitive == true then "Competitive" else "Casual"
 	tutorial = teaching == true
-	challengeWeek = week
+	challengeRun = challenge
 	FormLevels.start(true)
 	AccountLevel.start()
 	Titles.start()

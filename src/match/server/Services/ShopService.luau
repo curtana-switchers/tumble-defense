@@ -19,8 +19,8 @@
 -- weapons are sold. At a stall a player may also buy a locked trap or weapon for good with Cogs (RequestBuyUnlock,
 -- Common.Unlocks: saved in the profile) or Robux (Common.RobuxUnlocks); it goes in their loadout (LoadoutService.equipBought; a
 -- shop offer into the slot they picked). Not in the range,
--- the tutorial or a Weekly Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only. A Competitive run
--- (MatchRules.kindOf, the Weekly's among them) has no Robux in it: no stock, Robux unlocks or Starter Pack at a stall.
+-- the tutorial or a Challenge (ShopRules.ATTR.SellsUnlocks), whose shop sells goods only. A Competitive run
+-- (MatchRules.kindOf, the Challenges among them) has no Robux in it: no stock, Robux unlocks or Starter Pack at a stall.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -114,7 +114,7 @@ local function emptySlot(shop: Shop, slot: number)
 	shop.stocked[slot] = nil
 end
 
--- Whether this is a Weekly Challenge run: everyone plays the week's loadout, so goods only and no unlocks.
+-- Whether this is a Challenge run: everyone plays its loadout, so goods only and no unlocks.
 local function challenge(): boolean
 	local state = ReplicatedStorage:FindFirstChild(MatchRules.STATE_FOLDER)
 	return state ~= nil and state:GetAttribute(ChallengeRules.ATTR) ~= nil

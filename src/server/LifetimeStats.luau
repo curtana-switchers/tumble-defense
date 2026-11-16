@@ -4,7 +4,7 @@
 -- keeps a copy of it as the last run. RequestLifetimeStats sends a player their saved stats
 -- (LeaderboardRules.Saved: the lobby's Stats menu). Their board numbers go to Leaderboards as the profile loads,
 -- after each bank and as they leave. In the lobby, RequestMapBoard reads a "Maps" board (Leaderboards.showMap) and
--- RequestChallengeBoard this week's Weekly Challenge board (Leaderboards.showChallenge),
+-- RequestChallengeBoard the current Daily or Weekly Challenge board (Leaderboards.showChallenge),
 -- RequestFriendBests a board's rows for the player and their friends
 -- (Leaderboards.friendBests).
 -- Studio: ServerStorage.DebugLifetimeStats (player, run: StatsRules.Run) banks `run` as if it had just been played
@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
+local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
@@ -21,6 +22,7 @@ local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
 local StatsRules = require(ReplicatedStorage.Shared.StatsRules)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local LifetimeStats = {}
@@ -108,10 +110,14 @@ function LifetimeStats.start(show: boolean)
 				Leaderboards.showMap(map :: string, stage :: number, board :: string, kind :: LeaderboardRules.Section)
 			end
 		)
-		-- This week's Weekly Challenge board: true for the team board, false for solo.
-		RemoteService.listen("RequestChallengeBoard", { Validate.boolean() }, function(_player, team)
-			Leaderboards.showChallenge(team == true)
-		end)
+		-- The current Daily or Weekly Challenge board: true for the team board, false for solo.
+		RemoteService.listen(
+			"RequestChallengeBoard",
+			{ Validate.oneOf(ChallengeRules.KINDS :: { any }), Validate.boolean() },
+			function(_player, kind, team)
+				Leaderboards.showChallenge(kind :: Types.ChallengeKind, team == true)
+			end
+		)
 		-- A board's key (any; unknown ones have no rows) and the friends the client sees online.
 		RemoteService.listen(
 			"RequestFriendBests",

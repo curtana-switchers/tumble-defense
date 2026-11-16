@@ -156,6 +156,12 @@ function Teleport.notedSetup(): Types.MatchSetup?
 	return if ok then MatchRules.parseSetup(note) else nil
 end
 
+-- A log line's note of the Challenge a setup plays: " Daily Challenge 20773", or "" off one.
+local function challengeText(setup: Types.MatchSetup): string
+	local challenge = setup.challenge
+	return if challenge then ` {challenge.kind} Challenge {challenge.period}` else ""
+end
+
 -- Sends a party to a new reserved match server. Yields. Returns true when the teleport started.
 function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	if RunService:IsStudio() then
@@ -167,7 +173,9 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 		print(
 			`[Teleport] Studio: would send {names(players)} to a {setup.mode} match on {setup.map} (stage {setup.stage or "none"}, {MatchRules.kindOf(
 				setup
-			) or "no kind"})` .. ` ({table.concat(weapons, ", ")})`
+			) or "no kind"})`
+				.. challengeText(setup)
+				.. ` ({table.concat(weapons, ", ")})`
 		)
 		return false
 	end
@@ -197,7 +205,7 @@ function Teleport.toMatch(players: { Player }, setup: Types.MatchSetup): boolean
 	print(
 		`[Teleport] sending {names(players)} to a {setup.mode} match on {setup.map} (stage {setup.stage or "none"}, {MatchRules.kindOf(
 			setup
-		) or "no kind"})`
+		) or "no kind"})` .. challengeText(setup)
 	)
 	return send("TeleportAsync to match", Config.PLACE_IDS.Match, players, options)
 end

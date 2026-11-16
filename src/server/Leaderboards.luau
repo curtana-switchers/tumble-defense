@@ -11,11 +11,11 @@
 -- The "Maps" boards (Config.MAP_BOARDS, one store per map, stage, board and section) keep each player's best run:
 -- `submitRun` raises a player's entry where a run beats it (an UpdateAsync, so no profile copy is needed). The
 -- lobby reads one only when a client shows it (RequestMapBoard), at most once per Config.LEADERBOARD.refresh, into
--- the folder attribute of its key. The Weekly Challenge boards (ChallengeRules.boardKey, a week's solo and team
--- scores, Competitive only) work the same way: `submitChallenge` raises, RequestChallengeBoard reads
--- (`showChallenge`).
+-- the folder attribute of its key. The Daily and Weekly Challenge boards (ChallengeRules.boardKey, a day's or a
+-- week's solo and team scores, Competitive only) work the same way: `submitChallenge` raises, RequestChallengeBoard
+-- reads (`showChallenge`).
 -- Friends: every number written also goes into the player's bests key (one DataStore key per player, every board
--- key to its best, raised with UpdateAsync a moment after the writes; the Weekly's past weeks dropped). The lobby
+-- key to its best, raised with UpdateAsync a moment after the writes; the Challenges' past days and weeks dropped). The lobby
 -- reads a player's own key as they join and their friends' keys when they show the Friends view (`friendBests`:
 -- Config.LEADERBOARD.friends of them, those in the server first, then online, then the rest; cached
 -- Config.LEADERBOARD.friendCache seconds for the whole server; only while the read budget has room) and answers
@@ -30,6 +30,7 @@ local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local RemoteService = require(script.Parent.RemoteService)
+local Types = require(ReplicatedStorage.Shared.Types)
 
 -- The parts of OrderedDataStore used here, typed for strict mode.
 type Store = {
@@ -55,8 +56,6 @@ local STUDIO_PREFIX = "LbS6_"
 local FLUSH_DELAY = 1
 -- Seconds at most the server's close waits for bests writes.
 local CLOSE_WAIT = 20
--- The Weekly Challenge keys' start (ChallengeRules.boardKey): a bests key keeps only this week's.
-local WEEKLY_KEY = "^Challenge_W(%d+)_"
 
 local stores: { [string]: Store } = {}
 local mainKeys = LeaderboardRules.keys()
@@ -74,8 +73,8 @@ local studioSaves = false
 local mapStores: { [string]: Store } = {}
 local mapRead: { [string]: number } = {}
 local mapFolder: Folder? = nil
--- A Weekly Challenge board's ranking rule: the highest score.
-local CHALLENGE_BOARD: LeaderboardRules.MapBoard = { id = "Challenge", name = "Weekly", stat = "score" }
+-- A Challenge board's ranking rule: the highest score.
+local CHALLENGE_BOARD: LeaderboardRules.MapBoard = { id = "Challenge", name = "Challenge", stat = "score" }
 
 -- The bests keys: their store (or, in memory, the keys themselves), what waits to go in by UserId, and the ones the
 -- lobby read (`at`: os.clock(); the players in the server are always fresh).
@@ -147,10 +146,10 @@ local function storeName(key: string): string
 	return if studioSaves then `{STUDIO_PREFIX}{key}` else `{PREFIX}{key}`
 end
 
--- `old` bests with `changes` raised in (each where it beats the number there), past weeks' Weekly keys dropped. A
--- new table: UpdateAsync's callback may run more than once.
+-- `old` bests with `changes` raised in (each where it beats the number there), Challenge keys of past days and
+-- weeks dropped (ChallengeRules.parseKey). A new table: UpdateAsync's callback may run more than once.
 local function merged(old: unknown, changes: { [string]: Change }): Bests
-	local week = ChallengeRules.week(os.time())
+	local time = os.time()
 	local result: Bests = {}
 	if type(old) == "table" then
 		for key, value in old :: { [any]: any } do
@@ -167,9 +166,8 @@ local function merged(old: unknown, changes: { [string]: Change }): Bests
 		end
 	end
 	for key in result do
-		local digits: string? = string.match(key, WEEKLY_KEY)
-		local keyWeek = if digits then tonumber(digits) else nil
-		if keyWeek and keyWeek ~= week then
+		local kind: Types.ChallengeKind?, period: number? = ChallengeRules.parseKey(key)
+		if kind and period ~= (ChallengeRules.period(kind, time)) then
 			result[key] = nil
 		end
 	end
@@ -299,14 +297,14 @@ function Leaderboards.submitRun(
 	end
 end
 
--- Raises `player`'s entry on Weekly Challenge week `week`'s board (`team`: a party run) to `score` where it beats it
+-- Raises `player`'s entry on `challenge`'s board (`team`: a party run) to `score` where it beats it
 -- (ChallengeRules.boardKey; always Competitive). Doesn't yield.
-function Leaderboards.submitChallenge(player: Player, week: number, team: boolean, score: number)
+function Leaderboards.submitChallenge(player: Player, challenge: Types.ChallengeRef, team: boolean, score: number)
 	local value = math.floor(score)
 	if not started or player.UserId <= 0 or value <= 0 then
 		return
 	end
-	raise(player, ChallengeRules.boardKey(week, team), value, CHALLENGE_BOARD)
+	raise(player, ChallengeRules.boardKey(challenge.kind, challenge.period, team), value, CHALLENGE_BOARD)
 end
 
 -- Display names for `userIds`, looked up once each.
@@ -392,9 +390,9 @@ function Leaderboards.showMap(map: string, stage: number, boardId: string, secti
 	end
 end
 
--- Lobby: a client shows this week's Weekly Challenge board (`team` or solo); reads it unless it was read lately.
-function Leaderboards.showChallenge(team: boolean)
-	showKey(ChallengeRules.boardKey(ChallengeRules.week(os.time()), team))
+-- Lobby: a client shows the current `kind` Challenge's board (`team` or solo); reads it unless it was read lately.
+function Leaderboards.showChallenge(kind: Types.ChallengeKind, team: boolean)
+	showKey(ChallengeRules.boardKey(kind, (ChallengeRules.period(kind, os.time())), team))
 end
 
 -- Whether `userId`'s bests are read and fresh enough (always, for a player in this server).

@@ -24,7 +24,7 @@ end
 -- The Cheats tab's switches, each off until turned on and off again with cheat mode. Each is the tool id
 -- `Cheat<flag>` and the player attribute of the same name (only the server sets it).
 -- Slots: every loadout slot open. Swaps: swaps free, and anywhere in a build phase (the free loadout menu on C), the
--- Weekly Challenge's too. Pool: every weapon and trap in the pool, locked ones too. A loadout changed with Slots or
+-- Challenges' too. Pool: every weapon and trap in the pool, locked ones too. A loadout changed with Slots or
 -- Pool on isn't saved for the rest of the match.
 export type Flag = "Slots" | "Swaps" | "Pool"
 TestRules.FLAGS = table.freeze({ "Slots", "Swaps", "Pool" } :: { Flag })

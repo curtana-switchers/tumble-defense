@@ -11,7 +11,7 @@
 -- Above that, one offer row (phones have room for one): the XP Boost and Party XP Boost (RequestXpBoost), which count
 -- for this run too. Keep It (user 2026-11-14: try, then buy) is a pop-up over the result instead (user 2026-11-15),
 -- Config.KEEP_IT_DELAY after it shows, once a run: the locked form used most this run (BoostRules.ATTR.KeepIt: a
--- rented trap, a Weekly Challenge kit form) with its tile, its run stats (kills, damage, combos, from the stats
+-- rented trap, a Challenge kit form) with its tile, its run stats (kills, damage, combos, from the stats
 -- snapshot) and two buttons: its Cog price (a confirm, then RequestKeepIt) and its Robux unlock (RobuxUnlock); its X
 -- or keeping the form closes it.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
@@ -595,7 +595,7 @@ function EndScreen.start()
 		titleLabel.Text = if won then "VICTORY!" elseif result == "Lost" then "DEFEAT" else "SURRENDERED"
 		titleLabel.TextColor3 = if won then COLOR.Health else COLOR.Low
 		-- A new emblem (ProgressService.EMBLEM_ATTR) takes the won run's line.
-		-- A Weekly Challenge win's bonus names itself there instead.
+		-- A Challenge win's bonus names itself there instead.
 		local emblem = player:GetAttribute("EmblemEarned")
 		local weekly = state:GetAttribute(ChallengeRules.ATTR) ~= nil
 		detailLabel.Text = if won and type(emblem) == "string"

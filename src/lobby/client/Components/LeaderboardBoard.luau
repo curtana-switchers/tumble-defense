@@ -8,9 +8,9 @@
 -- LeaderboardRules.boardKey, sectionKey), your own row in gold, friends in light blue with a friend icon. The
 -- "Maps" category instead picks a campaign map (tap it for the next), a stage (- and +) and a Config.MAP_BOARDS
 -- board on two rows, asks the server to read it (RequestMapBoard, again every POLL seconds while shown) and shows
--- its attribute (LeaderboardRules.mapKey). The "Weekly" category shows this week's Weekly Challenge board, Solo or
--- Team (RequestChallengeBoard the same way; ChallengeRules.boardKey), scores; Competitive only, so in Casual it says
--- so with a button to switch. `allRuns` boards count every run, the same in both sections (the footer says so).
+-- its attribute (LeaderboardRules.mapKey). The "Challenges" category shows today's Daily or this week's Weekly
+-- Challenge board, Solo or Team (four tabs; RequestChallengeBoard the same way; ChallengeRules.boardKey), scores;
+-- Competitive only, so in Casual it says so with a button to switch. `allRuns` boards count every run, the same in both sections (the footer says so).
 -- Every shown board also asks RequestFriendBests (with the friends this client sees online): the server answers
 -- with the board's numbers for you and up to Config.LEADERBOARD.friends friends. The Friends view ranks those; the
 -- Global view uses them to mark friends and to pin your own best under the top entries when you're not among them.
@@ -23,6 +23,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
@@ -45,8 +46,17 @@ local SWITCH_TEXT = 12
 local SWITCH_ICON = 14
 local FRIEND_ICON = 12
 local MAPS = "Maps"
-local WEEKLY = "Weekly"
-local WEEKLY_TABS = { { id = "Solo", team = false }, { id = "Team", team = true } }
+local CHALLENGES = "Challenges"
+-- Letters of room each category tab gets besides its name's (its padding).
+local CATEGORY_ROOM = 3
+-- The Challenges tab's boards: each kind's (ChallengeRules.KINDS) solo and team.
+local CHALLENGE_TABS: { { id: string, name: string, kind: Types.ChallengeKind, team: boolean } } = {}
+for _, kind: Types.ChallengeKind in ChallengeRules.KINDS do
+	for _, team in { false, true } do
+		local side = if team then "Team" else "Solo"
+		table.insert(CHALLENGE_TABS, { id = `{kind}{side}`, name = `{kind} {side}`, kind = kind, team = team })
+	end
+end
 local VIEWS = { "Global", "Friends" }
 -- The section buttons' words (short, to fit the title row) and icons (MatchRules.KINDS).
 local SECTION_TEXT = { Competitive = "Compet.", Casual = "Casual" }
@@ -226,7 +236,7 @@ return function(marker: Instance): () -> ()
 	pinned.frame.BackgroundTransparency = 0.6
 	local empty = Ui.label(gui, "Empty", "", "Body")
 	empty.Size = UDim2.fromOffset(width, 40)
-	-- In Casual, the Weekly tab's way to its Competitive board.
+	-- In Casual, the Challenges tab's way to its Competitive boards.
 	local toCompetitive = Ui.button(gui, "ToCompetitive", "Show Competitive", "Small")
 	toCompetitive.AnchorPoint = Vector2.new(0.5, 0)
 	toCompetitive.Size = UDim2.fromOffset(160, TAB_HEIGHT)
@@ -247,23 +257,23 @@ return function(marker: Instance): () -> ()
 	local stage = Config.DEFAULT_STAGE
 	local mapBoard = Config.MAP_BOARDS[1]
 	local remote = Remotes.get("RequestMapBoard")
-	local weeklyRemote = Remotes.get("RequestChallengeBoard")
+	local challengeRemote = Remotes.get("RequestChallengeBoard")
 	local friendRemote = Remotes.get("RequestFriendBests")
-	-- The Weekly tab's pick: the team board, else solo.
-	local weeklyTeam = false
+	-- The Challenges tab's pick (CHALLENGE_TABS).
+	local challengeTab = CHALLENGE_TABS[1]
 	-- The friends this client sees online (sent with each RequestFriendBests), the server's answers by board key,
 	-- the friends it read, and the key last asked about.
 	local online: { number } = {}
 	local friendRows: { [string]: { entries: { LeaderboardRules.Entry }, loading: boolean } } = {}
 	local friendIds: { [number]: boolean } = {}
 	local askedKey: string? = nil
-	-- Whether the category is one with Solo and Team boards (Weekly).
+	-- Whether the category is the Challenges' (Solo and Team boards per kind).
 	local function teamTabs(): boolean
-		return category == WEEKLY
+		return category == CHALLENGES
 	end
-	-- The Weekly tab in Casual: no board, a note and a switch instead.
-	local function weeklyCasual(): boolean
-		return category == WEEKLY and remembered.section ~= "Competitive"
+	-- The Challenges tab in Casual: no board, a note and a switch instead.
+	local function challengeCasual(): boolean
+		return category == CHALLENGES and remembered.section ~= "Competitive"
 	end
 
 	local function current(): LeaderboardRules.Board?
@@ -271,7 +281,7 @@ return function(marker: Instance): () -> ()
 		return LeaderboardRules.get(picked[category] or "") or boards[1]
 	end
 
-	-- The shown board's key (its folder attribute and bests key), or nil (no campaign maps, the Weekly in Casual).
+	-- The shown board's key (its folder attribute and bests key), or nil (no campaign maps, a Challenge in Casual).
 	local function shownKey(): string?
 		local section = remembered.section
 		if category == MAPS then
@@ -279,10 +289,15 @@ return function(marker: Instance): () -> ()
 			return if info
 				then LeaderboardRules.sectionKey(LeaderboardRules.mapKey(info.id, stage, mapBoard.id), section)
 				else nil
-		elseif category == WEEKLY then
-			return if weeklyCasual()
+		elseif category == CHALLENGES then
+			local kind: Types.ChallengeKind = challengeTab.kind
+			return if challengeCasual()
 				then nil
-				else ChallengeRules.boardKey(ChallengeRules.week(workspace:GetServerTimeNow()), weeklyTeam)
+				else ChallengeRules.boardKey(
+					kind,
+					(ChallengeRules.period(kind, workspace:GetServerTimeNow())),
+					challengeTab.team
+				)
 		end
 		local board = current()
 		return if board then LeaderboardRules.boardKey(board, section) else nil
@@ -293,8 +308,8 @@ return function(marker: Instance): () -> ()
 		local info = campaign[mapIndex]
 		if category == MAPS and info then
 			remote:FireServer(info.id, stage, mapBoard.id, remembered.section)
-		elseif category == WEEKLY and not weeklyCasual() then
-			weeklyRemote:FireServer(weeklyTeam)
+		elseif category == CHALLENGES and not challengeCasual() then
+			challengeRemote:FireServer(challengeTab.kind, challengeTab.team)
 		end
 		local key = shownKey()
 		askedKey = key
@@ -342,7 +357,7 @@ return function(marker: Instance): () -> ()
 			local pick = category == MAPS and (button.Name == "Map" or button.Name == "Stage")
 			local on = if category == MAPS
 				then button.Name == mapBoard.id
-				elseif teamTabs() then button.Name == (if weeklyTeam then "Team" else "Solo")
+				elseif teamTabs() then button.Name == challengeTab.id
 				else board ~= nil and button.Name == board.id
 			Ui.select(button, on and not pick)
 			if pick then
@@ -393,23 +408,25 @@ return function(marker: Instance): () -> ()
 			paintRow(pinned, if remembered.friends then `{yourRank}.` else "-", yours)
 		end
 
-		local casualWeekly = weeklyCasual()
+		local casualChallenge = challengeCasual()
 		empty.Visible = #entries == 0
 		empty.Position = UDim2.fromOffset(0, top)
-		toCompetitive.Visible = casualWeekly
+		toCompetitive.Visible = casualChallenge
 		toCompetitive.Position = UDim2.fromOffset(width / 2, top + 44)
-		empty.Text = if casualWeekly
-			then "The Weekly Challenge is Competitive only"
+		empty.Text = if casualChallenge
+			then "Challenges are Competitive only"
 			elseif category == MAPS and #campaign == 0 then "No maps yet"
 			elseif remembered.friends and friendly and friendly.loading then "Reading your friends' bests…"
 			elseif remembered.friends and not friendly then "Loading…"
 			elseif remembered.friends then "No one you know on this board yet"
-			elseif category == WEEKLY then "No scores this week yet. Play the Weekly Challenge!"
+			elseif category == CHALLENGES then `No scores {if challengeTab.kind == "Daily"
+				then "today"
+				else "this week"} yet. Play the {ChallengeRules.title(challengeTab.kind)}!`
 			elseif category == MAPS then "No entries yet. Clear this map to get on the board!"
 			else "No entries yet. Play a match to get on the board!"
 		local runs = if board and board.allRuns
 			then "All runs"
-			elseif category == WEEKLY then "Competitive runs only"
+			elseif category == CHALLENGES then "Competitive runs only"
 			else `{remembered.section} runs only`
 		footer.Text = if remembered.friends
 			then `You and up to {Config.LEADERBOARD.friends} friends · {runs}`
@@ -475,12 +492,12 @@ return function(marker: Instance): () -> ()
 			return
 		end
 		if teamTabs() then
-			-- This week's score boards, solo and team.
-			for i, tab in WEEKLY_TABS do
-				local button = Ui.button(boardRow, tab.id, tab.id, "Small")
-				Ui.placeInRow(button, rowWidth, i, #WEEKLY_TABS, 0, TAB_HEIGHT)
+			-- Today's Daily and this week's Weekly score boards, solo and team.
+			for i, tab in CHALLENGE_TABS do
+				local button = Ui.button(boardRow, tab.id, tab.name, "Small")
+				Ui.placeInRow(button, rowWidth, i, #CHALLENGE_TABS, 0, TAB_HEIGHT)
 				button.Activated:Connect(function()
-					weeklyTeam = tab.team
+					challengeTab = tab
 					refresh()
 				end)
 				table.insert(boardButtons, button)
@@ -501,10 +518,21 @@ return function(marker: Instance): () -> ()
 		refresh()
 	end
 
+	-- The category tabs share their row by their names' lengths (plus CATEGORY_ROOM letters each), so a long name
+	-- such as "Challenges" isn't cut short.
 	local categories = Config.LEADERBOARD_CATEGORIES
-	for i, name in categories do
+	local letters = 0
+	for _, name in categories do
+		letters += #name + CATEGORY_ROOM
+	end
+	local free = rowWidth - 2 * Ui.PAD - (#categories - 1) * Ui.GAP
+	local x = Ui.PAD
+	for _, name in categories do
 		local button = Ui.button(categoryRow, name, name, "Body")
-		Ui.placeInRow(button, rowWidth, i, #categories, 0, TAB_HEIGHT)
+		local each = free * (#name + CATEGORY_ROOM) / letters
+		button.Position = UDim2.fromOffset(x, 0)
+		button.Size = UDim2.fromOffset(each, TAB_HEIGHT)
+		x += each + Ui.GAP
 		button.Activated:Connect(function()
 			category = name
 			layoutBoards()

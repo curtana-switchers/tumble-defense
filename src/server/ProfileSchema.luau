@@ -101,6 +101,8 @@ export type Data = {
 	codex: { string },
 	-- The last Weekly Challenge week (ChallengeRules.week) whose win bonus was paid (Common.ChallengeBonus; 0 none).
 	challengeWeek: number,
+	-- The last Daily Challenge day (ChallengeRules.day) whose win bonus was paid (Common.ChallengeBonus; 0 none).
+	challengeDay: number,
 	-- The consumable stock (Common.Stock, StockRules): how many of each good, by good id; none left out.
 	stock: { [string]: number },
 	-- Playtime rewards (Common.Playtime, PlaytimeRules): the session's clock, and the Playtime Boost's end
@@ -163,6 +165,7 @@ function ProfileSchema.template(): Data
 		tutorial = 0,
 		codex = {},
 		challengeWeek = 0,
+		challengeDay = 0,
 		stock = {},
 		playtime = PlaytimeRules.newClock(),
 		playBoostUntil = 0,

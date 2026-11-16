@@ -1,7 +1,7 @@
 --!strict
 -- Lobby parties on the queue pads (QueueService), pure logic. A player standing on a pad may create a party or
 -- join an open one there; the leader (who created it, or the next member if they leave) sets its size and (on a
--- Survival pad) its stage, its kind (Casual or Competitive, on a map pad; the Weekly Challenge's is
+-- Survival pad) its stage, its kind (Casual or Competitive, on a map pad; a Challenge's is
 -- always Competitive), makes it friends only, kicks members (who can't rejoin it for Config.PARTY.kickBan seconds), cancels it or starts the
 -- match. Leaving the pad leaves the party. The server mirrors each pad's parties in the pad attribute
 -- ATTR.Parties and each player's pad (its ATTR.PadId, 0 for none) in the player attribute ATTR.Pad.
@@ -27,8 +27,8 @@ export type Party = {
 	pick: number,
 }
 
--- A VIP pad pick: a Survival map (`map`) or the Weekly Challenge.
-export type VipPick = { mode: "Survival" | "Challenge", map: string? }
+-- A VIP pad pick: a Survival map (`map`), or a Challenge (mode "Daily" or "Weekly", Types.ChallengeKind).
+export type VipPick = { mode: "Survival" | "Daily" | "Weekly", map: string? }
 
 export type Problem = "Full" | "Kicked" | "NotFriend" | "InParty"
 
@@ -82,7 +82,7 @@ PartyRules.ACTIONS = table.freeze({
 PartyRules.MIN_SIZE = 1
 PartyRules.MAX_SIZE = Config.SURVIVAL_MAX_PLAYERS
 
--- The VIP pad's modes in its picker's order: the campaign's maps, the test maps, the Weekly Challenge.
+-- The VIP pad's modes in its picker's order: the campaign's maps, the test maps, the Daily and Weekly Challenges.
 local picks: { VipPick } = {}
 for _, info in MapRules.campaign() do
 	table.insert(picks, { mode = "Survival", map = info.id })
@@ -92,7 +92,8 @@ for _, info in Config.SURVIVAL_MAPS do
 		table.insert(picks, { mode = "Survival", map = info.id })
 	end
 end
-table.insert(picks, { mode = "Challenge" })
+table.insert(picks, { mode = "Daily" })
+table.insert(picks, { mode = "Weekly" })
 PartyRules.VIP_PICKS = table.freeze(picks)
 
 -- VIP pick `index`, or nil when it isn't one.
@@ -118,7 +119,8 @@ function PartyRules.modeTitle(mode: unknown, map: unknown): string
 	local info = MapRules.get(map)
 	return if mode == "Range"
 		then "TESTING RANGE"
-		elseif mode == "Challenge" then "WEEKLY CHALLENGE"
+		elseif mode == "Daily" then "DAILY CHALLENGE"
+		elseif mode == "Weekly" then "WEEKLY CHALLENGE"
 		elseif mode == "Vip" then "VIP PARTY"
 		elseif mode == "Survival" and info then info.title
 		else string.upper(tostring(mode))

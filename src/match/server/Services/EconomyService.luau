@@ -49,7 +49,7 @@ local function flushPlayer(player: Player)
 	end
 end
 
--- This match pays no VIP start coins (a Weekly Challenge run: the same for everyone). Call before players join.
+-- This match pays no VIP start coins (a Challenge run: the same for everyone). Call before players join.
 function EconomyService.noVipCoins()
 	vipCoins = false
 end

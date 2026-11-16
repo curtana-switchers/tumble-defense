@@ -3,7 +3,9 @@
 -- with WAVE_HP, the stage's `hp` and `count`, armor pieces, Elites, the stage's Dares, bosses) over the coins a
 -- player earns in it (start, kills at `killPay`, clears at `clearPay`), as a multiple of the map's stage 1. Defenses
 -- persist, so this ratio is how much more damage per coin spent a stage asks for. Paste into MCP execute_luau
--- (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the assumptions first.
+-- (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the assumptions first. Its last
+-- table rates the Weekly Challenges (Config.WEEKLY_CHALLENGES): each run's ratio with its own Dares on top, as the
+-- stage on its map with the same ratio (between two stages, interpolated; past 10, extrapolated from 9-10).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
@@ -15,8 +17,9 @@ local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
 
 -- Expected armor pieces' HP share, Elite odds, speed and armor pieces (each raises the kill's pay) the stage's Dares
 -- add to an unarmored, ordinary spawn.
-local function dareEffects(dares: { string }): (number, number, number, number, number)
-	local hp, speed, eliteChance = 1, 1, 0
+-- The last number is the extra enemies (Horde, and the kinds a Dare brings forward, counted as more of the wave).
+local function dareEffects(dares: { string }): (number, number, number, number, number, number)
+	local hp, speed, eliteChance, extra = 1, 1, 0, 0
 	local armorShare, unarmored, pieces = 0, 1, 0
 	for _, id in dares do
 		local dare = Config.PERKS[id]
@@ -35,8 +38,9 @@ local function dareEffects(dares: { string }): (number, number, number, number, 
 		if dare.eliteChance then
 			eliteChance = 1 - (1 - eliteChance) * (1 - dare.eliteChance)
 		end
+		extra += (dare.extraChance or 0) + (if dare.brings then dare.brings.chance else 0)
 	end
-	return hp, speed, armorShare, eliteChance, pieces
+	return hp, speed, armorShare, eliteChance, pieces, extra
 end
 
 local function bossHp(id: string, mini: boolean): number
@@ -48,10 +52,11 @@ local function bossHp(id: string, mini: boolean): number
 	return hp * (if mini then boss.mini.hp else 1)
 end
 
--- A solo run's toughness (HP times the Dares' speed: faster enemies spend less time in reach) and coins.
-local function run(map: string, stage: number): (number, number, number)
+-- A solo run's toughness (HP times the Dares' speed: faster enemies spend less time in reach) and coins, with
+-- `dares` on (the stage's own when nil).
+local function run(map: string, stage: number, dares: { string }?): (number, number, number)
 	local info = MatchRules.stage(stage)
-	local dareHp, dareSpeed, dareArmor, dareElite, darePieces = dareEffects(info.dares)
+	local dareHp, dareSpeed, dareArmor, dareElite, darePieces, dareExtra = dareEffects(dares or info.dares)
 	local waves = SurvivalWaves.build(map, stage)
 	local rounds = #waves
 	local boss = MatchRules.stageBoss(map, stage)
@@ -70,11 +75,11 @@ local function run(map: string, stage: number): (number, number, number)
 			end
 			local elite = if spawn.elite then Config.ELITE.hp else 1 + dareElite * (Config.ELITE.hp - 1)
 			local hp = stats.maxHp * WaveRules.hpScale(wave, 1) * info.hp * dareHp * (1 + armor) * elite
-			waveTough += hp * dareSpeed
+			waveTough += hp * dareSpeed * (1 + dareExtra)
 			local reward = stats.reward
 				* (1 + Config.ARMOR_REWARD * pieces)
 				* (if spawn.elite then Config.ELITE.coins else 1 + dareElite * (Config.ELITE.coins - 1))
-			coins += reward * info.killPay
+			coins += reward * info.killPay * (1 + dareExtra)
 		end
 		local size = BossRules.waveBoss(wave, rounds)
 		if size then
@@ -97,13 +102,17 @@ local out = {
 	"Assumptions:",
 	"- Solo; every enemy killed; Dares as expected values (armor odds, Crowned's Elites, HP and speed; their armor and Elites raise kill pay as in game)",
 	"- Toughness counts HP plus armor HP, times Dare speed (less time in reach); auras, Hasty's dodging and armor's status immunity not counted",
+	"- Horde and the Dares that bring a kind (Sky Raid, Hexed) count as that share more of every wave, paying as they do",
 	"- Ratio: run toughness / run coins, as a multiple of the map's stage 1. Late: the last 5 waves' toughness / run coins",
 	"",
 }
+-- Each campaign map's ratio per stage (1 to 10), for the Weekly table.
+local curves: { [string]: { number } } = {}
 for _, map in Config.SURVIVAL_MAPS do
 	if map.test then
 		continue
 	end
+	curves[map.id] = {}
 	table.insert(out, `{map.title} ({map.group}, {MatchRules.rounds(map.id)} waves)`)
 	table.insert(out, "| Stage | Toughness | Coins | Ratio | Late | Step |")
 	table.insert(out, "|---|---|---|---|---|---|")
@@ -111,6 +120,7 @@ for _, map in Config.SURVIVAL_MAPS do
 	for stage = 1, #Config.STAGES do
 		local tough, coins, late = run(map.id, stage)
 		local ratio = tough / coins
+		curves[map.id][stage] = ratio
 		base = base or ratio
 		baseLate = baseLate or late / coins
 		table.insert(
@@ -128,5 +138,47 @@ for _, map in Config.SURVIVAL_MAPS do
 		last = ratio
 	end
 	table.insert(out, "")
+end
+
+-- The stage on `map` whose ratio matches `ratio`.
+local function asStage(map: string, ratio: number): number
+	local curve = curves[map]
+	if ratio <= curve[1] then
+		return 1
+	end
+	for stage = 2, #curve do
+		if ratio <= curve[stage] then
+			return stage - 1 + (ratio - curve[stage - 1]) / (curve[stage] - curve[stage - 1])
+		end
+	end
+	local last = #curve
+	return last + (ratio - curve[last]) / (curve[last] - curve[last - 1])
+end
+
+table.insert(out, "Weekly Challenges (Config.WEEKLY_CHALLENGES; every form at level " .. Config.CHALLENGE.level .. ")")
+table.insert(out, "| Week | Run | Map | Stage | Dares on top | Ratio | Late | As stage |")
+table.insert(out, "|---|---|---|---|---|---|---|---|")
+for index, entry in Config.WEEKLY_CHALLENGES do
+	local dares = table.clone(MatchRules.stage(entry.stage).dares) :: { string }
+	for _, id in entry.dares do
+		table.insert(dares, id)
+	end
+	local tough, coins, late = run(entry.map, entry.stage, dares)
+	local baseTough, baseCoins, baseLate = run(entry.map, 1)
+	local ratio = tough / coins
+	table.insert(
+		out,
+		string.format(
+			"| %d | %s | %s | %d | %s | %.2f | %.2f | %.1f |",
+			index,
+			entry.title,
+			entry.map,
+			entry.stage,
+			table.concat(entry.dares, ", "),
+			ratio / (baseTough / baseCoins),
+			late / coins / (baseLate / baseCoins),
+			asStage(entry.map, ratio)
+		)
+	)
 end
 return table.concat(out, "\n")

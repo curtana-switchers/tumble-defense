@@ -52,7 +52,7 @@ local function used(formRecord: StatsRules.FormRecord): boolean
 end
 
 -- The locked forms a run's `record` may keep (Keep It, user 2026-11-14: try, then buy): forms not in `unlocks` that
--- were used (a rented trap, a Weekly Challenge kit form), most damage first, at most Config.KEEP_IT_SHOWN.
+-- were used (a rented trap, a Challenge kit form), most damage first, at most Config.KEEP_IT_SHOWN.
 function BoostRules.keepable(record: StatsRules.PlayerRecord, unlocks: { string }): { string }
 	local forms = {}
 	for form, formRecord in record.forms do

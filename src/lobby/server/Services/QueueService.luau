@@ -11,10 +11,11 @@
 -- leader's highest open one (clamped when the lead passes on), and Start needs the leader to have it open. Anyone may join.
 -- The tutorial match goes solo (`sendTutorial`): automatically once a player who never played it (TutorialFlag)
 -- loads in, and from the tutorial map's pad (RequestParty "Tutorial").
--- The Weekly Challenge pad (Mode "Challenge", no Map) is a Survival queue whose matches play the week that's on when
--- the leader starts (setup.challenge, ChallengeRules): no stage to pick, open to anyone whose profile has loaded.
+-- The Daily and Weekly Challenge pads (Mode "Daily" or "Weekly", no Map) are Survival queues whose matches play the
+-- day's or week's run that's on when the leader starts (setup.challenge, ChallengeRules): no stage to pick, open to
+-- anyone whose profile has loaded.
 -- A map pad's leader picks the run's kind ("Kind": Casual, the default, or Competitive; MatchRules.kindOf),
--- noted in the setup (`competitive`); the Weekly Challenge is always Competitive.
+-- noted in the setup (`competitive`); a Challenge is always Competitive.
 -- The VIP pad (Mode "Vip", in the VIP lounge; Config.VIP_PAD) holds every mode: a party there plays its pick
 -- (PartyRules.VIP_PICKS, "Pick"), gated like that mode's own pad, and only a VIP pass owner may lead one. Its leader
 -- invites lobby players ("Invite"): the invite waits in their PartyRules.ATTR.Invite for Config.VIP_PAD.inviteFor
@@ -54,8 +55,8 @@ type Entry = {
 
 type Queue = {
 	mode: Types.MatchMode,
-	-- The Weekly Challenge pad (mode Survival, map "": the week's at Start).
-	challenge: boolean,
+	-- A Challenge pad's kind (mode Survival, map "": the day's or week's at Start); nil on others.
+	challenge: Types.ChallengeKind?,
 	-- The VIP pad (mode Survival, map ""): each party plays its pick (PartyRules.VIP_PICKS).
 	vip: boolean,
 	-- The map its matches are on.
@@ -158,7 +159,7 @@ local function handOff(
 	mode: Types.MatchMode,
 	map: string,
 	stage: number?,
-	challenge: number?,
+	challenge: Types.ChallengeRef?,
 	competitive: boolean?
 )
 	local userIds = {}
@@ -201,21 +202,21 @@ function QueueService.sendTutorial(player: Player)
 end
 
 -- What a party on `queue` plays: the pad's own mode, or on the VIP pad the party's pick (`pick`, or the party's).
-type Play = { challenge: boolean, map: string }
+type Play = { challenge: Types.ChallengeKind?, map: string }
 local function playOf(queue: Queue, party: PartyRules.Party?, pick: number?): Play
 	if not queue.vip then
 		return { challenge = queue.challenge, map = queue.map }
 	end
 	local chosen = PartyRules.vipPick(pick or (party and party.pick))
 	return {
-		challenge = chosen ~= nil and chosen.mode == "Challenge",
+		challenge = if chosen and chosen.mode ~= "Survival" then chosen.mode :: Types.ChallengeKind else nil,
 		map = if chosen and chosen.map then chosen.map else "",
 	}
 end
 
 -- The highest stage player `userId` may lead `party` (nil: a new one) to on `queue` (with VIP pick `pick` in place
--- of the party's): 0 when it's closed to them or their profile isn't loaded; every one off Survival. The Weekly
--- Challenge is open to every loaded profile. Only a VIP leads on the VIP pad.
+-- of the party's): 0 when it's closed to them or their profile isn't loaded; every one off Survival. A Challenge is
+-- open to every loaded profile. Only a VIP leads on the VIP pad.
 local function maxStage(queue: Queue, party: PartyRules.Party?, userId: number?, pick: number?): number
 	if queue.mode ~= "Survival" then
 		return #Config.STAGES
@@ -529,9 +530,9 @@ local function request(player: Player, action: PartyRules.Action, userId: number
 			end
 		end
 		if play.challenge then
-			local week = ChallengeRules.week(os.time())
-			local info = ChallengeRules.roll(week)
-			handOff(party, mode, info.map, info.stage, week)
+			local period = ChallengeRules.period(play.challenge, os.time())
+			local info = ChallengeRules.roll(play.challenge, period)
+			handOff(party, mode, info.map, info.stage, { kind = play.challenge, period = period })
 		else
 			handOff(
 				party,
@@ -555,7 +556,7 @@ function QueueService.start()
 		if not tagged:IsA("BasePart") or not tagged:IsDescendantOf(lobby) then
 			continue
 		end
-		local challenge = mode == "Challenge"
+		local challenge = ChallengeRules.isKind(mode)
 		local vip = mode == "Vip"
 		local map = if mode == "Range"
 			then Config.RANGE_MAP
@@ -567,7 +568,7 @@ function QueueService.start()
 			tagged:SetAttribute(ATTR.Parties, "")
 			table.insert(queues, {
 				mode = (if challenge or vip then "Survival" else mode) :: Types.MatchMode,
-				challenge = mode == "Challenge",
+				challenge = if challenge then mode :: Types.ChallengeKind else nil,
 				vip = mode == "Vip",
 				map = map :: string,
 				pad = tagged,

@@ -117,7 +117,7 @@ end
 -- in `bought`: the run-long ones the player already bought), else a
 -- trap form not in `unlocks` and not in `slots`; all different, falling back on the other kind when one runs out.
 -- Offers in `avoid` (the ones being rerolled) only fill in when there aren't enough others. Fewer when there
--- aren't enough of either. `goodsOnly` (the Weekly Challenge: no rentals) offers no traps.
+-- aren't enough of either. `goodsOnly` (a Challenge: no rentals) offers no traps.
 function ShopRules.roll(
 	avoid: { string },
 	unlocks: { string },

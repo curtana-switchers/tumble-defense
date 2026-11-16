@@ -50,7 +50,6 @@ local PILLAR_HEIGHT = 13 -- a spoke's corner pillars (its gate pillars reach the
 local SPOKE_FLOOR = -0.2 -- a spoke floor's top
 local GROUND = -0.6 -- the grass outside's top
 local STATION_RADIUS = 40 -- where the hub's stalls and boards stand
-local CHALLENGE_ANGLE, CHALLENGE_OUT = 67.5, 56.5 -- the Weekly Challenge pad's middle (its sign 6.5 further out)
 
 type Look = { color: Color3, material: Enum.Material }
 local function look(hex: string, material: Enum.Material): Look
@@ -91,14 +90,14 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Range" | "Vip" | "Style" | "Practice" | "Closed" | "Map",
+	fill: "Range" | "Vip" | "Style" | "Practice" | "Challenges" | "Closed" | "Map",
 	-- The banner over its archway (LobbyWalls): cloth colour and icon (an Icons kind).
 	banner: { color: string, icon: string },
 }
 -- The eight spokes (user 2026-11-04): the maps beside each other in front of the spawn, the modes behind it (Versus
 -- until it moved after launch; the Weekly Challenge and Endless, 0.6.17.0, until Endless was dropped in 0.9.8.0 and
--- the Weekly Challenge pad moved into the hub: closed now, a spare spoke); the Practice Yard (the Training yard until 0.6.28.0) away from the VIP
--- lounge (0.5.2.0).
+-- the Weekly Challenge pad moved into the hub; the Challenges wing since 0.9.38.0, the Daily and Weekly pads side by
+-- side); the Practice Yard (the Training yard until 0.6.28.0) away from the VIP lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
 	-- The map spokes, left to right seen from the spawn: Map1 (easy maps) left of the front, Map2 (normal) the
 	-- front, Map3 (hard) right of it (user 2026-11-06, groups 2026-11-13; Tinker's Keep is a test level, its pad in
@@ -139,12 +138,13 @@ local SPOKES: { Spoke } = {
 		banner = { color = "9A4EA8", icon = "Palette" },
 	},
 	{
-		name = "Modes",
+		name = "Challenges",
 		angle = 180,
-		title = "COMING SOON",
-		icon = "Lock",
-		fill = "Closed",
-		banner = { color = "6E7078", icon = "Lock" },
+		title = "CHALLENGES",
+		icon = "Trophy",
+		note = "New every day and week",
+		fill = "Challenges",
+		banner = { color = "C8783A", icon = "Trophy" },
 	},
 	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip", banner = { color = "C9A23A", icon = "Star" } },
 	{
@@ -781,6 +781,10 @@ local function spoke(spec: Spoke)
 				lockedSlot(wing, frame, slot)
 			end
 		end
+	elseif spec.fill == "Challenges" then
+		-- The Daily Challenge in the left bay, the Weekly in the right (ChallengeRules.KINDS order).
+		queuePad(wing, frame, "Daily", Color3.fromRGB(90, 190, 110), -BAY)
+		queuePad(wing, frame, "Weekly", Color3.fromRGB(230, 170, 50), BAY)
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
 		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).
@@ -925,10 +929,6 @@ local function hub()
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
 	board:AddTag("LeaderboardBoard")
-	-- The Weekly Challenge pad against the window between the Map3 and Practice gates (user 2026-11-15, when Endless
-	-- went and the Modes spoke closed), its sign between it and the window; the porter's arc and the juggler there
-	-- keep inside it (LobbyLife, LobbyEmoters).
-	queuePad(model, spokeFrame(CHALLENGE_ANGLE), "Challenge", Color3.fromRGB(230, 170, 50), 0, CHALLENGE_OUT)
 	LobbyPlay.build(model)
 	LobbyClutter.build(model)
 	LobbyLife.build(model)

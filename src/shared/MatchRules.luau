@@ -157,8 +157,8 @@ MatchRules.KINDS = table.freeze({
 	Competitive = table.freeze({ icon = "Competitive", line = "No Robux helpers · Competitive boards" }),
 }) :: { [string]: { icon: string, line: string } }
 
--- A run's kind from its setup: Survival only (nil for the tutorial, range and Practice Yard); a Weekly Challenge run
--- is always Competitive.
+-- A run's kind from its setup: Survival only (nil for the tutorial, range and Practice Yard); a Challenge run is
+-- always Competitive.
 function MatchRules.kindOf(setup: Types.MatchSetup): Types.RunKind?
 	if setup.mode ~= "Survival" then
 		return nil
@@ -346,7 +346,11 @@ local isSetup = Validate.struct({
 		)
 	),
 	stage = Validate.optional(Validate.integer(1, #Config.STAGES)),
-	challenge = Validate.optional(Validate.integer(0, 2 ^ 31)),
+	-- Types.ChallengeRef (ChallengeRules.KINDS).
+	challenge = Validate.optional(Validate.struct({
+		kind = Validate.oneOf({ "Daily", "Weekly" }),
+		period = Validate.integer(0, 2 ^ 31),
+	})),
 	competitive = Validate.optional(Validate.boolean()),
 })
 
@@ -354,8 +358,8 @@ local isSetup = Validate.struct({
 -- have written: a known mode and its map (the test range only on Config.RANGE_MAP, the tutorial solo on
 -- Config.TUTORIAL_MATCH.map, Survival on a MapRules map), a party of 1 to
 -- SURVIVAL_MAX_PLAYERS user ids, a weapon and up to Config.LOADOUT_SLOTS different traps each (locked ones too: the
--- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any, and a Weekly
--- Challenge week (Survival only), and whether it's Competitive (Survival only).
+-- match checks them against each player's unlocks, LoadoutService.checkUnlocks), and a stage, if any, and a Daily or
+-- Weekly Challenge (Survival only), and whether it's Competitive (Survival only).
 function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 	if not isSetup(data) then
 		return nil
@@ -367,14 +371,14 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		weapons: { [string]: Types.WeaponId }?,
 		traps: { [string]: { Types.DefenseId } }?,
 		stage: number?,
-		challenge: number?,
+		challenge: Types.ChallengeRef?,
 		competitive: boolean?,
 	}
 	local mapOk = if raw.mode == "Range"
 		then raw.map == Config.RANGE_MAP
 		elseif raw.mode == "Tutorial" then raw.map == Config.TUTORIAL_MATCH.map and #raw.party == 1
 		else MapRules.isSurvival(raw.map)
-	-- Only a Survival run plays a Weekly Challenge week.
+	-- Only a Survival run plays a Challenge.
 	local challengeOk = raw.challenge == nil or raw.mode == "Survival"
 	-- Only a Survival run is Casual or Competitive.
 	local kindOk = raw.competitive == nil or raw.mode == "Survival"
@@ -398,7 +402,7 @@ function MatchRules.parseSetup(data: unknown): Types.MatchSetup?
 		weapons = raw.weapons and table.clone(raw.weapons),
 		traps = traps,
 		stage = raw.stage,
-		challenge = raw.challenge,
+		challenge = if raw.challenge then { kind = raw.challenge.kind, period = raw.challenge.period } else nil,
 		competitive = raw.competitive,
 	}
 end

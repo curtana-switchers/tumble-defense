@@ -15,9 +15,9 @@
 -- A Survival run plays its map's waves for its stage (SurvivalWaves.build; setup.stage) with the stage's enemy HP
 -- and its Dares always on (PerkService.setStageDares). The stage's boss (MatchRules.stageBoss; BossService) leads the
 -- last wave and its Mini the wave 2 before (BossRules.waveBoss), announced in the build phase before (BossNext).
--- A Weekly Challenge run (setup.challenge; ChallengeRules.roll) is a Survival run on the week's map and stage with
--- the week's Dares on top, everyone on the week's loadout at Config.CHALLENGE.level, and no swaps, Robux offers,
--- Second Chance or next stage.
+-- A Daily or Weekly Challenge run (setup.challenge; ChallengeRules.roll) is a Survival run on its map and stage with
+-- its Dares on top, everyone on its loadout at Config.CHALLENGE.level, and no swaps, Robux offers, Second Chance or
+-- next stage.
 -- Each build phase names what the coming wave brings in first (TutorialNew; TutorialHints shows the cards to
 -- players below account level 10). Contextual
 -- Robux offers are OfferService's. The team's Dares add
@@ -168,10 +168,10 @@ local range = false
 local practice = false
 -- The tutorial match (mode "Tutorial", TutorialService): its own waves, no loss, no Robux offers, free swaps.
 local tutorialMode = false
--- A Weekly Challenge run (setup.challenge, ChallengeRules): the week's map, stage, Dares and loadout at one form
--- level for everyone; no swaps, rentals, unlocks, Robux offers or Second Chance (a fair race); nil off one.
-local challenge: Types.ChallengeWeek? = nil
--- A Competitive run (MatchRules.kindOf; every Weekly Challenge run): no Robux in the run (no Robux offers, Second
+-- A Challenge run (setup.challenge, ChallengeRules): its map, stage, Dares and loadout at one form level for
+-- everyone; no swaps, rentals, unlocks, Robux offers or Second Chance (a fair race); nil off one.
+local challenge: Types.ChallengeRun? = nil
+-- A Competitive run (MatchRules.kindOf; every Challenge run): no Robux in the run (no Robux offers, Second
 -- Chance, VIP start coins, stock or Robux stall unlocks) and the only kind on the run boards. Off one, Casual.
 local competitive = false
 -- The spawns fallen sub-cores freed for this wave (SubCoreService.freed), the next of them in turn, and the extra
@@ -230,9 +230,9 @@ local function refreshCounts()
 	end
 end
 
--- The week whose wave order a run plays (SurvivalWaves.order): a Weekly Challenge's own, else this one.
+-- The week whose wave order a run plays (SurvivalWaves.order): a Challenge's own, else this one.
 local function runWeek(): number
-	return if challenge then challenge.week else (ChallengeRules.week(os.time()))
+	return if challenge then ChallengeRules.waveWeek(challenge) else (ChallengeRules.week(os.time()))
 end
 
 -- Sets the run's waves: the tutorial match's own, else the map's for the stage (training runs dropped
@@ -588,12 +588,12 @@ function MatchService.endMatch(result: Types.MatchResult?)
 					map = match.setup.map,
 					stage = match.stage,
 					solo = soloRun(),
-					challenge = if challenge then challenge.week else nil,
+					challenge = if challenge then { kind = challenge.kind, period = challenge.period } else nil,
 				}
 				else nil
 		)
-		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice). Not a Weekly
-		-- Challenge, whose stage is the week's.
+		-- A won full run below the last stage offers its leader the next stage (RequestEndChoice). Not a Challenge,
+		-- whose stage is its own.
 		local nextStage = match.stage + 1
 		if full and not challenge and result == "Won" and #match.players > 0 and MatchRules.isStage(nextStage) then
 			state:SetAttribute(ATTR.Leader, nextLeader().UserId)
@@ -761,7 +761,7 @@ local function addPlayer(player: Player)
 	if tutorialMode and not run then
 		weapon, traps = Config.DEFAULT_WEAPON :: Types.WeaponId, { Config.DEFAULT_TRAPS[1] } :: { Types.DefenseId }
 	end
-	-- The Weekly Challenge: the week's loadout, every form at one level (FormLevels.pin), owned or not.
+	-- A Challenge: its loadout, every form at one level (FormLevels.pin), owned or not.
 	if challenge then
 		if not run then
 			weapon, traps = challenge.weapon, table.clone(challenge.traps)
@@ -896,7 +896,7 @@ local function onReachedCore(damage: number, kind: string?)
 		end
 		return
 	end
-	-- One buy-in a run, and none in a Competitive run (the Weekly Challenge among them).
+	-- One buy-in a run, and none in a Competitive run (the Challenges among them).
 	if match.buyInOffered or competitive or challenge then
 		MatchService.endMatch("Lost")
 		return
@@ -1103,11 +1103,12 @@ function MatchService.start(setup: Types.MatchSetup)
 	range = setup.mode == "Range" or practice
 	sandbox = setup.mode == "Range"
 		or (not tutorialMode and not practice and RunService:IsStudio() and setup.party == nil)
-	if setup.mode == "Survival" and setup.challenge then
-		local week = ChallengeRules.roll(setup.challenge)
-		challenge = week
-		setup.map = week.map
-		setup.stage = week.stage
+	local ref = setup.challenge
+	if setup.mode == "Survival" and ref then
+		local run = ChallengeRules.roll(ref.kind, ref.period)
+		challenge = run
+		setup.map = run.map
+		setup.stage = run.stage
 	end
 	-- No Robux in a Competitive run: no VIP start coins either (the Weekly's since user 2026-11-13).
 	competitive = MatchRules.kindOf(setup) == "Competitive"
@@ -1158,7 +1159,8 @@ function MatchService.start(setup: Types.MatchSetup)
 	state:SetAttribute(ATTR.WaveCount, #waves)
 	state:SetAttribute(ATTR.Stage, if range or tutorialMode then nil else stage)
 	state:SetAttribute(ATTR.Map, setup.map)
-	state:SetAttribute(ChallengeRules.ATTR, if challenge then challenge.week else nil)
+	state:SetAttribute(ChallengeRules.ATTR, if challenge then challenge.kind else nil)
+	state:SetAttribute(ChallengeRules.PERIOD_ATTR, if challenge then challenge.period else nil)
 	state:SetAttribute(ATTR.RunKind, MatchRules.kindOf(setup))
 	state:SetAttribute(ATTR.Sandbox, sandbox)
 	state:SetAttribute(ATTR.Range, range)
@@ -1183,7 +1185,12 @@ function MatchService.start(setup: Types.MatchSetup)
 	local min, max = MapService.getBounds(match.arena)
 	PlayerService.start(match.arena)
 	StatsService.start()
-	ProgressService.start(range, tutorialMode, if challenge then challenge.week else nil, competitive)
+	ProgressService.start(
+		range,
+		tutorialMode,
+		if challenge then { kind = challenge.kind, period = challenge.period } else nil,
+		competitive
+	)
 	CodexService.start(not range and not tutorialMode)
 	-- Studio: ServerStorage.DebugEndMatch (result: "Won", "Lost" or "Surrendered") ends the match now, as testEnd.
 	if RunService:IsStudio() then
@@ -1269,7 +1276,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	)
 	TipService.start(range or tutorialMode)
 	OfferService.start({
-		-- No Robux offers in the tutorial or a Competitive run (the Weekly Challenge among them) either.
+		-- No Robux offers in the tutorial or a Competitive run (the Challenges among them) either.
 		range = range or tutorialMode or competitive,
 		players = function()
 			return match.players
@@ -1284,7 +1291,7 @@ function MatchService.start(setup: Types.MatchSetup)
 	-- Swaps happen in the shop (its Loadout tab), so at a stall; the sandbox's loadout menu works
 	-- anywhere, for free, and so does the Practice Yard's, which saves them like the lobby's.
 	-- Not in the Perk phase: its trap threads were dealt for the loadout as it stands.
-	-- The Weekly Challenge's loadout is the week's: no swaps (but with cheat mode's free swaps), nothing saved.
+	-- A Challenge's loadout is its own: no swaps (but with cheat mode's free swaps), nothing saved.
 	LoadoutService.start(
 		function(player)
 			return match.phase == "Build"
