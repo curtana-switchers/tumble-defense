@@ -179,7 +179,7 @@ return function(instance: Instance): Types.Cleanup
 		return nil, nil
 	end
 
-	-- A wall bounce: Scattershot bursts and Magnet Core pulls round `point`.
+	-- A wall bounce: Spray Shot bursts and Magnet Core pulls round `point`.
 	local function bounceAt(point: Vector3, share: number)
 		if not alive or DefenseService.off(tower, MatchClock.now()) then
 			return

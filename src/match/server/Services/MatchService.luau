@@ -975,6 +975,11 @@ local function step()
 					local armor, aura, elite, boost = PerkService.dareSpawn(due.armor, due.aura, due.elite)
 					EnemyService.spawn(due.kind, armor, aura, boost, nil, elite)
 				end
+				-- Kinds the Dares bring forward (Sky Raid, Hexed), plain but for the Dares' own changes.
+				for _, kind in PerkService.dareBrings() do
+					local armor, aura, elite, boost = PerkService.dareSpawn(nil, nil, nil)
+					EnemyService.spawn(kind :: Types.EnemyKind, armor, aura, boost, nil, elite)
+				end
 				-- A fallen sub-core's lanes bring extra, tougher enemies on top.
 				if #freedSpawns > 0 then
 					freedOwed += Config.SUB_CORE.extra
@@ -1319,7 +1324,7 @@ function MatchService.start(setup: Types.MatchSetup)
 			PerkService.openThreads(inRange)
 		end
 	end
-	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty)
+	EnemyService.onDefeated(function(reward, armored, multiplier, enchanted, elite, bounty, kind)
 		-- The range pays as on its picked stage (RangeService.payStage).
 		local payStage = if range then RangeService.payStage() else match.stage
 		local share = EconomyService.payKill(reward, armored, multiplier, payStage, match.players)
@@ -1330,7 +1335,7 @@ function MatchService.start(setup: Types.MatchSetup)
 			EconomyService.payShared(bounty, match.players, "Bounty")
 		end
 		local dareCoins, dareScore =
-			PerkService.dareReward(armored > 0, enchanted, elite, MatchRules.stage(payStage).killPay)
+			PerkService.dareReward(armored > 0, enchanted, elite, kind, MatchRules.stage(payStage).killPay)
 		if dareCoins > 0 then
 			EconomyService.payShared(dareCoins, match.players, "Dare")
 		end

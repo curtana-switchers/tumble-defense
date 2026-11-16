@@ -189,11 +189,11 @@ export type BossStats = {
 }
 
 -- The trait each Elite rolls at spawn (Config.ELITE_TRAITS).
-export type EliteTrait = "Enrage" | "Splitter" | "Rebound" | "Regenerating" | "Rally" | "Vampiric"
+export type EliteTrait = "Enrage" | "Splitter" | "Bouncer" | "Regenerating" | "Rally" | "Vampiric"
 
 -- An Elite trait (EnemyService), shown in `color` after "Elite" on its label. Enrage: below `below` of its max HP
 -- it walks `speed` times faster for good. Splitter: on death it splits into `count` normal copies of its kind,
--- `size` times smaller and paying `coins` of the reward (EnemyRules.split). Rebound: knocks reach it at `knock`
+-- `size` times smaller and paying `coins` of the reward (EnemyRules.split). Bouncer: knocks reach it at `knock`
 -- strength, and once one ends it walks `speed` times faster for `time` seconds. Regenerating: `delay` seconds
 -- after its last damage it heals `heal` of its max HP per second, never above the next of `steps` equal HP steps
 -- above the lowest it has been (EnemyRules.regenCap). Rally: other enemies within `radius` walk `speed` times
@@ -1234,6 +1234,10 @@ export type PerkMomentum = { radius: number, interval: number, seconds: number }
 -- What the team's Dares do to one spawn (PerkRules.dareSpawn): its speed and max HP multipliers.
 export type DareBoost = { speed: number, hp: number }
 
+-- A Dare that brings a kind forward (PerkRules.dareBrings): each spawn brings one `kind` with chance `chance`;
+-- `icon` (Icons) shows the kind on its card.
+export type DareBrings = { kind: EnemyKind, chance: number, icon: RowIcon }
+
 -- One perk card (Config.PERKS, PerkRules): `big` and `line` say what it does in plain words (Dares have only `line`
 -- and show their rows); PerkRules.rows adds the numbers for the item it goes on.
 -- What it fits: a Common has `applies` (and optional weapon `frameworks`), and only goes on an item it can change
@@ -1258,8 +1262,9 @@ export type DareBoost = { speed: number, hp: number }
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
 -- `auras` with chance `auraChance`, ones that aren't Elites become Elites with chance `eliteChance`; every
 -- enemy moves `speed` times as fast and has `hp` times its HP, and each spawn brings another copy with chance
--- `extraChance`. Killing an armored (Ironclad), enchanted (Glowing) or Elite (Crowned) enemy, or any enemy for
--- a Dare without `armor`, `auras` or `eliteChance`, pays `coins` (shared like kill coins) and adds `score`;
+-- `extraChance`, and one of `brings.kind` with `brings.chance` (shown with `brings.icon`). Killing an armored
+-- (Ironclad), enchanted (Glowing) or Elite (Crowned) enemy, one of `brings.kind` (Sky Raid), or any enemy for a
+-- Dare without `armor`, `auras`, `eliteChance` or `brings`, pays `coins` (shared like kill coins) and adds `score`;
 -- `waveCoins` are paid to everyone for each wave cleared.
 export type PerkStats = {
 	displayName: string,
@@ -1350,6 +1355,7 @@ export type PerkStats = {
 	eliteChance: number?,
 	speed: number?,
 	extraChance: number?,
+	brings: DareBrings?,
 	waveCoins: number?,
 	score: number?,
 }

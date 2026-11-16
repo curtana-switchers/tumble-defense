@@ -689,7 +689,7 @@ Config.ELITE_TRAITS = table.freeze({
 		size = 0.8,
 		coins = 0.5,
 	},
-	Rebound = { displayName = "Rebound", color = Color3.fromRGB(90, 200, 255), knock = 0.5, speed = 2, time = 1 },
+	Bouncer = { displayName = "Bouncer", color = Color3.fromRGB(90, 200, 255), knock = 0.5, speed = 2, time = 1 },
 	Regenerating = {
 		displayName = "Regenerating",
 		color = Color3.fromRGB(110, 230, 110),
@@ -6672,8 +6672,8 @@ Config.PERKS = {
 		big = "+3",
 		line = "Wisps bounce off walls 3 more times",
 	},
-	Scattershot = {
-		displayName = "Scattershot",
+	SprayShot = {
+		displayName = "Spray Shot",
 		kind = "Rare",
 		forms = { "BoulderCannon" },
 		splash = 6,
@@ -7230,6 +7230,7 @@ Config.PERKS = {
 		kind = "Dare",
 		extraChance = 0.25,
 		waveCoins = 40,
+		score = 12,
 		line = "More enemies each wave, more coins per wave",
 	},
 	Hasty = {
@@ -7265,22 +7266,22 @@ Config.PERKS = {
 		score = 10,
 		line = "More enemies carry shields, and pay for it",
 	},
-	Mob = {
-		displayName = "Mob",
+	-- Dares that bring a kind forward (content evaluation D2): more of it from the first wave, and its kills pay.
+	SkyRaid = {
+		displayName = "Sky Raid",
 		kind = "Dare",
-		extraChance = 0.15,
-		coins = 3,
-		score = 5,
-		line = "More enemies each wave, and every one pays",
+		brings = { kind = "GliderGoblin", chance = 0.15, icon = "Flying" },
+		coins = 6,
+		score = 10,
+		line = "More Glider Goblins each wave, and they pay for it",
 	},
-	Juggernaut = {
-		displayName = "Juggernaut",
+	Hexed = {
+		displayName = "Hexed",
 		kind = "Dare",
-		hp = 1.15,
-		speed = 1.08,
-		coins = 9,
+		brings = { kind = "OrcShaman", chance = 0.08, icon = "Caster" },
+		coins = 10,
 		score = 15,
-		line = "Every enemy is tougher and faster, and pays well for it",
+		line = "More Orc Shamans each wave, and they pay for it",
 	},
 } :: { [Types.PerkId]: Types.PerkStats }
 

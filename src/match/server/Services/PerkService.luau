@@ -339,6 +339,11 @@ function PerkService.dareExtra(): number
 	return PerkRules.dareExtra(allDares(), random)
 end
 
+-- The kinds the team's and the stage's Dares bring along with one spawn (PerkRules.dareBrings).
+function PerkService.dareBrings(): { Types.EnemyKind }
+	return PerkRules.dareBrings(allDares(), random)
+end
+
 -- The coins the team's Dares pay each player for a cleared wave (PerkRules.dareWaveCoins).
 function PerkService.dareWaveCoins(): number
 	return PerkRules.dareWaveCoins(dares)
@@ -346,9 +351,15 @@ end
 
 -- The coins and score the team's Dares pay for a kill, the coins by the stage's `killPay`, plus the stage's Dares'
 -- score (PerkRules.dareReward).
-function PerkService.dareReward(armored: boolean, enchanted: boolean, elite: boolean, killPay: number): (number, number)
-	local coins, score = PerkRules.dareReward(dares, armored, enchanted, elite, killPay)
-	local _, stageScore = PerkRules.dareReward(stageDares, armored, enchanted, elite)
+function PerkService.dareReward(
+	armored: boolean,
+	enchanted: boolean,
+	elite: boolean,
+	kind: Types.EnemyKind,
+	killPay: number
+): (number, number)
+	local coins, score = PerkRules.dareReward(dares, armored, enchanted, elite, kind, killPay)
+	local _, stageScore = PerkRules.dareReward(stageDares, armored, enchanted, elite, kind)
 	return coins, score + stageScore
 end
 

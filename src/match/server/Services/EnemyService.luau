@@ -14,7 +14,7 @@
 -- BuffService debuffs that run out unless renewed), and `cooldownAt` tells DefenseService how much they jam a spot; Hushed carriers' auras
 -- are off. Elites (`spawn`'s `elite`, EnemyRules.elite) are bigger and tougher, pay more, hit the Core harder
 -- and keep a lasting share of resistance to every crowd control, and each rolls a trait (Config.ELITE_TRAITS):
--- Enrage (faster below half HP), Splitter (splits into smaller copies on death, not in a pit), Rebound (weaker
+-- Enrage (faster below half HP), Splitter (splits into smaller copies on death, not in a pit), Bouncer (weaker
 -- knocks, then a charge), Regenerating (heals when left alone, capped by HP steps), Rally (speeds up enemies
 -- near it) or Vampiric (heals off its hits). Ogres and some auras' carriers also hit defenses in reach (the `setDefenses` list and hit function, which Dazes them
 -- or damages ones with HP; never blocking ones), checked every Config.ENEMY_ATTACK_TICK. Walls (Barricades, the
@@ -137,7 +137,7 @@ type Enemy = {
 	tags: { [Types.EnemyTag]: true },
 	-- Enrage: set in.
 	enraged: boolean,
-	-- Rebound: a knock is under way (it charges when it ends), and when the charge ends (0 = none).
+	-- Bouncer: a knock is under way (it charges when it ends), and when the charge ends (0 = none).
 	charge: boolean,
 	chargeUntil: number,
 	-- Regenerating: server time of its last damage, the share of max HP it may heal to, and whether it heals.
@@ -368,7 +368,8 @@ local function defeated(instance: Folder, enemy: Enemy, pitted: boolean?)
 			multiplier,
 			enemy.aura ~= nil,
 			enemy.trait ~= nil,
-			enemy.bounty
+			enemy.bounty,
+			enemy.kind
 		)
 	end
 	local credit = if pitted then enemy.knockedBy or enemy.credit else enemy.credit
@@ -397,7 +398,7 @@ end
 
 local ENRAGE = Config.ELITE_TRAITS["Enrage" :: Types.EliteTrait]
 local SPLITTER = Config.ELITE_TRAITS["Splitter" :: Types.EliteTrait]
-local REBOUND = Config.ELITE_TRAITS["Rebound" :: Types.EliteTrait]
+local REBOUND = Config.ELITE_TRAITS["Bouncer" :: Types.EliteTrait]
 local REGENERATING = Config.ELITE_TRAITS["Regenerating" :: Types.EliteTrait]
 local RALLY = Config.ELITE_TRAITS["Rally" :: Types.EliteTrait]
 local VAMPIRIC = Config.ELITE_TRAITS["Vampiric" :: Types.EliteTrait]
@@ -1119,14 +1120,15 @@ end
 
 -- Sets the one listener told the kind of each enemy defeated (by damage or a Tumble Pit, not the Core) and how
 -- many armor pieces it spawned with, and its Combo Multiplier.
--- Whether it carried an aura (`enchanted`) goes along too.
+-- Whether it carried an aura (`enchanted`) goes along too, and its `kind`.
 export type DefeatListener = (
 	reward: number,
 	armored: number,
 	multiplier: number,
 	enchanted: boolean,
 	elite: boolean,
-	bounty: number
+	bounty: number,
+	kind: Types.EnemyKind
 ) -> ()
 
 function EnemyService.onDefeated(listener: DefeatListener)
@@ -2160,7 +2162,7 @@ end
 -- Launches an enemy from where it is with `velocity` (studs per second), scaled by its weight and size's knockback
 -- and its armor (ArmorRules.knockResist), never below Config.KNOCK_MIN_SHARE of it, and by its resistance to
 -- knocks (the sideways part Knockback, the upward part Launch; StatusRules.resist, weaker still for an Elite and
--- Rebound). A boss is Staggered in place instead, unless `thrown` (its own scripted throw, as a dismount).
+-- Bouncer). A boss is Staggered in place instead, unless `thrown` (its own scripted throw, as a dismount).
 -- It flies, skids, then walks back to the path, never further along than it was. Returns false if the
 -- enemy is gone or already falling into a pit. Counts for `credit`, which its slam and pit fall go to (a knock
 -- without one, as a boss throwing its own, takes that away). A `pull` (Lodestone Rune, Magnet Core) drags toward a
@@ -2209,7 +2211,7 @@ function EnemyService.knock(
 	local scaled = (sideways + Vector3.new(0, up, 0))
 		* math.max(enemy.stats.knockback * (1 - ArmorRules.knockResist(enemy.armor)), Config.KNOCK_MIN_SHARE)
 		* StatusRules.knockback(enemy.statuses)
-	if enemy.trait == "Rebound" then
+	if enemy.trait == "Bouncer" then
 		scaled *= REBOUND.knock or 1
 		enemy.charge = true
 	end
@@ -2726,7 +2728,7 @@ function EnemyService.start(
 					remove(instance)
 					continue
 				end
-				-- Rebound: charges off once back on its feet.
+				-- Bouncer: charges off once back on its feet.
 				if enemy.charge then
 					enemy.charge = false
 					enemy.chargeUntil = plan.endsAt + (REBOUND.time or 0)

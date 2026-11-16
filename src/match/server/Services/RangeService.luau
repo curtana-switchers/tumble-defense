@@ -463,7 +463,7 @@ local function step()
 			out = true
 		end
 		if not out then
-			-- The whole pack is down: the next, with its Dares' extras (Horde, Mob).
+			-- The whole pack is down: the next, with its Dares' extras (Horde).
 			local pack = packOf(lane)
 			local extra = 0
 			for _ = 1, pack do

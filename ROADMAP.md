@@ -55,7 +55,6 @@ Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run
 ## M9: UI and content pass (planned 2026-11-15)
 The UI restyle first (the brown look has waited long enough, user 2026-11-15), then small fixes and features, Endless dropped, an evaluation of all current content with the reworks it turns up, Tinker's Keep as a fifth map, and a balance pass over the result. M10 then adds the look, controls and release on top.
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
-- [ ] Dares and names (D1, D2, R2): Horde gets a `score` (about 12); Mob and Juggernaut give way to 2 of Sky Raid (more Gliders), Hexed (more Shamans), Volley (more Archers); rename the Boulder Cannon's Scattershot (Spray Shot) and the Elite trait Rebound (Bouncer).
 - [ ] Wall trap reach (T2, T3, T5): Chakram fires as soon as an enemy enters its line (shorter windup); Thornwheel's contact box about a cell deep into the lane; Wisp Orb's first shot at the nearest enemy; Snare triggers the instant an enemy steps on it. Rerun their live TTK rows.
 - [ ] Hot Coals and Lava Cauldron apart (T1): the Cauldron a big splash hit and a short pool, Hot Coals a slow burn that grows the longer an enemy stands on it; a new Rare in place of the duplicate Embers / Magma Spill.
 - [ ] Support trap payoffs (T4): a Tar + Fire reaction (Tar Blaze: hard Burning, the tar goes), a Lodestone bonus when pulled enemies bump, and a Support tag on the slow and status traps in the Codex and form cards.

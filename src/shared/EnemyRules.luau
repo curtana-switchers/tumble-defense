@@ -58,7 +58,7 @@ EnemyRules.ATTR = table.freeze({
 	-- True on an Elite (Config.ELITE), set at spawn.
 	Elite = "Elite",
 	-- An Elite's trait (Config.ELITE_TRAITS), set at spawn. Split = true on a Splitter's copy (EnemyRules.split).
-	-- Enraged = true once Enrage set in. ChargeUntil = server time a Rebound charge ends. Regen = true while
+	-- Enraged = true once Enrage set in. ChargeUntil = server time a Bouncer charge ends. Regen = true while
 	-- Regenerating heals. DrainAt = server time Vampiric last healed.
 	Trait = "Trait",
 	Split = "Split",

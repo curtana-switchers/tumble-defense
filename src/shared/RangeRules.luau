@@ -22,7 +22,7 @@ local Types = require(script.Parent.Types)
 local RangeRules = {}
 
 -- What walks a lane on repeat: `pack` of them at once (nil = the lane's own), each spawn changed by `dares` (a Dare
--- id once per stack: PerkRules.dareSpawn, and Horde's and Mob's extras per pack, PerkRules.dareExtra).
+-- id once per stack: PerkRules.dareSpawn, and Horde's extras per pack, PerkRules.dareExtra).
 export type Dummy = {
 	kind: Types.EnemyKind,
 	armor: { Types.ArmorId },
@@ -154,11 +154,13 @@ function RangeRules.label(dummy: Dummy, pack: number): string
 	return table.concat(parts, " · ")
 end
 
--- Every Dare id, by name (the Dummies tab's chips and RequestRangeDummy's check).
+-- Every Dare id, by name (the Dummies tab's chips and RequestRangeDummy's check), but those that bring another
+-- kind (Sky Raid, Hexed): a lane's dummies are all one kind.
 function RangeRules.dareIds(): { Types.PerkId }
 	local ids = {}
 	for _, perk in PerkRules.IDS do
-		if Config.PERKS[perk].kind == "Dare" then
+		local stats = Config.PERKS[perk]
+		if stats.kind == "Dare" and stats.brings == nil then
 			table.insert(ids, perk)
 		end
 	end

@@ -6,7 +6,7 @@
 -- `infusion`, `hitBonus`, `arcs`, `pierce`, `killbox`, `momentum`, `spellbreak`, `blasts`, `killBlast`, `echo`,
 -- `nthDamage`, `trails` and `killHeal`; `specialize` puts trap threads into a form's stats (`bonusFor`, a hunter's
 -- `prey`: `isPrey`, `preyDamage`); `effects` lists a card's numbers before and after for the card itself, `rows` its
--- rows; Dares change spawns through `dareSpawn` and `dareExtra` and pay through `dareReward` and `dareWaveCoins`.
+-- rows; Dares change spawns through `dareSpawn`, `dareExtra` and `dareBrings` and pay through `dareReward` and `dareWaveCoins`.
 local Config = require(script.Parent.Config)
 local IconInfo = require(script.Parent.IconInfo)
 local Types = require(script.Parent.Types)
@@ -1204,6 +1204,9 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 		if stats.extraChance then
 			enemies(nil, `+{share(stats.extraChance)}`)
 		end
+		if stats.brings then
+			enemies(stats.brings.icon, `+{share(stats.brings.chance)}`)
+		end
 		if stats.speed then
 			enemies("Speed", percent(stats.speed))
 		end
@@ -1224,6 +1227,7 @@ local function conditionalRows(stats: PerkStats, killPay: number?): { Row }
 				then "Armor"
 				elseif stats.auras then "Aura"
 				elseif stats.eliteChance then "Elite"
+				elseif stats.brings then stats.brings.icon
 				else "Skull"
 			table.insert(rows, { parts = pay, when = { each }, tone = "Gain" })
 		end
@@ -1520,6 +1524,19 @@ function PerkRules.dareExtra(dares: { Types.PerkId }, random: Random): number
 	return extra
 end
 
+-- The kinds the team's `dares` bring along with one spawn (Sky Raid, Hexed): one per Dare that rolls its
+-- `brings.chance`.
+function PerkRules.dareBrings(dares: { Types.PerkId }, random: Random): { Types.EnemyKind }
+	local kinds: { Types.EnemyKind } = {}
+	for _, perk in dares do
+		local brings = Config.PERKS[perk].brings
+		if brings and random:NextNumber() < brings.chance then
+			table.insert(kinds, brings.kind)
+		end
+	end
+	return kinds
+end
+
 -- The coins the team's `dares` pay each player for a cleared wave.
 function PerkRules.dareWaveCoins(dares: { Types.PerkId }): number
 	local coins = 0
@@ -1529,21 +1546,29 @@ function PerkRules.dareWaveCoins(dares: { Types.PerkId }): number
 	return coins
 end
 
--- The coins and score the team's `dares` pay for a kill of an enemy that spawned `armored`, `enchanted` and/or
--- `elite`, the coins by the stage's `killPay` (`dareCoins`). A Dare without `armor`, `auras` or `eliteChance` pays
--- for every kill.
+-- The coins and score the team's `dares` pay for a kill of a `kind` enemy that spawned `armored`, `enchanted`
+-- and/or `elite`, the coins by the stage's `killPay` (`dareCoins`). A Dare without `armor`, `auras`, `eliteChance`
+-- or `brings` pays for every kill.
 function PerkRules.dareReward(
 	dares: { Types.PerkId },
 	armored: boolean,
 	enchanted: boolean,
 	elite: boolean,
+	kind: Types.EnemyKind,
 	killPay: number?
 ): (number, number)
 	local coins, score = 0, 0
 	for _, perk in dares do
 		local dare = Config.PERKS[perk]
-		local every = dare.armor == nil and dare.auras == nil and dare.eliteChance == nil
-		if every or (dare.armor and armored) or (dare.auras and enchanted) or (dare.eliteChance and elite) then
+		local brings = dare.brings
+		local every = dare.armor == nil and dare.auras == nil and dare.eliteChance == nil and brings == nil
+		if
+			every
+			or (dare.armor and armored)
+			or (dare.auras and enchanted)
+			or (dare.eliteChance and elite)
+			or (brings and brings.kind == kind)
+		then
 			coins += PerkRules.dareCoins(dare.coins or 0, killPay)
 			score += dare.score or 0
 		end
