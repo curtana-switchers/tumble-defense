@@ -169,12 +169,12 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | Ricochet | Boulder Cannon ✓ | W | tower | A barrel on a wooden ball pivot aims and fires a boulder straight through enemies, knocking them along; it bounces off walls and Barricades and comes back in heavy, shrinking hops |
 | | Wisp Orb ✓ | W | tower | 2x2. Fires a faster magic orb out of its wall at the nearest enemy, through enemies and back and forth across the gap; more bounces, less damage per hit |
 | Elemental | Dragon Head ✓ | W | trap | Fire cone: Burning |
-| | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
+| | Lava Cauldron ✓ | C | trap | The burst: a big splash of lava and a short Lava pool |
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
 | | Frost Gargoyle ✓ | C | trap | Freezing air: Chilled → Frozen |
 | | Storm Cloud ✓ | C | trap | Dark thunderhead (was Rain Cloud), 2x2 on the ceiling (0.6.26.0, was 1x1). Soaks an area: Wet, leaves Puddles; every 4th shower a lightning bolt (Shock, 20/28/28/40 by tier) strikes the Wet enemy under it with the most HP, so Electrocuted spreads and Puddles charge |
 | Rune | Spike Tiles ✓ | F | trap | Pop up under each enemy on them: burst damage |
-| | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
+| | Hot Coals ✓ | F | trap | The slow burn: hits each enemy on it every second, +50% per hit in a row up to x3 |
 | | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |
 | | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + Chilled |
 | | Snare ✓ | F | trap | Snaps the instant an enemy steps on it: Roots 1 enemy, longer than Bramble Bed; heavy ones only Staggered |
@@ -205,7 +205,7 @@ Everything here is a data table in Config ✓.
 | Status | Effect | Sources |
 |:-|:-|:-|
 | Wet ✓ | Harmless alone; sets up reactions, puts out Burning, Lightning Spire chains +1 | Storm Cloud, Puddle |
-| Burning ✓ | Fire damage over time | Dragon Head, Lava Cauldron, Hot Coals, Cinder thread |
+| Burning ✓ | Fire damage over time, per stack (up to 3; each Fire hit adds one) | Dragon Head, Lava Cauldron, Hot Coals, Cinder thread |
 | Chilled ✓ | Slower moving and attacking; stacks into Frozen | Frost Gargoyle, Icicle Tiles, Frost thread |
 | Frozen ✓ | Full stop at max Chill | Chill build-up, Flash Freeze |
 | Shocked ✓ | Short stun plus a little damage | Lightning Spire, Charged Puddle |

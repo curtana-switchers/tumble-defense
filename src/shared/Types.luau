@@ -344,7 +344,7 @@ export type StatusStats = {
 	hushes: boolean?,
 	-- Crowd control: lands shorter as the enemy builds resistance (Config.CC).
 	cc: CcKind?,
-	-- Damage per second of `dotElement`.
+	-- Damage per second of `dotElement`, per stack.
 	dot: number?,
 	dotElement: Element?,
 	-- Damage taken multiplier when full (partial stacks scale it), only from `damageTakenFrom` when set.
@@ -666,6 +666,12 @@ export type DefenseStats = {
 	-- Traps only: each enemy on it is hit on its own every cooldown while it stays on, instead of the trap firing
 	-- once per cooldown at whoever is on it then.
 	contact: boolean?,
+	-- Contact traps only: each hit in a row on an enemy that stays on deals this share of `damage` more (0.5 =
+	-- +50%), up to `heatMax` times `damage` (full heat); stepping off starts it over (Hot Coals).
+	heat: number?,
+	heatMax: number?,
+	-- With `heat`: each hit at full heat also gives Burning to enemies within this many studs of the target.
+	wildfire: number?,
 	-- Traps only: hits whoever is in its zone a second time, its windup after the first hit (the way back).
 	returns: boolean?,
 	-- Traps only: checks its zone every frame, not every Config.DEFENSE_TICK, so it fires the instant an enemy
@@ -733,6 +739,8 @@ export type DefenseStats = {
 	chainNeeds: StatusId?,
 	leaves: SurfaceKind?,
 	leavesRadius: number?,
+	-- Seconds its surface lasts, when not the surface's own Config.SURFACES duration (Lava Cauldron's short pool).
+	leavesFor: number?,
 	-- Traps only: every `boltEvery` times it fires, `boltDamage` of Shock strikes the Wet enemy in its zone with
 	-- the most HP, Config.BOLT_DELAY after its hit (Storm Cloud). It waits for the next one when none is Wet.
 	boltEvery: number?,
@@ -1274,6 +1282,7 @@ export type DareBrings = { kind: EnemyKind, chance: number, icon: RowIcon }
 -- stacks of each status, `leavesRadius`, `chain` and `pierce` add, `leaves` sets its surface, `element` its element,
 -- `chainAny` lets a chain jump to anyone, `volley`, `splash`, `targets`, `bounces`, `boltEvery` and `magnet` add,
 -- `split` adds, `boltDamage` multiplies, `returns` fires it twice, `fullSmall` removes its small-enemy penalty,
+-- `wildfire` sets its full-heat Burning spread,
 -- `bonus` and `killBlast` work as on weapons, `prey` (towers) adds to the tower's list. Auras: `heal`, `bountyCoins`
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
 -- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
@@ -1325,6 +1334,7 @@ export type PerkStats = {
 	boltEvery: number?,
 	boltDamage: number?,
 	fullSmall: boolean?,
+	wildfire: number?,
 	killBlast: PerkBlast?,
 	blast: PerkBlast?,
 	echo: PerkEcho?,

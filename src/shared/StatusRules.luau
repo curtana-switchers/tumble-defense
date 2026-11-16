@@ -196,14 +196,14 @@ function StatusRules.knockback(state: Types.StatusState): number
 	return multiplier
 end
 
--- Damage per second from every damage-over-time status, by element.
+-- Damage per second from every damage-over-time status (`dot` per stack), by element.
 function StatusRules.dot(state: Types.StatusState): { [Types.Element]: number }
 	local total: { [Types.Element]: number } = {}
-	for status in state do
+	for status, entry in state do
 		local stats = Config.STATUSES[status]
 		if stats.dot then
 			local element: Types.Element = stats.dotElement or "Physical"
-			total[element] = (total[element] or 0) + stats.dot
+			total[element] = (total[element] or 0) + stats.dot * entry.stacks
 		end
 	end
 	return total

@@ -839,6 +839,9 @@ function PerkRules.specialize(stats: Types.DefenseStats, specs: { Types.PerkId }
 		if spec.fullSmall then
 			result.smallDamage = nil
 		end
+		if spec.wildfire then
+			result.wildfire = math.max(result.wildfire or 0, spec.wildfire)
+		end
 		if spec.bonus then
 			local bonuses = table.clone(result.bonuses or {})
 			table.insert(bonuses, spec.bonus)

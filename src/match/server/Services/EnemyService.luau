@@ -1292,14 +1292,14 @@ local function tickStatuses(time: number)
 			refresh(instance, enemy, time)
 		end
 		-- Each status's damage over time counts for whoever applied it.
-		for status in enemy.statuses do
+		for status, entry in enemy.statuses do
 			local stats = Config.STATUSES[status]
 			local dot = stats.dot
 			if
 				dot
 				and EnemyService.damage(
 					instance,
-					dot * Config.STATUS_TICK,
+					dot * entry.stacks * Config.STATUS_TICK,
 					stats.dotElement or "Physical",
 					nil,
 					enemy.statusBy[status]

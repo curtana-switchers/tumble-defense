@@ -864,6 +864,24 @@ function DefenseService.strike(
 	end
 end
 
+-- Wildfire (DefenseStats.wildfire): Burning on up to Config.THREAD_BLAST_MAX other enemies within `radius` studs
+-- of `enemy`, shown as a blast when it reaches any.
+function DefenseService.wildfire(defense: Model, enemy: EnemyService.EnemyBody, radius: number)
+	local credit = DefenseService.credit(defense)
+	local count = 0
+	for _, other in EnemyService.snapshot() do
+		local offset = other.position - enemy.position
+		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - other.radius
+		if other.instance ~= enemy.instance and gap <= radius and count < Config.THREAD_BLAST_MAX then
+			count += 1
+			EnemyService.applyStatus(other.instance, "Burning", credit)
+		end
+	end
+	if count > 0 then
+		RemoteService.fireAllClients("ThreadBlast", enemy.position, radius, "Fire")
+	end
+end
+
 -- Who `defense`'s hits count for in the match stats: its owner, its form, itself.
 function DefenseService.credit(defense: Model): Types.Credit
 	local credit = credits[defense]
@@ -897,7 +915,13 @@ end
 function DefenseService.leave(defense: Model, stats: Types.DefenseStats, position: Vector3)
 	if stats.leaves then
 		local ground = Vector3.new(position.X, groundAt(position), position.Z)
-		SurfaceService.place(ground, stats.leavesRadius or 0, stats.leaves, DefenseService.credit(defense))
+		SurfaceService.place(
+			ground,
+			stats.leavesRadius or 0,
+			stats.leaves,
+			DefenseService.credit(defense),
+			stats.leavesFor
+		)
 	end
 end
 

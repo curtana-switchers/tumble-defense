@@ -237,6 +237,8 @@ function TtkRules.defense(id: Types.DefenseId, kind: Types.EnemyKind, pieces: { 
 	local turn = 0
 	-- `returns`: the way back lands its windup after the way out, the next throw a cooldown after that one.
 	local out = true
+	-- Hits so far, for `heat` (Hot Coals: the enemy stays on).
+	local hits = 0
 	return run(enemy, 0, function(time)
 		if not stats.returns then
 			return time + stats.cooldown
@@ -244,7 +246,9 @@ function TtkRules.defense(id: Types.DefenseId, kind: Types.EnemyKind, pieces: { 
 		out = not out
 		return time + if out then stats.cooldown - stats.windup else stats.windup
 	end, function(time)
-		hit(enemy, stats.damage * multiplier, stats.element, stats.piercesArmor, time)
+		hits += 1
+		local heat = if stats.heat and stats.heatMax then math.min(1 + stats.heat * (hits - 1), stats.heatMax) else 1
+		hit(enemy, stats.damage * multiplier * heat, stats.element, stats.piercesArmor, time)
 		if enemy.diedAt then
 			return
 		end

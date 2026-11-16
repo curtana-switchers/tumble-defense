@@ -5,7 +5,7 @@
 -- `prefersLarge`; DefenseService.strike), and
 -- leaves its surface under the zone. A `contact` trap (Spike Tiles, Tar Pit, Hot Coals) instead hits each enemy on it
 -- on its own, as soon as it steps on and again every cooldown while it stays, and leaves its surface at most once
--- per cooldown. One with `returns` (Chakram Launcher) hits whoever is in its zone again, its windup after the first
+-- per cooldown; with `heat` (Hot Coals) each hit in a row on an enemy that stays on is stronger. One with `returns` (Chakram Launcher) hits whoever is in its zone again, its windup after the first
 -- hit. FiredAt tells clients to animate it. One with `boltEvery` (Storm Cloud) strikes lightning on its
 -- `boltEvery`th firing (or the next one with a Wet enemy in its zone): Config.BOLT_DELAY after the hit, `boltDamage`
 -- of Shock on the Wet enemy there with the most HP, so Shock reactions apply; Target and BoltAt tell clients. A Block with `damage` (Thorn Hedge) is a
@@ -145,12 +145,37 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- Contact traps: when each enemy was last hit.
+	-- Contact traps: when each enemy was last hit, and (with `heat`) its hits in a row since it stepped on.
 	local hitAt: { [Folder]: number } = {}
+	local streak: { [Folder]: number } = {}
+
+	-- Its stats for the `hits`th hit in a row on one enemy, and true at full heat.
+	local function heated(hits: number): (Types.DefenseStats, boolean)
+		local heat, most = stats.heat, stats.heatMax
+		if not heat or not most then
+			return stats, false
+		end
+		local scale = math.min(1 + heat * (hits - 1), most)
+		if scale == 1 then
+			return stats, false
+		end
+		local hot = table.clone(stats)
+		hot.damage *= scale
+		return hot, scale >= most
+	end
 
 	-- A contact trap's tick: hits the enemies in `found` whose own cooldown is up (re-armed early mid-juggle).
 	local function touch(found: { EnemyService.EnemyBody }, time: number)
 		cooldown = DefenseService.cooldown(trap, stats)
+		local on: { [Folder]: boolean } = {}
+		for _, enemy in found do
+			on[enemy.instance] = true
+		end
+		for enemy in streak do
+			if not on[enemy] then
+				streak[enemy] = nil
+			end
+		end
 		for enemy, last in hitAt do
 			if time >= last + cooldown then
 				hitAt[enemy] = nil
@@ -187,7 +212,13 @@ return function(instance: Instance): Types.Cleanup
 			for _, target in due do
 				local enemy = still[target]
 				if enemy then
-					DefenseService.strike(trap, stats, body, zone, enemy)
+					local hits = (streak[target] or 0) + 1
+					streak[target] = hits
+					local hot, full = heated(hits)
+					DefenseService.strike(trap, hot, body, zone, enemy)
+					if full and stats.wildfire then
+						DefenseService.wildfire(trap, enemy, stats.wildfire)
+					end
 				elseif hitAt[target] then
 					-- Stepped off during the windup: hit it as soon as it's back.
 					hitAt[target] = nil

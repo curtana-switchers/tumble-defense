@@ -75,6 +75,16 @@ local function defenseWords(id: Types.DefenseId): Words?
 	if stats.contact then
 		table.insert(lines, "Hits each enemy on it every cooldown")
 	end
+	if stats.heat and stats.heatMax then
+		local step = math.floor(stats.heat * 100 + 0.5)
+		table.insert(lines, `Each hit in a row on an enemy deals +{step}% more, up to ×{stats.heatMax}`)
+	end
+	if stats.wildfire then
+		table.insert(lines, `At full heat, sets enemies within {stats.wildfire} studs of its target Burning`)
+	end
+	if stats.leaves and stats.leavesFor then
+		table.insert(lines, `Its {Config.SURFACES[stats.leaves].displayName} lasts {stats.leavesFor} s`)
+	end
 	if stats.statusCycle then
 		table.insert(lines, "One of these per enemy hit, in turn; a Hex thread fixes it to one")
 	end

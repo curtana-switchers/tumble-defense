@@ -137,7 +137,7 @@ local INFO: { [string]: Info } = {
 	Shocked = { name = "Shocked", text = "Stunned for a moment" },
 	Rooted = { name = "Rooted", text = "Held in place" },
 	Staggered = { name = "Staggered", text = "Its attack is stopped; it keeps walking" },
-	Burning = { name = "Burning", text = "Burns; water puts it out" },
+	Burning = { name = "Burning", text = "Burns, harder with each Fire hit (up to 3); water puts it out" },
 	Bruised = { name = "Bruised", text = "Hurts for a while" },
 	Scalded = { name = "Scalded", text = "Steam's light burn; water won't put it out" },
 	Chilled = { name = "Chilled", text = "Slowed; full stacks freeze it" },

@@ -33,10 +33,11 @@ local function now(): number
 	return MatchClock.now()
 end
 
-local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number, credit: Types.Credit?)
+-- `duration`: how long it lasts, when not its kind's Config.SURFACES duration.
+local function set(cell: Types.Cell, kind: Types.SurfaceKind?, time: number, credit: Types.Credit?, duration: number?)
 	local key = SurfaceRules.key(cell)
 	if kind then
-		local expires = time + Config.SURFACES[kind].duration
+		local expires = time + (duration or Config.SURFACES[kind].duration)
 		slots[key] = { cell = cell, kind = kind, expires = expires, credit = credit }
 		folder:SetAttribute(SurfaceRules.attr(cell), SurfaceRules.encode(kind, expires))
 	else
@@ -76,8 +77,15 @@ local function runCombo(cell: Types.Cell, combo: Types.SurfaceCombo, time: numbe
 end
 
 -- Puts `kind` on every cell within `radius` studs of `position`. A cell that already has a surface runs a
--- matching combo (Config.SURFACE_COMBOS, `placed`) instead, or else gets the new surface. Either counts for `credit`.
-function SurfaceService.place(position: Vector3, radius: number, kind: Types.SurfaceKind, credit: Types.Credit?)
+-- matching combo (Config.SURFACE_COMBOS, `placed`) instead, or else gets the new surface for `duration` seconds
+-- (its kind's when nil). Either counts for `credit`.
+function SurfaceService.place(
+	position: Vector3,
+	radius: number,
+	kind: Types.SurfaceKind,
+	credit: Types.Credit?,
+	duration: number?
+)
 	if not Config.SURFACES[kind] then
 		return
 	end
@@ -88,7 +96,7 @@ function SurfaceService.place(position: Vector3, radius: number, kind: Types.Sur
 		if combo then
 			runCombo(cell, combo, time, credit)
 		else
-			set(cell, kind, time, credit)
+			set(cell, kind, time, credit, duration)
 		end
 	end
 end
