@@ -379,7 +379,8 @@ function LobbyGuide.start()
 		task.wait(GUIDE.delay)
 		local character = player.Character or player.CharacterAdded:Wait()
 		character:WaitForChild("Humanoid", 10)
-		local keep = EmblemRules.entry(progress, EmblemRules.TUTORIAL).cleared
+		-- Up to the tutorial's stage (as Seen keeps it): Tinker's Keep's later Survival clears play no shot.
+		local keep = math.min(EmblemRules.entry(progress, EmblemRules.TUTORIAL).cleared, EmblemRules.TUTORIAL_STAGE)
 		if keep > (seen.Emblem or 0) then
 			playShot()
 		end

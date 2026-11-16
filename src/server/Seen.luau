@@ -30,7 +30,8 @@ local function state(data: ProfileSchema.Data): BadgeRules.State
 		earned = #data.achievements,
 		day = data.daily.day,
 		runs = data.runs,
-		keep = EmblemRules.entry(maps, EmblemRules.TUTORIAL).cleared,
+		-- Up to the tutorial's stage: Tinker's Keep's later Survival clears (an easy map) don't replay the guide's shot.
+		keep = math.min(EmblemRules.entry(maps, EmblemRules.TUTORIAL).cleared, EmblemRules.TUTORIAL_STAGE),
 		open = open,
 	}
 end

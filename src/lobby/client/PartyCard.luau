@@ -568,6 +568,18 @@ function PartyCard.start(hidden: (boolean) -> ())
 			y += Ui.TOUCH + Ui.GAP
 		end
 		local map = tostring(currentMap)
+		-- The tutorial map's pad also plays the tutorial match, alone (owned or not): below `y`.
+		local function tutorialButton(at: number): number
+			if not pad or vipPad or pad:GetAttribute("Map") ~= Config.TUTORIAL_MATCH.map then
+				return at
+			end
+			button("Tutorial", "Play the Tutorial (solo)", COLOR.Blue, at + Ui.TOUCH + Ui.GAP, 0, inner).Activated:Connect(
+				function()
+					send("Tutorial")
+				end
+			)
+			return at + Ui.TOUCH + Ui.GAP
+		end
 		if survival and topFor(player.UserId) == 0 and MapRules.get(map) then
 			-- A map you don't own: its price and Buy (ConfirmBox), no Create Party (you may still join).
 			local owned = EmblemRules.decodeOwned(player:GetAttribute(EmblemRules.OWNED_ATTR))
@@ -600,7 +612,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 					end,
 				})
 			end)
-			return y + Ui.TOUCH
+			return tutorialButton(y) + Ui.TOUCH
 		elseif topFor(player.UserId) == 0 then
 			-- Closed to you: what opens it, no Create Party (you may still join).
 			local text = if vipPad then "VIPs start parties here, and invite anyone in the lobby" else "Not open yet"
@@ -617,14 +629,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		button("Create", "Create Party", COLOR.Good, y, 0, inner).Activated:Connect(function()
 			send("Create")
 		end)
-		-- The tutorial map's pad also plays the tutorial match, alone.
-		if pad and not vipPad and pad:GetAttribute("Map") == Config.TUTORIAL_MATCH.map then
-			y += Ui.TOUCH + Ui.GAP
-			button("Tutorial", "Play the Tutorial (solo)", COLOR.Blue, y, 0, inner).Activated:Connect(function()
-				send("Tutorial")
-			end)
-		end
-		return y + Ui.TOUCH
+		return tutorialButton(y) + Ui.TOUCH
 	end
 
 	-- In a party, led by someone else: the members and Leave.

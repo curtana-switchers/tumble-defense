@@ -100,8 +100,8 @@ type Spoke = {
 -- side); the Practice Yard (the Training yard until 0.6.28.0) away from the VIP lounge (0.5.2.0).
 local SPOKES: { Spoke } = {
 	-- The map spokes, left to right seen from the spawn: Map1 (easy maps) left of the front, Map2 (normal) the
-	-- front, Map3 (hard) right of it (user 2026-11-06, groups 2026-11-13; Tinker's Keep is a test level, its pad in
-	-- the Range).
+	-- front, Map3 (hard) right of it (user 2026-11-06, groups 2026-11-13; Tinker's Keep, a test level in the Range
+	-- until 0.9.42.0, is the second easy map).
 	{
 		name = "Map2",
 		angle = 0,
@@ -171,9 +171,27 @@ local model: Model
 -- The map spokes' banner, sign icon and colour, the same on all three (user 2026-11-06).
 local MAP_BANNER = { color = "3C5A8C", icon = "Map" }
 
+-- Whether the Test Levels spoke shows the Testing Range's pad: for development (user 2026-11-13: new players found it
+-- confusing), only in Studio and in a test build's private servers.
+local function rangeShown(): boolean
+	return RunService:IsStudio() or Config.TEST_BUILD and game.PrivateServerOwnerId ~= 0
+end
+
 -- Spoke `spec` as built: a map spoke ("Map1" to "Map3") opens with its pad slots (user 2026-11-06: all three,
--- empty slots locked), titled with its map group (EASY MAPS, MapRules.spokeGroup) under the map banner.
+-- empty slots locked), titled with its map group (EASY MAPS, MapRules.spokeGroup) under the map banner. The Test
+-- Levels spoke with nothing to hold (no Range pad here, no test map) is closed.
 local function opened(spec: Spoke): Spoke
+	if spec.fill == "Range" and not rangeShown() and #MapRules.inSpoke("Range") == 0 then
+		return {
+			name = spec.name,
+			angle = spec.angle,
+			title = spec.title,
+			icon = "Lock",
+			note = "Coming soon",
+			fill = "Closed",
+			banner = { color = "6E7078", icon = "Lock" },
+		}
+	end
 	local group = MapRules.spokeGroup(spec.name)
 	if not group then
 		return spec
@@ -760,10 +778,9 @@ local function spoke(spec: Spoke)
 	end
 
 	if spec.fill == "Range" then
-		-- The test levels: the Testing Range in the left bay, a test map (Tinker's Keep, MapRules "Range") in
-		-- the right. The Testing Range is for development (user 2026-11-13: new players found it confusing): its
-		-- pad only in Studio and in a test build's private servers.
-		if RunService:IsStudio() or Config.TEST_BUILD and game.PrivateServerOwnerId ~= 0 then
+		-- The test levels: the Testing Range in the left bay (rangeShown), a test map (MapRules "Range", none since
+		-- Tinker's Keep became an easy map in 0.9.42.0) in the right.
+		if rangeShown() then
 			queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
 		end
 		for _, info in MapRules.inSpoke("Range") do

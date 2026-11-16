@@ -7,8 +7,8 @@
 -- upright sword behind it, 3 two crossed swords), and the last stage adds a laurel wreath and a gem (`laurel`). The
 -- first easy map is free and the others are bought with Cogs (`mapPrice`, user 2026-11-14) in any order: a player's
 -- bought maps (`owned`) are a list apart from their progress. An owned map opens on stage 1, each clear opening the
--- next stage. Test maps are always open with every stage and earn nothing, but for the tutorial's (TUTORIAL): winning
--- the tutorial earns its stage 1 emblem and crown once. The server (Common.MapProgress) saves progress in the
+-- next stage. Test maps are always open with every stage and earn nothing. Winning the tutorial earns its map's
+-- (TUTORIAL, Tinker's Keep, an easy map since 0.9.42.0) stage 1 emblem and crown once, owned or not. The server (Common.MapProgress) saves progress in the
 -- profile's `maps` and bought maps in `ownedMaps`, mirrored to the player attributes ATTR (`encode`) and OWNED_ATTR
 -- (`encodeOwned`).
 local CogPrices = require(script.Parent.CogPrices)
@@ -24,9 +24,8 @@ local EmblemRules = {}
 
 EmblemRules.ATTR = "MapProgress"
 EmblemRules.OWNED_ATTR = "MapsOwned"
--- The tutorial's map (Tinker's Keep, a test map otherwise: user 2026-11-14) and the one stage its win stands for:
--- progress may hold its entry (the tutorial's emblem, earned once by winning it), outside the campaign's unlock order
--- and totals.
+-- The tutorial's map (Tinker's Keep: user 2026-11-14) and the one stage its win stands for: its stage 1 emblem,
+-- earned once by winning the tutorial (a campaign map's emblem like any since 0.9.42.0, in the totals too).
 EmblemRules.TUTORIAL = Config.TUTORIAL_MATCH.map
 EmblemRules.TUTORIAL_STAGE = 1
 -- The metals (EmblemRules.metal) for icons and words, stages per metal, and the last stage's name.
@@ -238,10 +237,7 @@ end
 -- cleared solo, and every map's cleared stages added up. Achievements read them (AchievementRules).
 function EmblemRules.totals(progress: unknown): (number, number, number)
 	local top, solo, stages = 0, 0, 0
-	for map, entry in EmblemRules.clean(progress) do
-		if map == EmblemRules.TUTORIAL then
-			continue
-		end
+	for _, entry in EmblemRules.clean(progress) do
 		top = math.max(top, entry.cleared)
 		solo = math.max(solo, entry.solo)
 		stages += entry.cleared

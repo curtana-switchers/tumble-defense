@@ -69,19 +69,20 @@ Config.SURVIVAL_MAP = "TinkersKeep"
 -- (MAP_SPOKES, in MAP_GROUPS order, MAP_PADS each), in list order (the unlock order).
 Config.SURVIVAL_MAPS = table.freeze({
 	table.freeze({
-		id = "TinkersKeep",
-		title = "TINKER'S KEEP",
-		test = true,
-		group = "Normal",
-		color = "4DD966",
-		scenery = "Sky",
-	} :: Types.MapInfo),
-	table.freeze({
 		id = "MillbrookFarm",
 		title = "MILLBROOK FARM",
 		group = "Easy",
 		color = "E6C34A",
 		leans = table.freeze({ "Goblin", "GliderGoblin" }),
+	} :: Types.MapInfo),
+	-- The tutorial's map too (Config.TUTORIAL_MATCH.map), an easy map since 0.9.42.0 (was a test level).
+	table.freeze({
+		id = "TinkersKeep",
+		title = "TINKER'S KEEP",
+		group = "Easy",
+		color = "4DD966",
+		scenery = "Sky",
+		leans = table.freeze({ "Orc", "Helmet" }),
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CastleKeep",

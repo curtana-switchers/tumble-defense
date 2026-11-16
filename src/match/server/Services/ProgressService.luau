@@ -374,8 +374,7 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 			end
 			Leaderboards.submitChallenge(player, challenge, not run.solo, mapRun(player, won).score)
 		elseif enabled and run then
-			-- Tinker's Keep's emblem is the tutorial's alone, not a Survival win on its test pad's map.
-			local pieces: { EmblemRules.Piece } = if won and run.map ~= EmblemRules.TUTORIAL
+			local pieces: { EmblemRules.Piece } = if won
 				then MapProgress.earn(player, run.map, run.stage, run.solo)
 				else {}
 			if #pieces > 0 then

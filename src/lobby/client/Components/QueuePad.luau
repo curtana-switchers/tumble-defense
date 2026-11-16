@@ -3,8 +3,8 @@
 -- a LobbySign; set locally), and on its hanging sign (`<pad name>SignHang`) if it has one. On a campaign map's pad
 -- both signs also show the local player's emblem for it (EmblemRules, the sign's Emblem attribute: dull until the
 -- first clear), or a lock and the map's Cog price (EmblemRules.mapPrice, with the first-buy tag) while they don't own
--- it. The tutorial map's pad (a test map's)
--- shows its emblem too (EmblemRules.TUTORIAL: earned by winning the tutorial).
+-- it; one they don't own but hold an emblem for (Tinker's Keep's, EmblemRules.TUTORIAL: earned by winning the
+-- tutorial) shows that emblem with the price.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,7 +23,7 @@ return function(pad: Instance): () -> ()
 	local player = Players.LocalPlayer
 	local map = pad:GetAttribute("Map")
 	local info = if pad:GetAttribute("Mode") == "Survival" then MapRules.get(map) else nil
-	local emblemPad = info ~= nil and (not info.test or map == EmblemRules.TUTORIAL)
+	local emblemPad = info ~= nil and not info.test
 
 	local function refresh()
 		local parties = PartyRules.decode(pad:GetAttribute(PartyRules.ATTR.Parties))
@@ -36,11 +36,12 @@ return function(pad: Instance): () -> ()
 		if emblemPad then
 			local progress = EmblemRules.decode(player:GetAttribute(EmblemRules.ATTR))
 			local owned = EmblemRules.decodeOwned(player:GetAttribute(EmblemRules.OWNED_ATTR))
+			local entry = EmblemRules.entry(progress, map :: string)
+			local drawn = `{EmblemRules.tier(entry.cleared)}:{EmblemRules.tier(entry.solo)}`
 			if EmblemRules.isOpen(owned, map :: string) then
-				local entry = EmblemRules.entry(progress, map :: string)
-				emblem = `{EmblemRules.tier(entry.cleared)}:{EmblemRules.tier(entry.solo)}`
+				emblem = drawn
 			else
-				emblem = "Lock"
+				emblem = if entry.cleared > 0 then drawn else "Lock"
 				local price, discounted = EmblemRules.mapPrice(owned, map :: string)
 				note = `Buy · {price} Cogs{if discounted then ` · {UnlockRules.firstBuyTag()}` else ""}`
 			end

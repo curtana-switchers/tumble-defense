@@ -1,12 +1,13 @@
 --!strict
--- Tinker's Keep (DESIGN: Maps), the tutorial's map: a small flying island over the clouds, built in code when the
+-- Tinker's Keep (DESIGN: Maps), the tutorial's map and an easy map (0.9.42.0): a small flying island over the clouds, built in code when the
 -- match server starts (M7, layout from docs/tutorial-storyboard.md, Island spots). One lane: enemies cross a rope
 -- bridge from the Dock (a floating rock) to the Fork. The Short-cut runs straight south down a gorge to the Core
 -- yard's mouth; a Barricade line across its mouth sends the lane the long way: down the Ledge along the island's
 -- west edge (the drop beside it is the pit: enemies fall into the clouds, an invisible rail keeps players on),
 -- through the Ledge gate, east through the roofed Hall (the kill box: ceiling and wall grids, boss-sized) and north
 -- into the mouth. The Core yard holds the Core, the shop and the players' spawn; the Tinker's workshop and garden
--- (players only) are north of it.
+-- (players only) are north of it, through a gap in the yard's wall. The walls round the Fork and the Core yard are 3
+-- cells high (0.9.42.0, were 1), so 2x2 wall traps fit them (rows 1-2) beside floor traps.
 -- x -72..72, z -56..56 (z +north). Layout: MapPlan, read the rows below as a top-down picture.
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local TutorialRules = require(game:GetService("ReplicatedStorage").Shared.TutorialRules)
@@ -19,7 +20,7 @@ local CELL = Config.GRID_CELL_SIZE
 local CLIFF = 20
 local HALL = 18 -- the Hall's walls, level with its roof's top
 local HALL_ROOF = 16 -- underside of the Hall's ceiling
-local LOW_WALL = 4
+local LOW_WALL = 12
 local WORKSHOP = 14
 local CORE_X, CORE_Z = 52, -16
 -- The players' rail round the island: how far out past the edge and how high.
@@ -71,7 +72,8 @@ local KEYS: { [string]: MapPlan.Key } = {
 }
 
 -- Dock (k) and its bridge (b), the Fork (g, rows 1-5), the Ledge (g, cols 9-12) over the drop (~), the Short-cut
--- (d) down the gorge, the mouth and Core yard (y), the Hall (s, roofed over cols 13-24), the workshop (w).
+-- (d) down the gorge, the mouth and Core yard (y), the Hall (s, roofed over cols 13-24), the workshop (w); the
+-- garden's gate (q, cols 28-29 of row 7) before the workshop's door.
 -- col 0         1         2         3
 --     012345678901234567890123456789012345
 local ROWS = {
@@ -82,7 +84,7 @@ local ROWS = {
 	"kkkkkbbbbggggggggggggLqqqqwwwwwwqqqq", -- 4
 	"kkkkk....ggggggggggggLqqqqwwwwwwqqqq", -- 5
 	"~~~~~~~~~gggg####dddd####qqqqqqqqqqq", -- 6
-	"~~~~~~~~~gggg####dddd####LLLLLLLLLLL", -- 7
+	"~~~~~~~~~gggg####dddd####LLLqqLLLLLL", -- 7
 	"~~~~~~~~~gggg####dddd####yyyyyyyyyyL", -- 8
 	"~~~~~~~~~gggg####dddd####yyyyyyyyyyL", -- 9
 	"~~~~~~~~~gggg####dddd####yyyyyyyyyyL", -- 10
