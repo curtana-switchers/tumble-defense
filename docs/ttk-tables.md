@@ -162,6 +162,20 @@ A solo run's toughness (HP with WAVE_HP, the stage's `hp` and `count`, armor HP,
 
 The target: stages 1-6 rise about x1.17 a stage on skill alone (stage 5 sits low since Glowing's auras aren't counted); 7-10 about x1.13 a stage, so stage 10 is about 1.6x stage 6, what level 10 forms (+20%) and well-picked threads (about +30% over random ones) add. Before, stage 10 was 2.3x stage 6, more than levels and threads give, and the Dares made lumps (x1.03 into stage 6, x1.48 into stage 9 from Thick Hide with Hasty).
 
+### 0.9.44.0 Balance pass
+0.9.29.0 spread the kinds over the stages (one more per stage on easy maps, 2 and 4 stages ahead on normal and hard), so the curve drifted to 3.6-4.5x at stage 10 with steps up to x1.32. Stage `hp` is now x0.8 to x1.22 and each map group trims it per stage (`Config.MAP_GROUP_RUNS` `hp`, `MatchRules.stageHp`). Same target: x1.17 a stage to 6, then x1.12-1.13 (stage 10 = 1.6x stage 6 = 3.5x stage 1). Abs is stage 1's own toughness per coin.
+
+| Map (stage 1 abs) | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before, Millbrook | 1.00 | 1.29 | 1.49 | 1.92 | 2.14 | 2.62 | 3.23 | 3.54 | 4.04 | 4.49 |
+| Millbrook Farm (2.21) | 1.00 | 1.19 | 1.40 | 1.60 | 1.88 | 2.20 | 2.48 | 2.78 | 3.05 | 3.53 |
+| Tinker's Keep (2.46) | 1.00 | 1.15 | 1.35 | 1.58 | 1.85 | 2.17 | 2.43 | 2.75 | 3.18 | 3.49 |
+| Castle Keep (3.00) | 1.00 | 1.19 | 1.39 | 1.60 | 1.92 | 2.28 | 2.49 | 2.87 | 3.33 | 3.62 |
+| Cathedral Gardens (3.97) | 1.00 | 1.17 | 1.37 | 1.61 | 1.86 | 2.17 | 2.47 | 2.76 | 3.11 | 3.54 |
+| Night Market (3.03) | 1.00 | 1.16 | 1.36 | 1.58 | 1.80 | 2.13 | 2.43 | 2.65 | 2.91 | 3.37 |
+
+Steps run x1.09-1.20; what's left is each map's own content (the two maps of a group bring their leans in differently). Threads: `Config.THREAD_STEPS` 60/80/100% (were 50/75/100%, 0.9.34.0): a run of 11-21 picks over 21 slots fills few slots twice, so most stepped Commons sit at step I; at 50% the number Commons lost half their pull in such runs.
+
 ## Mending on big enemies (0.6.25.0)
 Mending heals 6% of max HP a second to every enemy near its carrier (same-kind auras don't stack). Bosses and Minis heal at (1 - ccResist) of that, and no enemy heals more than `Config.AURA_HEAL_CAP` (25) HP a second times the HP scale it spawned with (stage, wave, team; not Elite or Mini sizes). Stage 10, wave 20, HP/s healed now (before):
 

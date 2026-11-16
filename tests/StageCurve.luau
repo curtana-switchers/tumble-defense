@@ -1,6 +1,6 @@
 --!strict
 -- The stage curve (M6 stage 7-10 tuning): for every campaign map and stage, a solo run's total toughness (enemy HP
--- with WAVE_HP, the stage's `hp` and `count`, armor pieces, Elites, the stage's Dares, bosses) over the coins a
+-- with WAVE_HP, the stage's HP (MatchRules.stageHp: its `hp` and its group's trim) and `count`, armor pieces, Elites, the stage's Dares, bosses) over the coins a
 -- player earns in it (start, kills at `killPay`, clears at `clearPay`), as a multiple of the map's stage 1. Defenses
 -- persist, so this ratio is how much more damage per coin spent a stage asks for. Paste into MCP execute_luau
 -- (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the assumptions first. Its last
@@ -56,6 +56,7 @@ end
 -- `dares` on (the stage's own when nil).
 local function run(map: string, stage: number, dares: { string }?): (number, number, number)
 	local info = MatchRules.stage(stage)
+	local stageHp = MatchRules.stageHp(map, stage)
 	local dareHp, dareSpeed, dareArmor, dareElite, darePieces, dareExtra = dareEffects(dares or info.dares)
 	local waves = SurvivalWaves.build(map, stage)
 	local rounds = #waves
@@ -74,7 +75,7 @@ local function run(map: string, stage: number, dares: { string }?): (number, num
 				armor, pieces = dareArmor, darePieces
 			end
 			local elite = if spawn.elite then Config.ELITE.hp else 1 + dareElite * (Config.ELITE.hp - 1)
-			local hp = stats.maxHp * WaveRules.hpScale(wave, 1) * info.hp * dareHp * (1 + armor) * elite
+			local hp = stats.maxHp * WaveRules.hpScale(wave, 1) * stageHp * dareHp * (1 + armor) * elite
 			waveTough += hp * dareSpeed * (1 + dareExtra)
 			local reward = stats.reward
 				* (1 + Config.ARMOR_REWARD * pieces)
@@ -83,7 +84,7 @@ local function run(map: string, stage: number, dares: { string }?): (number, num
 		end
 		local size = BossRules.waveBoss(wave, rounds)
 		if size then
-			waveTough += bossHp(boss, size == "Mini") * info.hp * dareHp * dareSpeed
+			waveTough += bossHp(boss, size == "Mini") * stageHp * dareHp * dareSpeed
 			local bossKind = Config.BOSSES[boss].kind
 			coins += Config.ENEMIES[bossKind].reward * (if size == "Mini" then 0.5 else 1) * info.killPay
 		end

@@ -397,7 +397,7 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		end
 		local players = #match.players
 		-- The run's stage sets enemy HP.
-		local hp = MatchRules.stage(match.stage).hp
+		local hp = MatchRules.stageHp(match.setup.map, match.stage)
 		local wave = match.waves[match.wave]
 		local bossHp = hp
 		if tutorialMode then

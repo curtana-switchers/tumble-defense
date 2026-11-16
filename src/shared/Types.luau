@@ -66,7 +66,7 @@ export type MapGroup = "Easy" | "Normal" | "Hard"
 export type StageInfo = { hp: number, count: number, dares: { PerkId }, killPay: number, clearPay: number }
 -- A map group's run (Config.MAP_GROUP_RUNS): every stage plays `rounds` waves, the map's first enemy spawn open from
 -- wave `lanes[1]`, the next from the next, the last of them opening every spawn left; `bosses[stage]` ends the stage.
-export type GroupRun = { extra: number, rounds: number, lanes: { number }, bosses: { BossId } }
+export type GroupRun = { extra: number, rounds: number, lanes: { number }, bosses: { BossId }, hp: { number } }
 
 export type MatchResult = "Won" | "Lost" | "Surrendered"
 

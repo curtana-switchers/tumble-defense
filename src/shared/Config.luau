@@ -312,7 +312,9 @@ Config.WAVE_SPREAD = table.freeze({
 -- `extra` (easy maps bring everything in as fast as they can; normal ones 5 more waves, hard ones 10). Lanes are
 -- EnemySpawn markers in name order (a map names them in the order they should open): the first from wave `lanes[1]`,
 -- and so on; the last entry opens every spawn left. `bosses[stage]` ends each stage, its Mini 2 waves before: easy
--- maps and low stages lead with the Siege Troll, harder ones bring in the Warchief and the Siege Engine.
+-- maps and low stages lead with the Siege Troll, harder ones bring in the Warchief and the Siege Engine. `hp[stage]`
+-- trims the stage's enemy HP for the group (MatchRules.stageHp; 0.9.44.0 Balance pass): groups bring kinds in at
+-- different stages, so each needs its own nudge for its maps' curve to stay smooth (tests/StageCurve.luau).
 local BOSS_T: Types.BossId, BOSS_W: Types.BossId, BOSS_E: Types.BossId =
 	"SiegeTroll", "GoblinWarchief", "OgreSiegeEngine"
 local GROUP_RUNS: { [Types.MapGroup]: Types.GroupRun } = {
@@ -321,24 +323,28 @@ local GROUP_RUNS: { [Types.MapGroup]: Types.GroupRun } = {
 		rounds = 0,
 		lanes = { 1 },
 		bosses = { BOSS_T, BOSS_T, BOSS_T, BOSS_T, BOSS_W, BOSS_T, BOSS_W, BOSS_E, BOSS_W, BOSS_E },
+		hp = { 1, 0.99, 1.03, 1, 0.99, 0.95, 0.9, 0.92, 0.92, 0.9 },
 	},
 	Normal = {
 		extra = 5,
 		rounds = 0,
 		lanes = { 1, 6, 11 },
 		bosses = { BOSS_T, BOSS_T, BOSS_W, BOSS_T, BOSS_W, BOSS_E, BOSS_T, BOSS_W, BOSS_E, BOSS_E },
+		hp = { 1, 1, 0.98, 0.98, 0.94, 0.98, 1, 1.02, 1.01, 0.97 },
 	},
 	Hard = {
 		extra = 10,
 		rounds = 0,
 		lanes = { 1, 6, 11, 16 },
 		bosses = { BOSS_T, BOSS_W, BOSS_E, BOSS_T, BOSS_W, BOSS_E, BOSS_T, BOSS_W, BOSS_E, BOSS_E },
+		hp = { 1, 1.01, 0.99, 1.02, 1.07, 1.07, 1.11, 1.06, 1.08, 1.14 },
 	},
 }
 for _, run in GROUP_RUNS do
 	run.rounds = #Config.WAVE_TYPES + 2 + run.extra
 	table.freeze(run.lanes)
 	table.freeze(run.bosses)
+	table.freeze(run.hp)
 	table.freeze(run)
 end
 Config.MAP_GROUP_RUNS = table.freeze(GROUP_RUNS)
@@ -379,16 +385,16 @@ Config.WAVE_BUILD = table.freeze({
 -- (PartyRules) starts on its leader's newest open stage; a MatchSetup without one plays DEFAULT_STAGE.
 local STAGES: { Types.StageInfo } = {
 	{ hp = 0.8, count = 1, dares = {}, killPay = 1, clearPay = 1 },
-	{ hp = 0.9, count = 1.05, dares = {}, killPay = 0.95, clearPay = 1 },
-	{ hp = 1, count = 1.1, dares = {}, killPay = 0.9, clearPay = 0.95 },
-	{ hp = 1.1, count = 1.15, dares = { "Ironclad" }, killPay = 0.8, clearPay = 0.95 },
-	{ hp = 1.15, count = 1.2, dares = { "Glowing" }, killPay = 0.8, clearPay = 0.9 },
-	{ hp = 1.2, count = 1.25, dares = { "Crowned", "Glowing" }, killPay = 0.7, clearPay = 0.9 },
-	{ hp = 1.25, count = 1.3, dares = { "Ironclad", "Shieldwall" }, killPay = 0.65, clearPay = 0.85 },
-	{ hp = 1.3, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.6, clearPay = 0.85 },
-	{ hp = 1.35, count = 1.4, dares = { "Shieldwall", "Hasty", "Glowing" }, killPay = 0.6, clearPay = 0.8 },
+	{ hp = 0.84, count = 1.05, dares = {}, killPay = 0.95, clearPay = 1 },
+	{ hp = 0.91, count = 1.1, dares = {}, killPay = 0.9, clearPay = 0.95 },
+	{ hp = 0.92, count = 1.15, dares = { "Ironclad" }, killPay = 0.8, clearPay = 0.95 },
+	{ hp = 1.02, count = 1.2, dares = { "Glowing" }, killPay = 0.8, clearPay = 0.9 },
+	{ hp = 1.06, count = 1.25, dares = { "Crowned", "Glowing" }, killPay = 0.7, clearPay = 0.9 },
+	{ hp = 1.07, count = 1.3, dares = { "Ironclad", "Shieldwall" }, killPay = 0.65, clearPay = 0.85 },
+	{ hp = 1.11, count = 1.35, dares = { "Ironclad", "Glowing", "Crowned" }, killPay = 0.6, clearPay = 0.85 },
+	{ hp = 1.11, count = 1.4, dares = { "Shieldwall", "Hasty", "Glowing" }, killPay = 0.6, clearPay = 0.8 },
 	{
-		hp = 1.4,
+		hp = 1.22,
 		count = 1.45,
 		dares = { "Ironclad", "Shieldwall", "Glowing", "Crowned" },
 		killPay = 0.5,
@@ -6226,7 +6232,8 @@ Config.PERK_LOCK_TIME = 3
 Config.THREAD_SLOTS = 3
 -- Thread tiers (user 2026-11-16): a thread with `steps` is taken in steps I, II, III, each its full value times this
 -- share; taking it again raises it in its own slot, and its next step is dealt like any other thread (PerkRules.stepped).
-Config.THREAD_STEPS = { 0.5, 0.75, 1 }
+-- 0.9.44.0 Balance pass: 60/80/100% (were 50/75/100%): a run fills few slots twice, so most picks stay at step I.
+Config.THREAD_STEPS = { 0.6, 0.8, 1 }
 Config.THREAD_RARE_CHANCE = 0.3
 -- Kill blasts and hit blasts hit at most this many other enemies.
 Config.THREAD_BLAST_MAX = 8

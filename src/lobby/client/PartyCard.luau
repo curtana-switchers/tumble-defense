@@ -389,7 +389,7 @@ function PartyCard.start(hidden: (boolean) -> ())
 		local boss = Config.BOSSES[MatchRules.stageBoss(currentMap, stage)].displayName
 		local lines: { { text: string, color: Color3? } } = {
 			{ text = `{rounds()} rounds, the {boss} to end it` },
-			{ text = `Enemy HP x{info.hp} · numbers x{info.count}` },
+			{ text = `Enemy HP x{MatchRules.stageHp(currentMap, stage)} · numbers x{info.count}` },
 			{ text = `Kill coins x{info.killPay} · wave clear coins x{info.clearPay}` },
 		}
 		if #info.dares > 0 then
