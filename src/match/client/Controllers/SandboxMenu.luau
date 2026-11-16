@@ -16,9 +16,11 @@
 -- and the stage the range's kills pay as (RequestRangePay: a chip per stage), with that stage's kill and wave-clear
 -- pay and the player's kill coins since Start over (RangeRules.ATTR.Pay, Coins).
 -- Threads (the range, or cheat mode, TestRules.cheating, which opens this menu in any match with its Dummies tab
--- sending from the portal): every weapon and trap thread that fits the held weapon and the traps in the slots and
--- the Boons (PerkRules.isBoon), a tap adding or removing one (RequestRangePerk in the range, else RequestCheatPerk;
--- PerkRules.toggle); cheat mode outside the range also stacks the team's Dares there (RequestCheatDare).
+-- sending from the portal; user 2026-11-15: as cards): a filter chip for the held weapon, each trap in the slots and
+-- the Boons (PerkRules.isBoon), then that one's threads as their perk cards (PerkCard, the perk pick's), Commons then
+-- Rares; a tap adds or removes one (RequestRangePerk in the range, else RequestCheatPerk; PerkRules.toggle), held ones
+-- ticked with a green rim; holding a card reads all of it. Cheat mode outside the range also stacks the team's Dares
+-- there (RequestCheatDare).
 -- Cheats (cheat mode, not the sandbox, which has them all): a box per switch (TestRules.FLAGS: open slots, free
 -- swaps, every form; RequestTestTool flips it) and a button topping coins up to Config.SANDBOX_COINS.
 -- Cosmetics (cheat mode): wear any theme (every piece), confetti, Core skin, skin of the held weapon and the slotted
@@ -42,6 +44,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkCard = require(script.Parent.Parent.PerkCard)
 local PerkRows = require(script.Parent.Parent.PerkRows)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
@@ -79,8 +82,11 @@ local BOSS_PICTURE = 96
 local RESET_CHIP = 150
 -- The Go to tab: a station's chip.
 local SPOT_CHIP = 200
--- The Threads tab: a thread's chip. The Dummies tab: a pack's and a Dare's chip. The Stats tab: a level's.
+-- The Threads tab: a filter chip, a card's least width (5:3, as on the perk pick) and the filter key for the Boons. The Dummies
+-- tab: a pack's and a Dare's chip. The Stats tab: a level's.
 local PERK_CHIP = 176
+local THREAD_CARD = 260
+local BOONS = "Boons"
 local PACK_CHIP = 88
 local DARE_CHIP = 176
 local LEVEL_CHIP = 100
@@ -783,11 +789,18 @@ function SandboxMenu.start()
 
 	-- Lays it out `size` panel pixels big.
 	local laidOut = LoadoutMenu.SIZE
+	-- The Threads tab's cards, by their buttons.
+	local threadFaces: { [GuiObject]: PerkCard.View } = {}
 	local function layout(size: Vector2)
 		laidOut = size
 		placeTabs(size.X)
 		-- Room on the right for the scroll bar.
 		local width = size.X - Ui.PAD
+		-- Thread cards share a row evenly, as many as are at least THREAD_CARD wide (one when even that won't fit).
+		local room = width - 2 * Ui.PAD
+		local columns = math.max(1, math.floor((room + Ui.GAP) / (THREAD_CARD + Ui.GAP)))
+		local cardWidth = math.floor((room - (columns - 1) * Ui.GAP) / columns)
+		local cardSize = UDim2.fromOffset(cardWidth, math.floor(cardWidth * PerkCard.ASPECT))
 		for _, tab in tabs do
 			tab.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.HEADER - Ui.PAD)
 			local y = 0
@@ -800,6 +813,8 @@ function SandboxMenu.start()
 					local height = wide[item]
 					if height then
 						item.Size = UDim2.fromOffset(width - 2 * Ui.PAD, height)
+					elseif threadFaces[item] then
+						item.Size = cardSize
 					end
 					local itemSize = item.Size
 					if x > Ui.PAD and x + itemSize.X.Offset > width - Ui.PAD then
@@ -813,9 +828,18 @@ function SandboxMenu.start()
 			end
 			tab.list.CanvasSize = UDim2.fromOffset(0, y)
 		end
+		-- Each card's rows cut at its bottom once it has its place on screen.
+		task.defer(function()
+			for button, face in threadFaces do
+				if button.Parent then
+					PerkCard.fit(face)
+				end
+			end
+		end)
 	end
-	-- Rebuilds the Threads tab when the weapon, the slots or the perks changed.
+	-- Rebuilds the Threads tab when the weapon, the slots, the perks or what it's for changed.
 	local threadsShown = ""
+	local threadsFor = ""
 	local function refreshThreads(tab: Tab)
 		local attributes = player:GetAttributes()
 		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
@@ -830,13 +854,45 @@ function SandboxMenu.start()
 		local perks = attributes[PerkRules.ATTR.Perks]
 		-- The team's Dares: cheat mode outside the range only.
 		local teamDares = if inRange then nil else state:GetAttribute(PerkRules.ATTR.Dares)
-		local now = `{weapon}|{table.concat(forms, ",")}|{perks}|{teamDares}`
+		local now = `{weapon}|{table.concat(forms, ",")}|{perks}|{teamDares}|{threadsFor}`
 		if now == threadsShown then
 			return
 		end
 		threadsShown = now
 		clearTab(tab)
 		local set = PerkRules.decodeSet(perks)
+		local holding: PerkCard.Holding = {
+			set = set,
+			weapon = weapon,
+			dares = if typeof(teamDares) == "string" then PerkRules.decodeIds(teamDares) else {},
+		}
+		-- What the cards are for: the held weapon, a slotted trap or the Boons (the weapon's first, else Boons).
+		local picks: { { key: string, text: string } } = {}
+		if weapon then
+			table.insert(picks, { key = weapon, text = Config.WEAPONS[weapon].displayName })
+		end
+		for _, form in forms do
+			table.insert(picks, { key = form, text = Config.DEFENSES[form].displayName })
+		end
+		table.insert(picks, { key = BOONS, text = "Boons" })
+		local found = false
+		for _, option in picks do
+			found = found or option.key == threadsFor
+		end
+		if not found then
+			threadsFor = picks[1].key
+		end
+		local filter = addGroup(tab, "THREADS FOR · tap a card to add or remove it, hold it to read all of it")
+		for _, option in picks do
+			local button = chip(filter, `For{option.key}`, option.text, PERK_CHIP)
+			Ui.select(button, option.key == threadsFor)
+			button.Activated:Connect(function()
+				threadsFor = option.key
+				threadsShown = ""
+				refreshThreads(tab)
+			end)
+		end
+		threadFaces = {}
 		local function add(text: string, cards: { Types.PerkCard })
 			if #cards == 0 then
 				return
@@ -844,49 +900,68 @@ function SandboxMenu.start()
 			local group = addGroup(tab, text)
 			for _, card in cards do
 				local code = PerkRules.encodeCard(card)
-				local button = chip(group, code, Config.PERKS[card.perk].displayName, PERK_CHIP)
-				perkTip(button, card)
+				local face = PerkCard.make(tab.list, code)
 				local owned = if card.form
 					then set.specs[card.form] or {}
 					elseif PerkRules.isBoon(card.perk) then set.boons
 					else set.threads
-				if table.find(owned, card.perk) then
-					Ui.paint(button, COLOR.Good)
-					Ui.highlight(button, true)
+				local has = table.find(owned, card.perk) ~= nil
+				local rows = PerkCard.paint(face, card, holding, if has then "✓ " else "", false)
+				Ui.highlight(face.button, has)
+				if has then
+					local stroke = face.button:FindFirstChildOfClass("UIStroke")
+					if stroke then
+						Ui.rim(stroke, COLOR.Good)
+					end
 				end
-				button.Activated:Connect(function()
+				local stats = Config.PERKS[card.perk]
+				IconTips.hold(face.button, function()
+					return PerkRows.tip(stats.kind, stats.displayName, rows, stats.line)
+				end)
+				face.button.Activated:Connect(function()
+					if IconTips.wasHold() then
+						return
+					end
 					Remotes.get(if inRange then "RequestRangePerk" else "RequestCheatPerk"):FireServer(code)
 				end)
+				table.insert(group.items, face.button)
+				threadFaces[face.button] = face
 			end
 		end
-		local boons: { Types.PerkCard } = {}
-		for _, perk in PerkRules.IDS do
-			if PerkRules.isBoon(perk) then
-				table.insert(boons, { perk = perk })
-			end
-		end
-		if weapon then
+		-- Commons, then Rares, of the cards fitting `fits`, each made by `make`.
+		local function addKinds(name: string, fits: (Types.PerkId) -> boolean, make: (Types.PerkId) -> Types.PerkCard)
 			local common: { Types.PerkCard } = {}
 			local rare: { Types.PerkCard } = {}
 			for _, perk in PerkRules.IDS do
-				if PerkRules.fitsWeapon(perk, weapon) then
-					table.insert(if Config.PERKS[perk].kind == "Rare" then rare else common, { perk = perk })
+				if fits(perk) then
+					table.insert(if Config.PERKS[perk].kind == "Rare" then rare else common, make(perk))
 				end
 			end
-			local name = Config.WEAPONS[weapon].displayName
-			add(`{name} · COMMON · tap to add or remove, up to {Config.THREAD_SLOTS}`, common)
+			add(`{name} · COMMON · up to {Config.THREAD_SLOTS}`, common)
 			add(`{name} · RARE`, rare)
 		end
-		for _, form in forms do
-			local cards: { Types.PerkCard } = {}
+		if threadsFor == BOONS then
+			local boons: { Types.PerkCard } = {}
 			for _, perk in PerkRules.IDS do
-				if PerkRules.fitsForm(perk, form) then
-					table.insert(cards, { perk = perk, form = form })
+				if PerkRules.isBoon(perk) then
+					table.insert(boons, { perk = perk })
 				end
 			end
-			add(`{Config.DEFENSES[form].displayName} · up to {Config.THREAD_SLOTS}`, cards)
+			add("BOONS · for you", boons)
+		elseif weapon and threadsFor == weapon then
+			addKinds(Config.WEAPONS[weapon].displayName, function(perk)
+				return PerkRules.fitsWeapon(perk, weapon)
+			end, function(perk)
+				return { perk = perk }
+			end)
+		else
+			local form = threadsFor :: Types.DefenseId
+			addKinds(Config.DEFENSES[form].displayName, function(perk)
+				return PerkRules.fitsForm(perk, form)
+			end, function(perk)
+				return { perk = perk, form = form }
+			end)
 		end
-		add("BOONS · for you", boons)
 		if typeof(teamDares) == "string" then
 			local held = PerkRules.decodeIds(teamDares)
 			dareChips(
