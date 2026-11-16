@@ -1464,12 +1464,12 @@ function DefenseService.at(gridIndex: number, x: number, z: number): Model?
 	return occupied[BuildRules.cellKeys(gridIndex, x, z, 1)[1]]
 end
 
--- Removes every defense `userId` owns at once, no refund (the Practice Yard's lane reset, or its owner leaving):
--- traps before the mounts they could stand on.
-function DefenseService.removeOwned(userId: number)
+-- Removes every defense `userId` owns at once, no refund (the Practice Yard's lane reset, or its owner leaving;
+-- the Testing Range's Clear lane only those `where` keeps): traps before the mounts they could stand on.
+function DefenseService.removeOwned(userId: number, where: ((defense: Model) -> boolean)?)
 	local mounts = {}
 	for defense in placed do
-		if defense:GetAttribute(ATTR.Owner) == userId then
+		if defense:GetAttribute(ATTR.Owner) == userId and (not where or where(defense)) then
 			if mountGrids[defense] then
 				table.insert(mounts, defense)
 			else

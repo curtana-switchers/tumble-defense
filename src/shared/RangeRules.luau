@@ -79,6 +79,24 @@ function RangeRules.weaponAttr(weapon: string, field: string): string
 	return `Range{weapon}{field}`
 end
 
+-- The lane a defense at `point` stands on (Clear lane's traps): the one whose walk, from its mouth `from` to its
+-- end `to` (a Still lane's is its mouth), passes nearest it seen from above. nil without lanes.
+function RangeRules.laneOf(point: Vector3, lanes: { { from: Vector3, to: Vector3 } }): number?
+	local best, bestDistance = nil, math.huge
+	for index, lane in lanes do
+		local a = Vector2.new(lane.from.X, lane.from.Z)
+		local ab = Vector2.new(lane.to.X, lane.to.Z) - a
+		local p = Vector2.new(point.X, point.Z)
+		local length = ab:Dot(ab)
+		local share = if length > 0 then math.clamp((p - a):Dot(ab) / length, 0, 1) else 0
+		local distance = (a + ab * share - p).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = index, distance
+		end
+	end
+	return best
+end
+
 -- A weapon's DPS clock after another hit `gap` seconds after the last: steady attacks count their gaps, but
 -- after a pause longer than Config.RANGE_IDLE the clock only adds one attack's `interval` (the first hit starts
 -- it at one `interval` too).

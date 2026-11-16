@@ -4,7 +4,7 @@
 -- (DefenseService.limitTo). The post by its mouth (a PracticeReset part; PracticeMenu puts a prompt on the owner's
 -- only, client side) opens the lane menu: RequestPracticeReset removes everything they built and sends its enemies
 -- again (RangeService.restartLane), RequestPracticeEnemies sets what walks it (a Config.PRACTICE kind their Codex has
--- found, in a pack; refused when the lanes together would keep more than Config.PRACTICE.maxEnemies out, and lane
+-- found, in a pack, or nothing: PracticeRules.NONE; refused when the lanes together would keep more than Config.PRACTICE.maxEnemies out, and lane
 -- spawns wait at that cap: RangeService.capEnemies). Leaving clears the lane, puts its enemies back to the default and
 -- frees it for the next arrival. RequestPracticePrivate makes the lane private (user 2026-11-13: no one else's weapon
 -- touches its enemies, `canHit`; its Private attribute) or shared again (the default; leaving makes it shared). Touching the PracticeExit pad sends a player back to the lobby. The weapon dummies
@@ -73,6 +73,12 @@ end
 
 -- Sets what walks lane `lane` and publishes it (and the server's planned total).
 local function setEnemies(lane: number, spec: PracticeRules.Spec)
+	if spec.kind == PracticeRules.NONE then
+		RangeService.emptyLane(lane)
+		PracticeRules.write(state, lane, spec)
+		state:SetAttribute(ATTR.Planned, RangeService.planned())
+		return
+	end
 	RangeService.setLane(
 		lane,
 		spec.kind :: Types.EnemyKind,
@@ -92,8 +98,11 @@ end
 
 -- Whether `player` may send `kind`: the lane's first kind always, the rest once their Codex has found them.
 local function mayUse(player: Player, kind: string): boolean
+	if kind == PracticeRules.NONE or kind == Config.PRACTICE.kinds[1] then
+		return true
+	end
 	local key = CodexRules.enemyKey(kind)
-	return kind == Config.PRACTICE.kinds[1] or key ~= nil and Codex.has(player, key)
+	return key ~= nil and Codex.has(player, key)
 end
 
 -- Clears lane `lane`: its owner's defenses gone, its enemies sent again.
@@ -172,8 +181,10 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 			clearLane(lane, player.UserId)
 		end
 	end)
+	local kindIds = table.clone(Config.PRACTICE.kinds)
+	table.insert(kindIds, PracticeRules.NONE)
 	RemoteService.listen("RequestPracticeEnemies", {
-		Validate.oneOf(Config.PRACTICE.kinds),
+		Validate.oneOf(kindIds),
 		Validate.integer(1, Config.PRACTICE.maxEnemies),
 		Validate.integer(1, #Config.PRACTICE.armor),
 		Validate.oneOf(Config.PRACTICE.auras),
@@ -190,13 +201,12 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 		if not lane or not PracticeRules.valid(spec) or not mayUse(player, spec.kind) then
 			return
 		end
-		if not PracticeRules.fits(RangeService.planned(), RangeService.packOf(lane), spec.pack) then
+		if not PracticeRules.fits(RangeService.planned(), RangeService.packOf(lane), PracticeRules.walking(spec)) then
 			return
 		end
 		setEnemies(lane, spec)
-		print(
-			`[PracticeService] {player.Name} set lane {lane}: {state:GetAttribute(RangeRules.laneAttr(lane, "Dummy"))}`
-		)
+		local dummy = state:GetAttribute(RangeRules.laneAttr(lane, "Dummy"))
+		print(`[PracticeService] {player.Name} set lane {lane}: {dummy or "no enemies"}`)
 	end)
 
 	for _, pad in MapService.getTagged(arena, "PracticeExit") do

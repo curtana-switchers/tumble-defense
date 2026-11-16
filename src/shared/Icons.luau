@@ -166,6 +166,8 @@ export type Kind =
 	-- A run's kind (MatchRules.kindOf): Casual or Competitive.
 	| "Casual"
 	| "Competitive"
+	-- No enemies on a lane (the Practice Yard's and Testing Range's None tile).
+	| "None"
 
 export type Tag = {
 	frame: Frame,
@@ -644,6 +646,11 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.5, 0.6, 0.16, COLOR.Ink),
 			s(0.5, 0.72, 0.08, 0.18, COLOR.Ink, 0.3),
 		},
+	},
+	-- A red no-sign: a ring with a bar across (no enemies).
+	None = {
+		filled = { circle(0.5, 0.5, 0.86, COLOR.Bad) },
+		details = { circle(0.5, 0.5, 0.58, COLOR.Ink), s(0.5, 0.5, 0.7, 0.15, COLOR.Bad, 0.3, -45) },
 	},
 	-- A gold medal on a ribbon (achievements).
 	Medal = {

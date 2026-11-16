@@ -113,6 +113,7 @@ local INFO: { [string]: Info } = {
 	Piece = { name = "Cosmetic piece", text = "Pieces from daily boxes build box-only cosmetics" },
 	Lock = { name = "Unlocks", text = "Unlock weapons and traps for good" },
 	Medal = { name = "Awards", text = "Achievements and titles" },
+	None = { name = "No enemies", text = "Nothing walks the lane; your traps stay" },
 	Palette = { name = "Cosmetics", text = "Confetti, Core skins and skins for your weapons and traps" },
 	Shop = { name = "Shop", text = "Theme cosmetics, emotes and game passes, for Robux" },
 	Emote = { name = "Emotes", text = "Your emote wheel: wave, cheer, dance and more" },

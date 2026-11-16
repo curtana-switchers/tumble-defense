@@ -99,7 +99,7 @@ local ICONS: { Group } = {
 	{ title = "SHOP", icons = { "Place", "Swap", "Preview", "Dice", "Weapon" } },
 	{
 		title = "MATCH",
-		icons = { "Core", "Wave", "Trophy", "Upgrade", "Repair", "Sell", "Tier", "Broken", "Dazed", "Player" },
+		icons = { "Core", "Wave", "Trophy", "Upgrade", "Repair", "Sell", "Tier", "Broken", "Dazed", "Player", "None" },
 	},
 	{
 		title = "PROGRESS",

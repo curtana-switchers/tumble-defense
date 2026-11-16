@@ -14,7 +14,8 @@
 -- RequestRangeLevel pins every form of the player's at one level (FormLevels.pin).
 -- RequestRangePay (with the pass) picks the stage the range's kills pay as (payStage); each player's kill coins
 -- since their reset are their RangeRules.ATTR.Coins (`paid`).
--- The map's TestSpots are published for Go to (RequestSandboxGoTo).
+-- The map's TestSpots are published for Go to (RequestSandboxGoTo). RequestRangeClear (Clear lane) empties a lane
+-- and takes the caller's defenses off it (RangeRules.laneOf over each lane's mouth to its RouteGoal).
 -- In Studio, ServerStorage.DebugRangeDummy (BindableEvent: lane or 0 for every lane, kind or "" to empty it,
 -- armor pieces) sets lane dummies and ServerStorage.DebugRangeReset clears every lane's readout, for tests
 -- (tests/TtkLive.luau).
@@ -28,6 +29,7 @@ local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local BossService = require(script.Parent.BossService)
 local CheckpointService = require(script.Parent.CheckpointService)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DefenseService = require(script.Parent.DefenseService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local FormLevels = require(ServerScriptService.Common.FormLevels)
@@ -101,6 +103,8 @@ type Lane = {
 local RangeService = {}
 
 local lanes: { Lane } = {}
+-- Each lane's walk seen from above, mouth to RouteGoal (a Still lane's: its mouth), for RangeRules.laneOf.
+local walks: { { from: Vector3, to: Vector3 } } = {}
 local state: Folder
 local lastStep = 0
 -- The match ended (`stop`): no more respawns.
@@ -569,6 +573,13 @@ function RangeService.setLane(
 	end
 end
 
+-- Nothing walks lane `index` (the Practice Yard's None), and anything else on it goes too.
+function RangeService.emptyLane(index: number)
+	if lanes[index] then
+		setLanes(index, nil)
+	end
+end
+
 -- Lane `index`'s readout emptied and its dummies sent again from its start (the Practice Yard's lane reset).
 function RangeService.restartLane(index: number)
 	local lane = lanes[index]
@@ -589,8 +600,14 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 	end
 	local markers = MapService.getSpawnMarkers(arena)
 	local reaching: { [number]: true } = {}
+	-- Goal{id} ends Spawn{id}'s lane (SandboxMap).
+	local goals: { [string]: Vector3 } = {}
+	for _, goal in MapService.getTagged(arena, "RouteGoal") do
+		goals[goal.Name] = goal.Position
+	end
 	for index, point in MapService.getSpawns(arena) do
 		local marker = markers[index]
+		walks[index] = { from = point, to = goals[(marker.Name:gsub("^Spawn", "Goal"))] or point }
 		local count, gap, sign = marker:GetAttribute("Count"), marker:GetAttribute("Gap"), marker:GetAttribute("Sign")
 		local pack = marker:GetAttribute("Pack")
 		local reach = marker:GetAttribute("Reach") == true
@@ -674,6 +691,21 @@ function RangeService.start(stateFolder: Folder, arena: Model, inRange: (player:
 				pack = if pack ~= 0 then pack :: number else nil,
 			}
 		setLanes(index, dummy)
+	end)
+	RemoteService.listen("RequestRangeClear", { Validate.integer(0, #lanes) }, function(player, lane)
+		if not inRange(player) then
+			return
+		end
+		local index = lane :: number
+		setLanes(index, nil)
+		DefenseService.removeOwned(
+			player.UserId,
+			if index == 0
+				then nil
+				else function(defense)
+					return RangeRules.laneOf(defense:GetPivot().Position, walks) == index
+				end
+		)
 	end)
 	-- -1 = the player's own levels again.
 	RemoteService.listen("RequestRangeLevel", { Validate.integer(-1, Config.FORM_LEVEL.cap) }, function(player, level)

@@ -2,7 +2,7 @@
 -- The Practice Yard's lanes (mode "Practice", PracticeService; DESIGN: Practice Yard). Each player there owns one
 -- trap lane and builds only inside it. MatchState carries ATTR.Practice (true there) and per lane `laneAttr(lane,
 -- field)` with Box (CFrame: the lane's build box's middle), Size (Vector3: its size), Owner (UserId, nil = free),
--- Kind (the enemy kind walking it), Pack (how many at once), Armor (an index into Config.PRACTICE.armor), Aura (nil =
+-- Kind (the enemy kind walking it, NONE = nothing), Pack (how many at once), Armor (an index into Config.PRACTICE.armor), Aura (nil =
 -- none) and Elite (true or nil): its `Spec`; Private (true or nil: only its owner's weapon touches its enemies); ATTR.Planned is how many dummies every lane together
 -- keeps out (RangeService.planned). A player's lane is their ATTR.Lane (nil = none: every lane taken). The lane menu
 -- (PracticeMenu) asks RequestPracticeReset and RequestPracticeEnemies. Testable through MCP.
@@ -11,9 +11,12 @@ local Types = require(script.Parent.Types)
 
 local PracticeRules = {}
 
--- What walks a lane: an enemy kind, how many at once, an armor set (index into Config.PRACTICE.armor), an aura
--- ("" = none) and whether they are Elite.
+-- What walks a lane: an enemy kind (NONE: nothing; the rest stays for the next kind picked), how many at once, an
+-- armor set (index into Config.PRACTICE.armor), an aura ("" = none) and whether they are Elite.
 export type Spec = { kind: string, pack: number, armor: number, aura: string, elite: boolean }
+
+-- The kind for no enemies (the lane menu's None tile, first; user 2026-11-15). Traps stay.
+PracticeRules.NONE = ""
 
 PracticeRules.ATTR = table.freeze({
 	Practice = "Practice",
@@ -41,9 +44,14 @@ function PracticeRules.fits(planned: number, pack: number, newPack: number): boo
 	return planned - pack + newPack <= Config.PRACTICE.maxEnemies
 end
 
--- True when `kind` is on the lane menu.
+-- True when `kind` is on the lane menu (None too).
 function PracticeRules.isKind(kind: unknown): boolean
-	return typeof(kind) == "string" and table.find(Config.PRACTICE.kinds, kind) ~= nil
+	return kind == PracticeRules.NONE or typeof(kind) == "string" and table.find(Config.PRACTICE.kinds, kind) ~= nil
+end
+
+-- How many dummies `spec` keeps out at once: its pack, none for None.
+function PracticeRules.walking(spec: Spec): number
+	return if spec.kind == PracticeRules.NONE then 0 else spec.pack
 end
 
 -- True when `pack` is on the lane menu.

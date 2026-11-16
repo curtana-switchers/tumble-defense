@@ -55,7 +55,6 @@ Cogs pile up: the 0.6.16.0 rerun has every unlock bought in 43-54 runs and 1 run
 ## M9: UI and content pass (planned 2026-11-15)
 The UI restyle first (the brown look has waited long enough, user 2026-11-15), then small fixes and features, Endless dropped, an evaluation of all current content with the reworks it turns up, Tinker's Keep as a fifth map, and a balance pass over the result. M10 then adds the look, controls and release on top.
 Test tools and fixes first (user 2026-11-15 notes), so the content work after them is easier to test:
-- [ ] Range: no enemies (user 2026-11-15): an easy way to have nothing walking a lane, or every lane (a None tile first among the enemy tiles, and the range starting empty or not, settled at the task); Clear lane does one lane today and is easy to miss.
 - [ ] Small fixes (user 2026-11-15): the Thornwheel turned 90° (screenshot both ways first, it spins out of a wall); the gold arrow (LobbyGuide `pointAt`) over the daily chest whenever it's ready, after the next map's arrow; emotes and the emote NPCs out for now behind a Config switch (the wheel and its key/button, the Shop's Emotes tab, LobbyEmoters, the 6 emote products off PENDING's dashboard list; back After launch).
 
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):

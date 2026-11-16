@@ -6,8 +6,9 @@
 -- icon in its colour); then the enemy kinds as picture tiles (their real model, name and Caster, Ranged or Big
 -- icons) and the bosses with Mini and Full. In the range also how many walk at once (PACK: the lane's own or
 -- RangeRules.PACKS) and the Dares on them (a chip each, a tap adding a stack up to Config.DARE_STACKS, then none);
--- a tile sets the picked lane's dummy, which walks it on repeat, Clear lane empties it (bosses too) and a boss walks it
--- once (RequestRangeDummy); in the Studio sandbox they send
+-- a tile sets the picked lane's dummy, which walks it on repeat, the None tile (first; user 2026-11-15) empties it
+-- (bosses too) and a boss walks it once (RequestRangeDummy); Clear lane empties it and takes the player's own traps
+-- off it too (RequestRangeClear); in the Studio sandbox they send
 -- enemies from the portal (RequestSandboxSpawn; the server checks it's a sandbox). Go to (the range only): a chip
 -- per station of the map (RangeRules spots) that moves the player there (RequestSandboxGoTo). Stats (the range only): the
 -- player's damage, hits and DPS with each weapon they hit dummies with (RangeRules weapon attributes), and Start
@@ -76,6 +77,8 @@ local AURA_CHIP = 148
 local CHIP_ICON = 24
 local TILE = Vector2.new(124, 116)
 local TILE_ICON = 22
+-- The None tile's sign.
+local NONE_ICON = 64
 local BOSS_CARD = Vector2.new(270, 112)
 local BOSS_PICTURE = 96
 -- The Stats tab: Start over's width, a weapon line's height.
@@ -341,8 +344,13 @@ function SandboxMenu.start()
 	refreshWhere()
 	if inRange then
 		local clear = chip(where, "Clear", "Clear lane", CLEAR_CHIP)
+		tip(clear, "Clear lane", {
+			"Empties the picked lane (All: every lane), bosses too",
+			"and removes your traps on it (All: all of yours)",
+			"The None tile empties it and leaves the traps",
+		})
 		clear.Activated:Connect(function()
-			setDummy:FireServer(lane, "", {}, "", false, "Full", {}, 0)
+			Remotes.get("RequestRangeClear"):FireServer(lane)
 		end)
 	end
 
@@ -515,6 +523,22 @@ function SandboxMenu.start()
 	end
 
 	local enemies = addGroup(dummies, if inRange then "ENEMIES · walk the lane" else "ENEMIES · from the portal")
+	if inRange then
+		-- None: nothing walks the picked lane (All: any lane); traps stay (Clear lane takes yours too).
+		local none = Ui.tile(dummies.list, "None", "None")
+		none.button.Size = UDim2.fromOffset(TILE.X, TILE.Y)
+		Icons.make(none.picture, "None", NONE_ICON).Position = UDim2.fromScale(0.5, 0.5)
+		tip(
+			none.button,
+			"None",
+			{ "Nothing walks the picked lane (All: every lane), bosses too", "Your traps stay" },
+			"None"
+		)
+		none.button.Activated:Connect(function()
+			setDummy:FireServer(lane, "", {}, "", false, "Full", {}, 0)
+		end)
+		table.insert(enemies.items, none.button)
+	end
 	for _, kind: Types.EnemyKind in kinds do
 		local stats = Config.ENEMIES[kind]
 		local tile = Ui.tile(dummies.list, kind, nameOf(kind))

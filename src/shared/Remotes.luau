@@ -109,6 +109,9 @@ Remotes.NAMES = table.freeze({
 	-- lane) walks a dummy of ordinary kind `what` wearing `armor`, carrying `aura` ("" = none), Elite if `elite`,
 	-- on repeat ("" = empty it; every lane also drops the strays); a boss `what` in `size` walks it once.
 	"RequestRangeDummy",
+	-- (lane) Test range: Clear lane: lane `lane` (0 = every lane) emptied as by "" above, and the caller's own
+	-- defenses on it removed (RangeRules.laneOf; every lane: all of theirs).
+	"RequestRangeClear",
 	-- () Test range: clears every lane's readout (walking dummies start over) and the caller's weapon readout.
 	"RequestRangeReset",
 	-- () Practice Yard, your own lane only: removes everything you built there and sends its enemies again.

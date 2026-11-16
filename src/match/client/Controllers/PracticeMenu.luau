@@ -2,7 +2,8 @@
 -- The Practice Yard's lane menu (PracticeRules; phone-first), opened from the prompt this client puts on its own
 -- lane's post (its PracticeReset button; no one else sees it), as the shop stall's prompt is made (ShopStall).
 -- Two tabs (user 2026-11-13: test counters to warded, armored and other packs). PRESETS: Config.PRACTICE.presets, one
--- tap each (a name and what it sends). BUILD: the enemy (six tiles), then rows for how many at once (with an Elite
+-- tap each (a name and what it sends). BUILD: the enemy (None first, user 2026-11-15: nothing walks the lane and your
+-- traps stay; then six tiles), then rows for how many at once (with an Elite
 -- toggle), the armor set and the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
 -- over with it; what the lane sends now is lit. Pack sizes and presets that would put the server over
 -- Config.PRACTICE.maxEnemies are greyed out. Enemies your Codex hasn't found show as ??? (and presets of them), and
@@ -33,11 +34,16 @@ local PRACTICE = Config.PRACTICE
 local WIDTH = 520
 local TAB_WIDTH = 140
 local COLUMNS = 3
--- Build: enemy tiles, then a row each for the pack (and Elite), the armor and the aura, a lead cell on the left.
+-- Build: the None tile and the enemy tiles, KIND_COLUMNS a row, then a row each for the pack (and Elite), the armor
+-- and the aura, a lead cell on the left.
+local KIND_COLUMNS = 4
+local KINDS: { string } = { PracticeRules.NONE }
+table.move(PRACTICE.kinds, 1, #PRACTICE.kinds, 2, KINDS)
 local TILE = 88
 local NAME = 24
+local NONE_ICON = 48
 local LEAD = 64
-local KINDS_ROWS = math.ceil(#PRACTICE.kinds / COLUMNS)
+local KINDS_ROWS = math.ceil(#KINDS / KIND_COLUMNS)
 local ROWS_Y = Ui.TAB_HEADER + KINDS_ROWS * (TILE + Ui.GAP)
 local BUILD_END = ROWS_Y + 3 * (Ui.TOUCH + Ui.GAP)
 -- Presets: a grid of buttons, each a name over what it sends.
@@ -61,6 +67,9 @@ end
 
 -- What a spec sends, in a few words: "6 Orcs · Shield · Warding · Elite".
 local function describe(spec: PracticeRules.Spec): string
+	if spec.kind == PracticeRules.NONE then
+		return "No enemies"
+	end
 	local parts = { `{spec.pack} x {nameOf(spec.kind)}` }
 	if spec.armor > 1 then
 		table.insert(parts, PRACTICE.armor[spec.armor].label)
@@ -134,30 +143,39 @@ function PracticeMenu.start()
 		presets[i] = { button = button, name = name, detail = detail }
 	end
 
-	-- BUILD: the enemy tiles (a picture and name, or ??? and a lock until the Codex has it).
-	type Tile = { button: TextButton, name: TextLabel, lock: Frame, view: ViewportFrame }
+	-- BUILD: the None tile (its sign), then the enemy tiles (a picture and name, or ??? and a lock until the Codex has
+	-- it).
+	type Tile = { button: TextButton, name: TextLabel, lock: Frame, view: GuiObject }
 	local tiles: { [string]: Tile } = {}
-	for i, kind in PRACTICE.kinds do
-		local button = Ui.button(pages.BUILD, kind, "")
+	for i, kind in KINDS do
+		local none = kind == PracticeRules.NONE
+		local button = Ui.button(pages.BUILD, if none then "None" else kind, "")
 		Ui.placeInRow(
 			button,
 			WIDTH,
-			(i - 1) % COLUMNS + 1,
-			COLUMNS,
-			Ui.TAB_HEADER + math.floor((i - 1) / COLUMNS) * (TILE + Ui.GAP),
+			(i - 1) % KIND_COLUMNS + 1,
+			KIND_COLUMNS,
+			Ui.TAB_HEADER + math.floor((i - 1) / KIND_COLUMNS) * (TILE + Ui.GAP),
 			TILE
 		)
-		local view = Thumbnail.new(button)
-		view.Position = UDim2.fromOffset(4, 4)
-		view.Size = UDim2.new(1, -8, 1, -NAME - 4)
-		local stats = Config.ENEMIES[kind :: Types.EnemyKind]
-		local spell = stats.spells and (Config.SPELLS :: any)[stats.spells[1]] :: Types.SpellStats?
-		Thumbnail.showModel(
-			view,
-			EnemyLook.build(kind, kind :: Types.EnemyKind, stats, spell and spell.color).model,
-			LOOK
-		)
-		local name = Ui.label(button, "Name", nameOf(kind), "Small")
+		local view: GuiObject
+		if none then
+			view = Icons.make(button, "None", NONE_ICON)
+			view.Position = UDim2.new(0.5, 0, 0.5, -NAME / 2)
+		else
+			local thumbnail = Thumbnail.new(button)
+			thumbnail.Position = UDim2.fromOffset(4, 4)
+			thumbnail.Size = UDim2.new(1, -8, 1, -NAME - 4)
+			local stats = Config.ENEMIES[kind :: Types.EnemyKind]
+			local spell = stats.spells and (Config.SPELLS :: any)[stats.spells[1]] :: Types.SpellStats?
+			Thumbnail.showModel(
+				thumbnail,
+				EnemyLook.build(kind, kind :: Types.EnemyKind, stats, spell and spell.color).model,
+				LOOK
+			)
+			view = thumbnail
+		end
+		local name = Ui.label(button, "Name", if none then "None" else nameOf(kind), "Small")
 		name.AnchorPoint = Vector2.new(0, 1)
 		name.Position = UDim2.new(0, 4, 1, -2)
 		name.Size = UDim2.new(1, -8, 0, NAME)
@@ -230,7 +248,7 @@ function PracticeMenu.start()
 		return if lane then PracticeRules.read(state, lane) else nil
 	end
 	local function found(kind: string): boolean
-		if kind == PRACTICE.kinds[1] then
+		if kind == PracticeRules.NONE or kind == PRACTICE.kinds[1] then
 			return true
 		end
 		local key = CodexRules.enemyKey(kind)
@@ -242,8 +260,8 @@ function PracticeMenu.start()
 		local planned = state:GetAttribute(PracticeRules.ATTR.Planned)
 		return PracticeRules.fits(
 			if typeof(planned) == "number" then planned else 0,
-			if now then now.pack else 0,
-			spec.pack
+			if now then PracticeRules.walking(now) else 0,
+			PracticeRules.walking(spec)
 		)
 	end
 	local function send(spec: PracticeRules.Spec)
@@ -293,7 +311,7 @@ function PracticeMenu.start()
 			local open = found(id)
 			tile.view.Visible = open
 			tile.lock.Visible = not open
-			tile.name.Text = if open then nameOf(id) else "???"
+			tile.name.Text = if id == PracticeRules.NONE then "None" elseif open then nameOf(id) else "???"
 			Ui.paint(tile.button, if id == spec.kind then COLOR.Good elseif open then nil else COLOR.Off, open)
 		end
 		for size, button in packButtons do
