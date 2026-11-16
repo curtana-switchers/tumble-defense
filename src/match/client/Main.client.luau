@@ -158,6 +158,7 @@ CameraController.start({
 	aimable = function()
 		return phase() == "Combat" and not BuildController.isPlacing()
 	end,
+	ghost = true,
 })
 WeaponController.start({
 	-- Not while the tutorial locks attacking.

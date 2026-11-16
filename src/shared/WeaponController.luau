@@ -32,6 +32,7 @@ local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponAnimator = require(script.Parent.WeaponAnimator)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
+local ViewGhost = require(ReplicatedStorage.Shared.ViewGhost)
 
 local COLOR = Ui.COLOR
 local FLASH_TIME = 0.12
@@ -155,10 +156,14 @@ local function enemyBodies(): { Body }
 end
 
 -- Where a screen ray first meets an enemy or the arena, up to `range` studs from the camera.
-local function aimPoint(ray: Ray, character: Model, range: number): Vector3
+-- `fromCamera` goes through the parts ViewGhost has faded.
+local function aimPoint(ray: Ray, character: Model, range: number, fromCamera: boolean?): Vector3
 	local direction = ray.Direction.Unit
-	local result = workspace:Raycast(ray.Origin, direction * range, arenaParams(character))
-	local nearest = if result then result.Distance else range
+	local params = arenaParams(character)
+	local result = if fromCamera
+		then ViewGhost.cast(ray.Origin, direction * range, params)
+		else workspace:Raycast(ray.Origin, direction * range, params)
+	local nearest = if result then (result.Position - ray.Origin).Magnitude else range
 	-- Enemy visuals ignore queries, so test their bodies directly.
 	for _, body in enemyBodies() do
 		local distance = WeaponRules.raySphere(ray.Origin, direction, body.part.Position, body.radius)
@@ -833,7 +838,7 @@ function WeaponController.start(options: Options)
 		-- The Studio inspect camera can look from anywhere, so attacks go where the body faces.
 		local target = if player:GetAttribute("InspectCamera") == true
 			then origin + root.CFrame.LookVector * range
-			else aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude)
+			else aimPoint(ray, character, range + (camera.CFrame.Position - origin).Magnitude, true)
 		local params = arenaParams(character)
 		local targets, parts = {}, {}
 		for _, body in enemyBodies() do

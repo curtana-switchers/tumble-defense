@@ -88,6 +88,7 @@ local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
+local ViewGhost = require(ReplicatedStorage.Shared.ViewGhost)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local ATTR = BuildRules.ATTR
@@ -1440,7 +1441,7 @@ function BuildController.start()
 
 	-- The defense under the crosshair (anyone's: any may be repaired), or nil.
 	local function sellableAt(ray: Ray): Model?
-		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, sellParams)
+		local result = ViewGhost.cast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, sellParams)
 		local model = result and result.Instance:FindFirstAncestorOfClass("Model")
 		return if model and model.Parent == defenses then model else nil
 	end
@@ -1473,7 +1474,7 @@ function BuildController.start()
 			table.insert(ignore, model)
 		end
 		previewParams.FilterDescendantsInstances = ignore
-		local result = workspace:Raycast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, previewParams)
+		local result = ViewGhost.cast(ray.Origin, ray.Direction.Unit * RAY_LENGTH, previewParams)
 		local gridIndex = result and BuildRules.gridAt(grids, result.Position)
 		local grid = gridIndex and grids[gridIndex]
 		local x, z

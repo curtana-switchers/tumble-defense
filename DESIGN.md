@@ -259,7 +259,7 @@ Tuning ideas (test first): Wet briefly slows; Wet weakens Burning.
 - One weapon form per loadout. **No specials and no charge attacks**: depth comes from threads. Wind-up and recovery are fine for weight.
 - Input ✓: tap = 1 attack; hold = repeat at the attack interval; release = no new attacks, the current one finishes; aim sets direction. Every melee form is a 3-hit chain (2026-11-02), cycled while held; a burst is one cycle; the Boomerang throws again when it returns; Alchemist's Bombs never reload; the Sunbeam Staff pulses while held.
 - Built on 7 shared **frameworks** ✓ (Blade, Polearm, Blunt, Bow, Crossbow, Wand, Thrown so far); each form is a data config (model and animations, attack sequence, speed, damage and element, reach or projectile, area, status build-up, knockback/stagger, compatible threads).
-- Third-person camera with an over-the-shoulder aim mode ✓. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
+- Third-person camera with an over-the-shoulder aim mode ✓. Structure ghosting ✓ 0.9.17.0 (user 2026-11-15, match only): the camera keeps its zoom and stops only at the ground; walls, roofs, mounts and traps between it and the player, or on the crosshair line up to the player, fade see-through (ViewGhost; small models whole), and camera rays aim and place through them. No silhouettes behind solid map. To consider: ranged shots fly straight from the character; camera shake as a setting on mobile.
 
 | Framework | Shared systems |
 |:-|:-|

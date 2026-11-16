@@ -10,6 +10,8 @@
 -- (recoil and shake) that `kick` adds. The lobby's cursor locks too, but it never aims (`canAim`).
 -- The shoulder shift is swept from the focus with a small sphere, so it stops
 -- short of a wall instead of poking through it (user 2026-11-07); characters and parts nothing queries don't stop it.
+-- With `ghost` (the match) the camera keeps its zoom instead: only the ground stops it, and ViewGhost fades
+-- whatever is in the way (user 2026-11-15).
 -- Studio only: F2 is the inspect camera. The body stops turning and attacks go where it faces, while the mouse
 -- orbits the camera around it, for watching animations from any side.
 local Players = game:GetService("Players")
@@ -23,6 +25,7 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local ViewGhost = require(ReplicatedStorage.Shared.ViewGhost)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 -- Higher eases into and out of aim faster.
@@ -43,6 +46,10 @@ local INSPECT_ATTR = "InspectCamera"
 -- The sphere swept to the shifted camera, in studs (keeps the near plane off walls), and the most hits skipped.
 local CLEAR_RADIUS = 0.6
 local CLEAR_TRIES = 4
+-- With ghosting walls are stepped over, so more of them.
+local GHOST_TRIES = 8
+-- Higher follows a zoom change (the scroll wheel) faster, with ghosting (Roblox's own easing is overridden).
+local ZOOM_RATE = 10
 
 local CameraController = {}
 
@@ -142,14 +149,48 @@ export type Options = {
 	aimable: () -> boolean,
 	-- True while holding right mouse (or the Aim button) may aim; defaults to always.
 	canAim: (() -> boolean)?,
+	-- Keep the zoom and fade what's in the way (ViewGhost) instead of pulling in at walls.
+	ghost: boolean?,
 }
+
+-- With `ghost`: the zoom the player picked, before any pull-in. Roblox's camera hides it, so it's caught as the
+-- camera hands it to its ZoomController (a shared module); nil while that can't be hooked (a changed PlayerModule:
+-- the camera then pulls in at walls as before).
+local pickedZoom: number? = nil
+local function hookZoom(player: Player)
+	local scripts = player:WaitForChild("PlayerScripts", 5)
+	local module = scripts and scripts:WaitForChild("PlayerModule", 5)
+	local cameraModule = module and module:WaitForChild("CameraModule", 5)
+	local zoomModule = cameraModule and cameraModule:WaitForChild("ZoomController", 5)
+	if not (zoomModule and zoomModule:IsA("ModuleScript")) then
+		return
+	end
+	local ok, zoom = pcall(require, zoomModule)
+	if not ok or type(zoom) ~= "table" or type((zoom :: any).SetZoomParameters) ~= "function" then
+		return
+	end
+	local set = (zoom :: any).SetZoomParameters
+	-- Roblox's own starting zoom; the real one comes in when the zoom limits are set just below.
+	pickedZoom = math.clamp(12.5, Config.CAMERA_MIN_ZOOM, Config.CAMERA_MAX_ZOOM);
+	(zoom :: any).SetZoomParameters = function(target: any, delta: any)
+		if typeof(target) == "number" then
+			pickedZoom = target
+		end
+		return set(target, delta)
+	end
+end
 
 function CameraController.start(options: Options)
 	local player = Players.LocalPlayer
+	if options.ghost then
+		hookZoom(player)
+	end
 	-- Never first person: a menu opened there would leave the cursor stuck.
 	player.CameraMinZoomDistance = Config.CAMERA_MIN_ZOOM
 	player.CameraMaxZoomDistance = Config.CAMERA_MAX_ZOOM
 	local blend = 0
+	-- The zoom eased toward the picked one, with ghosting.
+	local zoom: number? = nil
 	local aimButton = TouchControls.add("Aim", "Second")
 	aimButton.Text = "AIM"
 	local touchAim = false
@@ -178,8 +219,8 @@ function CameraController.start(options: Options)
 	clearParams.RespectCanCollide = true
 	clearParams.IgnoreWater = true
 	-- `wanted`, pulled back toward `focus` until a sphere there clears every wall (characters and see-through
-	-- parts ignored).
-	local function clear(focus: Vector3, wanted: CFrame): CFrame
+	-- parts ignored), or only the ground with `groundOnly`.
+	local function clear(focus: Vector3, wanted: CFrame, groundOnly: boolean): CFrame
 		local offset = wanted.Position - focus
 		local length = offset.Magnitude
 		if length < 1e-3 then
@@ -191,14 +232,19 @@ function CameraController.start(options: Options)
 				table.insert(skip, other.Character)
 			end
 		end
-		for _ = 1, CLEAR_TRIES do
+		for _ = 1, if groundOnly then GHOST_TRIES else CLEAR_TRIES do
 			clearParams.FilterDescendantsInstances = skip
 			local hit = workspace:Spherecast(focus, CLEAR_RADIUS, offset, clearParams)
 			if not hit then
 				return wanted
 			end
 			local model = hit.Instance:FindFirstAncestorOfClass("Model")
-			if hit.Instance.Transparency < 0.95 and not (model and model:FindFirstChildOfClass("Humanoid")) then
+			local stops = not groundOnly or hit.Instance:IsA("Terrain") or hit.Normal.Y >= ViewGhost.GROUND_NORMAL
+			if
+				stops
+				and hit.Instance.Transparency < 0.95
+				and not (model and model:FindFirstChildOfClass("Humanoid"))
+			then
 				return wanted.Rotation + focus + offset.Unit * hit.Distance
 			end
 			table.insert(skip, if model and model:FindFirstChildOfClass("Humanoid") then model else hit.Instance)
@@ -231,15 +277,32 @@ function CameraController.start(options: Options)
 
 		blend += ((if aiming then 1 else 0) - blend) * (1 - math.exp(-EASE_RATE * dt))
 		camera.FieldOfView = Config.CAMERA_FOV + (Config.CAMERA_AIM_FOV - Config.CAMERA_FOV) * blend
+		local focus = camera.Focus.Position
 		if alive and not inspectFacing then
 			local shoulder = Config.CAMERA_SHOULDER:Lerp(Config.CAMERA_AIM_SHOULDER, blend)
-			camera.CFrame = clear(camera.Focus.Position, camera.CFrame * CFrame.new(shoulder))
+			local wanted = camera.CFrame
+			local picked = if options.ghost then pickedZoom else nil
+			if picked then
+				-- Undo Roblox's pull-in: back out along the look to the picked zoom.
+				zoom = if zoom then zoom + (picked - zoom) * (1 - math.exp(-ZOOM_RATE * dt)) else picked
+				wanted = wanted.Rotation + focus - wanted.LookVector * (zoom :: number)
+			end
+			camera.CFrame = clear(focus, wanted * CFrame.new(shoulder), picked ~= nil)
 		end
 		local settle = math.exp(-KICK_SETTLE * dt)
 		kickPitch *= settle
 		kickYaw *= settle
 		camera.CFrame *= CFrame.Angles(math.rad(kickPitch - appliedPitch), math.rad(kickYaw - appliedYaw), 0)
 		appliedPitch, appliedYaw = kickPitch, kickYaw
+		if options.ghost then
+			local feet = if alive
+					and humanoid
+					and root
+					and root:IsA("BasePart")
+				then root.Position - Vector3.yAxis * (root.Size.Y / 2 + humanoid.HipHeight - 0.5)
+				else nil
+			ViewGhost.update(camera, if feet then focus else nil, feet, dt)
+		end
 
 		if humanoid then
 			humanoid.AutoRotate = not alive
