@@ -105,6 +105,8 @@ EnemyRules.ATTR = table.freeze({
 	WalkRoutes = "WalkRoutes",
 	-- The Enemies folder: the air lanes new flyers take (comma-separated route indices, like WalkRoutes).
 	AirRoutes = "AirRoutes",
+	-- The Enemies folder: the Stone Walls flyers climb over (encodeOverfly).
+	Overfly = "Overfly",
 	-- A flyer (Config.FLYING): Airborne = true while it flies its air lane (its Route); LiftAt = server time it
 	-- took off and LiftFrom = the ground point it took off from (`lift`), nil for one spawned in the air.
 	Airborne = "Airborne",
@@ -291,16 +293,92 @@ function EnemyRules.readField(attributes: { [string]: unknown }): Types.EnemyFie
 	return {
 		routes = routes,
 		pits = pits,
+		overfly = EnemyRules.decodeOverfly(attributes[EnemyRules.ATTR.Overfly]),
 		min = if typeof(min) == "Vector3" then min else Vector3.one * -math.huge,
 		max = if typeof(max) == "Vector3" then max else Vector3.one * math.huge,
 	}
 end
 
+-- `walls` (Types.Overfly) as the Overfly attribute's text, and back: "x,y,z,yaw,width,depth,height;...".
+function EnemyRules.encodeOverfly(walls: { Types.Overfly }): string?
+	local parts = {}
+	for _, wall in walls do
+		local p = wall.cframe.Position
+		local _, yaw = wall.cframe:ToOrientation()
+		table.insert(
+			parts,
+			string.format(
+				"%.2f,%.2f,%.2f,%.4f,%.2f,%.2f,%.2f",
+				p.X,
+				p.Y,
+				p.Z,
+				yaw,
+				wall.size.X,
+				wall.size.Z,
+				wall.size.Y
+			)
+		)
+	end
+	return if #parts > 0 then table.concat(parts, ";") else nil
+end
+
+function EnemyRules.decodeOverfly(value: unknown): { Types.Overfly }
+	local walls: { Types.Overfly } = {}
+	if typeof(value) ~= "string" then
+		return walls
+	end
+	for entry in string.gmatch(value, "[^;]+") do
+		local n = {}
+		for number in string.gmatch(entry, "[^,]+") do
+			table.insert(n, tonumber(number) or 0)
+		end
+		if #n == 7 then
+			table.insert(walls, {
+				cframe = CFrame.new(n[1], n[2], n[3]) * CFrame.Angles(0, n[4], 0),
+				size = Vector3.new(n[5], n[7], n[6]),
+			})
+		end
+	end
+	return walls
+end
+
+-- How much higher than Config.FLYING.height a flyer over floor point `ground` flies to clear `walls`: its feet
+-- FLYING.overClear over a wall's roof above it, easing up over FLYING.overRamp studs before the wall.
+function EnemyRules.overflyAt(walls: { Types.Overfly }?, ground: Vector3): number
+	if not walls then
+		return 0
+	end
+	local fly = Config.FLYING
+	local extra = 0
+	for _, wall in walls do
+		local need = wall.cframe.Position.Y + fly.overClear - ground.Y - fly.height
+		if need <= extra then
+			continue
+		end
+		local at = wall.cframe:PointToObjectSpace(ground)
+		local dx = math.max(0, math.abs(at.X) - wall.size.X / 2)
+		local dz = math.max(0, math.abs(at.Z) - wall.size.Z / 2)
+		local gap = math.sqrt(dx * dx + dz * dz)
+		if gap < fly.overRamp then
+			-- Smooth at both ends: it noses up, then levels off over the roof.
+			local alpha = 1 - gap / fly.overRamp
+			extra = math.max(extra, need * alpha * alpha * (3 - 2 * alpha))
+		end
+	end
+	return extra
+end
+
 -- Where an airborne flyer is at `time`, from `ground`, its point on its air lane: Config.FLYING.height above it,
--- or on the way there over Config.FLYING.rise seconds from `liftFrom` (where it took off at `liftAt`). Server
--- and clients both use it.
-function EnemyRules.lift(ground: Vector3, liftFrom: Vector3?, liftAt: number?, time: number): Vector3
-	local up = Vector3.new(0, Config.FLYING.height, 0)
+-- or on the way there over Config.FLYING.rise seconds from `liftFrom` (where it took off at `liftAt`); higher over
+-- the Stone Walls in `walls` (overflyAt). Server and clients both use it.
+function EnemyRules.lift(
+	ground: Vector3,
+	liftFrom: Vector3?,
+	liftAt: number?,
+	time: number,
+	walls: { Types.Overfly }?
+): Vector3
+	local up = Vector3.new(0, Config.FLYING.height + EnemyRules.overflyAt(walls, ground), 0)
 	if not liftFrom or not liftAt then
 		return ground + up
 	end

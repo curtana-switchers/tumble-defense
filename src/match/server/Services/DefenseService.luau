@@ -144,6 +144,7 @@ local function publishGrid(index: number)
 	state:SetAttribute(BuildRules.gridSizeAttr(index), grid and grid.size)
 	state:SetAttribute(BuildRules.gridBlockedAttr(index), grid and BuildRules.encodeBlocked(grid))
 	state:SetAttribute(BuildRules.gridHolesAttr(index), grid and BuildRules.encodeBlocked(grid, true))
+	state:SetAttribute(BuildRules.gridTopAttr(index), if grid and grid.top then true else nil)
 end
 
 -- Blocks a mount's grid cells: all of them while it is `shut` (broken or being sold), else just NoBuild ones.
@@ -202,6 +203,23 @@ local function unmount(mount: Model, down: boolean)
 	end
 end
 
+-- Flyers climb over every Stone Wall (EnemyService.setOverfly): their bodies, after one comes or goes.
+local function updateOverfly()
+	local walls: { Types.Overfly } = {}
+	for mount in mountGrids do
+		local id = mount:GetAttribute(ATTR.Defense)
+		local stats = if typeof(id) == "string" then Config.DEFENSES[id] else nil
+		local body = placed[mount]
+		if stats and stats.mount == "Wall" and body then
+			table.insert(walls, {
+				cframe = body.cframe * CFrame.new(0, body.size.Y / 2, 0),
+				size = body.size,
+			})
+		end
+	end
+	EnemyService.setOverfly(walls)
+end
+
 -- Gives a newly placed mount its grids (`place` checked there are indices free).
 local function addMountGrids(mount: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
 	local faces = BuildRules.mountFaces(stats, cframe, size)
@@ -213,6 +231,8 @@ local function addMountGrids(mount: Model, stats: Types.DefenseStats, cframe: CF
 		end
 		local index: number = reused or gridCount
 		local grid = BuildRules.newGrid(face.cframe, face.size)
+		-- A Stone Wall's roof (Config.WALL_TOP_FAMILIES).
+		grid.top = if stats.mount == "Wall" and grid.surface == "Floor" then true else nil
 		BuildRules.block({ grid }, noBuildBoxes)
 		grids[index] = grid
 		gridMount[index] = mount
@@ -221,6 +241,7 @@ local function addMountGrids(mount: Model, stats: Types.DefenseStats, cframe: CF
 	end
 	mountGrids[mount] = indices
 	mount:SetAttribute(ATTR.Grids, BuildRules.encodeGrids(indices))
+	updateOverfly()
 end
 
 -- Frees a mount's grids for reuse.
@@ -232,7 +253,10 @@ local function dropMountGrids(mount: Model)
 		table.insert(freeGrids, index)
 		publishGrid(index)
 	end
-	mountGrids[mount] = nil
+	if mountGrids[mount] then
+		mountGrids[mount] = nil
+		updateOverfly()
+	end
 end
 
 local function showFree(player: Player)

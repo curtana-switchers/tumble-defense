@@ -919,7 +919,8 @@ Config.DEFENSES = {
 	},
 	-- Mounts (user 2026-11-12): wall and ceiling surfaces where the map has none, on the Barricade's tile (G cycles).
 	-- They take damage like any defense; while one is broken the traps on it are off. Numbers provisional.
-	-- A 2x2 stone block, 2 cells tall, that blocks like a Barricade; each side is a 2x2 wall grid.
+	-- A 2x2 stone block, 2 cells tall, that blocks like a Barricade; each side is a 2x2 wall grid, its roof a 2x2
+	-- grid for WALL_TOP_FAMILIES (user 2026-11-15). Flyers climb over it (FLYING `overClear`).
 	WallBlock = {
 		displayName = "Stone Wall",
 		order = 0.1,
@@ -2033,6 +2034,9 @@ Config.DEFENSES = {
 -- off. A tower's range reaches this far above it.
 Config.TRAP_FLOOR_ZONE_HEIGHT = 2
 Config.TOWER_ZONE_HEADROOM = 8
+-- The families that may stand on a Stone Wall's roof (user 2026-11-15: towers; Support too), whatever their
+-- surfaces: a wall-mounted Ricochet tower stands up on it, its barrel swinging down at targets.
+Config.WALL_TOP_FAMILIES = table.freeze({ "Sentry", "Ricochet", "Support" } :: { Types.DefenseFamily })
 -- Support auras (AuraService): each further Mana Crystal over a defense counts this much of the one before; a Bounty
 -- on an elite pays `bountyElite` times its coins; at most `bountyWaveCap` enemies carry a Bounty per wave, team-wide.
 Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWaveCap = 12 })
@@ -2192,8 +2196,12 @@ Config.ROUTE_GHOST_AIR_SPACING = 60
 -- `grounded` seconds unhurt, rising over `rise` seconds onto the nearest air lane. Waves (SurvivalWaves) add
 -- flyers after the wave they come in (WAVE_TYPES, WAVE_BUILD `intro`): `shareFrom` of the wave's other enemies,
 -- growing to `shareTo` by the run's last wave, at least `least`, spread over the wave from `delay` seconds.
+-- Airborne, a flyer climbs over each Stone Wall (EnemyRules.overflyAt): its feet `overClear` studs over the roof,
+-- starting `overRamp` studs before the wall.
 Config.FLYING = table.freeze({
 	height = 6,
+	overClear = 1.5,
+	overRamp = 6,
 	rise = 0.8,
 	grounded = 4,
 	shareFrom = 0.06,

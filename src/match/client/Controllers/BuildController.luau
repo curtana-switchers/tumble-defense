@@ -188,6 +188,7 @@ local PROBLEM_TEXT: { [string]: string } = {
 	PlayerInside = "A player is in the way",
 	NotYourLane = "Build in your own lane",
 	MapInWay = "No room here",
+	OffTop = "Only towers go on a wall's top",
 	-- The tutorial's one valid tile is elsewhere (TutorialRules.onTile).
 	NotTheTile = TutorialRules.TILE_TEXT,
 	-- A piece on the way to the tutorial step's form (TutorialRules.mayCycle).
@@ -282,6 +283,7 @@ local function readGrid(state: Instance, index: number, boxes: { Types.Box }): T
 		return nil
 	end
 	local grid = BuildRules.newGrid(cframe, size)
+	grid.top = if state:GetAttribute(BuildRules.gridTopAttr(index)) == true then true else nil
 	BuildRules.block({ grid }, boxes)
 	-- Decoration's cells and merged grids' holes too (a shut mount's whole face): worked out by the server.
 	BuildRules.decodeBlocked(grid, state:GetAttribute(BuildRules.gridBlockedAttr(index)))
@@ -1469,11 +1471,17 @@ function BuildController.start()
 	local function updatePreview(id: Types.DefenseId, ray: Ray, character: Model?, root: BasePart?): string
 		local stats = Config.DEFENSES[id]
 		local ignore: { Instance } = { defenses }
-		-- Wall and ceiling traps aim at mounts' faces too (Stone Wall, Canopy); the rest see through every defense.
-		if table.find(stats.surfaces, "Wall") or table.find(stats.surfaces, "Ceiling") then
+		-- Wall and ceiling traps aim at mounts' faces too (Stone Wall, Canopy), and towers at a Stone Wall's roof
+		-- (BuildRules.onTop); the rest see through every defense.
+		local faces = table.find(stats.surfaces, "Wall") ~= nil or table.find(stats.surfaces, "Ceiling") ~= nil
+		if faces or BuildRules.onTop(stats) then
 			ignore = {}
 			for _, defense in defenses:GetChildren() do
-				if defense:GetAttribute(ATTR.Grids) == nil then
+				local kind = defense:GetAttribute(ATTR.Defense)
+				local mount = if typeof(kind) == "string" and Config.DEFENSES[kind]
+					then Config.DEFENSES[kind].mount
+					else nil
+				if defense:GetAttribute(ATTR.Grids) == nil or not (faces or mount == "Wall") then
 					table.insert(ignore, defense)
 				end
 			end

@@ -472,7 +472,7 @@ locate = function(enemy: Enemy, time: number): (Vector3, number)
 	local distance = EnemyRules.distanceAt(enemy.path, enemy.distance, enemy.speed, enemy.startedAt, time)
 	local position = EnemyRules.sample(enemy.path, distance)
 	if enemy.airborne then
-		position = EnemyRules.lift(position, enemy.liftFrom, enemy.liftAt, time)
+		position = EnemyRules.lift(position, enemy.liftFrom, enemy.liftAt, time, field.overfly)
 	else
 		position = EnemyRules.ground(field, position)
 	end
@@ -2699,6 +2699,12 @@ local function checkWall(
 		end
 		refresh(instance, enemy, time)
 	end
+end
+
+-- Airborne flyers climb over these Stone Walls (EnemyRules.lift; DefenseService, as they come and go).
+function EnemyService.setOverfly(walls: { Types.Overfly })
+	field.overfly = if #walls > 0 then walls else nil
+	folder:SetAttribute(ATTR.Overfly, EnemyRules.encodeOverfly(walls))
 end
 
 -- Knocked enemies bounce off the walk grid's closed cells and edge (EnemyRules.plan). Clients read the same grid

@@ -426,12 +426,14 @@ export type GridSurface = "Floor" | "Wall" | "Ceiling"
 -- Any GridSurface: its CFrame, size and kind. Defenses snap to Config.GRID_CELL_SIZE cells on its +Y face.
 -- `blocked` = cells nothing may be placed on ("x_z" keys, BuildRules.block), from NoBuild markers.
 -- `holes`: a merged grid's cells under none of its pieces (BuildRules.merge), also in `blocked`.
+-- `top`: a Stone Wall's roof (BuildRules.mountFaces), for Config.WALL_TOP_FAMILIES only, whatever their surfaces.
 export type Grid = {
 	cframe: CFrame,
 	size: Vector3,
 	surface: GridSurface,
 	blocked: { [string]: true }?,
 	holes: { [string]: true }?,
+	top: boolean?,
 }
 
 -- A box volume in the world, such as a NoBuild marker.
@@ -839,6 +841,7 @@ export type PlaceProblem =
 	| "NotTheTile"
 	| "NotTheForm"
 	| "MapInWay"
+	| "OffTop"
 
 -- A floor cell: the index of its floor and its column and row on that floor (0-based).
 export type Cell = { floor: number, x: number, z: number }
@@ -1105,7 +1108,12 @@ export type EnemyField = {
 	slamSlide: number?,
 	-- A knocked body keeps its whole radius from walls (a fine grid; a match's coarse one caps it, WALL_REACH).
 	fullReach: boolean?,
+	-- The Stone Walls airborne flyers climb over (EnemyRules.lift).
+	overfly: { Overfly }?,
 }
+
+-- A Stone Wall's body as flyers see it (EnemyRules.overflyAt): `cframe` at the middle of its roof, `size` its body.
+export type Overfly = { cframe: CFrame, size: Vector3 }
 
 -- A walk grid's cells (FlowField): numbered column + (row - 1) * columns from the cell at `min`.
 -- `height`/`slope`/`below`: the floor heights (FlowField.Grid), when known.

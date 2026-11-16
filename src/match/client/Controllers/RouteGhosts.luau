@@ -152,14 +152,21 @@ function RouteGhosts.start()
 		end
 	end
 
+	-- The Stone Walls flyers climb over, decoded again only when the attribute changes.
+	local overflyText: unknown = nil
+	local overfly: { Types.Overfly } = {}
 	local function step(dt: number)
 		local now = os.clock()
+		local text = enemyFolder:GetAttribute(EnemyRules.ATTR.Overfly)
+		if text ~= overflyText then
+			overflyText, overfly = text, EnemyRules.decodeOverfly(text)
+		end
 		for _, ghost in ghosts do
 			local length = ghost.path.length
 			local distance = ((now - startedAt) * Config.ROUTE_GHOST_SPEED + ghost.offset) % length
 			local position, direction = EnemyRules.sample(ghost.path, distance)
 			if ghost.air then
-				position = EnemyRules.lift(position, nil, nil, now)
+				position = EnemyRules.lift(position, nil, nil, now, overfly)
 			end
 			if ghost.last and distance < ghost.last then
 				ghost.facing = nil -- back at the spawn

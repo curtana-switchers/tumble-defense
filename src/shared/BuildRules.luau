@@ -117,6 +117,11 @@ function BuildRules.gridHolesAttr(index: number): string
 	return `GridHoles{index}`
 end
 
+-- True on a Stone Wall's roof grid (Types.Grid.top).
+function BuildRules.gridTopAttr(index: number): string
+	return `GridTop{index}`
+end
+
 function BuildRules.noBuildAttr(index: number): string
 	return `NoBuild{index}`
 end
@@ -308,8 +313,8 @@ end
 local MOUNT_GRID = 0.2
 
 -- The grids (GridSurface frames) a mount with body `cframe`, `size` (bodyOf) gives: a Wall Block's four sides, each
--- as wide and tall as its footprint; a Canopy's roof underside, facing down. Grid sizes are whole cells, so a face
--- may reach a margin past the body's edge.
+-- as wide and tall as its footprint, then its roof (a Floor face: Types.Grid.top); a Canopy's roof underside, facing
+-- down. Grid sizes are whole cells, so a face may reach a margin past the body's edge.
 function BuildRules.mountFaces(defense: Types.DefenseStats, cframe: CFrame, size: Vector3): { Types.Box }
 	local cell = Config.GRID_CELL_SIZE
 	local span = defense.size * cell
@@ -326,6 +331,8 @@ function BuildRules.mountFaces(defense: Types.DefenseStats, cframe: CFrame, size
 				size = Vector3.new(span, MOUNT_GRID, rows),
 			})
 		end
+		local at = cframe.Position + cframe.UpVector * (size.Y / 2 - MOUNT_GRID / 2)
+		table.insert(faces, { cframe = CFrame.new(at) * cframe.Rotation, size = Vector3.new(span, MOUNT_GRID, span) })
 	elseif defense.mount == "Ceiling" then
 		local at = cframe.Position - cframe.UpVector * (size.Y / 2 - MOUNT_GRID / 2)
 		table.insert(faces, {
@@ -728,6 +735,20 @@ function BuildRules.inReach(center: Vector3, from: Vector3): boolean
 	return (center - from).Magnitude <= Config.BUILD_RANGE
 end
 
+-- True when `defense` may stand on a Stone Wall's roof (Config.WALL_TOP_FAMILIES).
+function BuildRules.onTop(defense: Types.DefenseStats): boolean
+	return table.find(Config.WALL_TOP_FAMILIES, defense.family) ~= nil
+end
+
+-- True when `defense` may go on `grid`: a Stone Wall's roof takes Config.WALL_TOP_FAMILIES, any other grid the
+-- defense's surfaces.
+function BuildRules.fitsSurface(grid: Types.Grid, defense: Types.DefenseStats): boolean
+	if grid.top then
+		return BuildRules.onTop(defense)
+	end
+	return table.find(defense.surfaces, grid.surface) ~= nil
+end
+
 -- The surfaces `defense` mounts on, in lower case: "floor", "floor or wall".
 function BuildRules.surfaceText(defense: Types.DefenseStats): string
 	local names = {}
@@ -752,8 +773,11 @@ function BuildRules.canPlace(
 	area: Types.Box?
 ): Types.PlaceProblem?
 	local grid = grids[gridIndex]
-	if not grid or not table.find(defense.surfaces, grid.surface) then
+	if not grid then
 		return "WrongSurface"
+	end
+	if not BuildRules.fitsSurface(grid, defense) then
+		return if grid.top then "OffTop" else "WrongSurface"
 	end
 	if not BuildRules.fits(grid, x, z, defense.size) then
 		return "Blocked"

@@ -592,7 +592,9 @@ return function(instance: Instance): Types.Cleanup
 					position,
 					if typeof(liftFrom) == "Vector3" then liftFrom else nil,
 					if typeof(liftAt) == "number" then liftAt else nil,
-					time
+					time,
+					-- Read fresh: a Stone Wall placed after this flyer spawned still lifts it.
+					fieldOf(folder).overfly
 				)
 			else
 				position = EnemyRules.ground(field, position)
