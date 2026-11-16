@@ -5213,14 +5213,16 @@ Config.PLAYTIME = table.freeze({
 -- stock (an Enduring one with chance `enduring`), a kit (or Auto Repair), `xpBoost` seconds of the XP Boost, a
 -- piece of the next box-only cosmetic (`set`, in order: `box` pieces finish each; once all are finished the piece
 -- roll drops out) or Cogs from `cogs.min` to `cogs.max` in steps of `cogs.step` (only a little: they pile up). The
--- odds are shown at the chest. Provisional.
+-- odds are shown at the chest. Settled in the 0.9.44.3 Balance pass (were 45/20/15/12/8): with one roll a day the
+-- first box cosmetic (5 pieces) takes about 33 days and all three (25) about 5-6 months, half that with a second
+-- roll (VIP or an ad); Cogs average 10 a roll (tests/Economy.luau counts them).
 Config.DAILY_BOX = table.freeze({
 	rolls = table.freeze({
-		table.freeze({ kind = "Potion", weight = 45 }),
+		table.freeze({ kind = "Potion", weight = 40 }),
 		table.freeze({ kind = "Kit", weight = 20 }),
 		table.freeze({ kind = "XpBoost", weight = 15 }),
-		table.freeze({ kind = "Piece", weight = 12 }),
-		table.freeze({ kind = "Cogs", weight = 8 }),
+		table.freeze({ kind = "Piece", weight = 15 }),
+		table.freeze({ kind = "Cogs", weight = 10 }),
 	}),
 	enduring = 0.1,
 	xpBoost = 900,

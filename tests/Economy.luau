@@ -4,7 +4,10 @@
 -- everything, account levels 10 and 30, the first stage 10 clear and every stage, from the real rules and Config, and
 -- where the Cogs come from and how many by a run. Below level 10 every finished run is one level (AccountRules.gain).
 -- The Cog Shelf (0.9.36.0, Config.COG_SHELF and TITLE_LOOKS) is priced from its last table: the Cogs a run earns
--- once everything is bought, and how many such runs each shelf item costs.
+-- once everything is bought, and how many such runs each shelf item costs. 0.9.44.3: the Challenges' first-win
+-- bonuses (Config.CHALLENGE.bonus: a player of 2+ runs a day plays the Daily as one of them, 3+ the Weekly once a
+-- week, won at the win rate, the Weekly at half of it) and the daily box's Cogs (one free roll a day, its expected
+-- Cogs) count too.
 -- Paste into MCP execute_luau (Server, during a playtest: Edit mode can serve a stale module). Returns markdown, the
 -- assumptions first.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +28,19 @@ local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
 
 local LOSS_WAVES = 6 -- waves cleared in a lost run (pays the flat loss)
 local GOAL_RUNS = 2 -- runs a day it takes to finish the day's pool goals
+local DAILY_FROM, WEEKLY_FROM = 2, 3 -- runs a day from which a player plays the Daily / the Weekly Challenge
+-- The daily box's expected Cogs a roll (Config.DAILY_BOX), one free roll a day.
+local BOX_COGS = (function(): number
+	local total, cogs = 0, 0
+	for _, roll in Config.DAILY_BOX.rolls do
+		total += roll.weight
+		if roll.kind == "Cogs" then
+			cogs += roll.weight
+		end
+	end
+	local range = Config.DAILY_BOX.cogs
+	return cogs / total * (range.min + range.max) / 2
+end)()
 local CODEX_RUNS = 10 -- runs over which every enemy and status is found
 local MAIN_SHARE = 0.25 -- share of the player's kill XP each main form gets
 -- The main forms' level a player needs to win a stage (stage tuning 0.6.16.0: stage 7 asks about +12% over stage 6,
@@ -171,7 +187,9 @@ for _, scenario in SIMS do
 	local mapsOwned = 1
 	local earned, marks = 0, {}
 	local paid: { [string]: boolean } = {}
-	local from = { runs = 0, levels = 0, streak = 0, goals = 0, achievements = 0, emblems = 0, codex = 0 }
+	local from =
+		{ runs = 0, levels = 0, streak = 0, goals = 0, achievements = 0, emblems = 0, codex = 0, challenges = 0, box = 0 }
+	local dailies, weeklies = 0, 0
 	local first, firstMap, every, everyMap, everything, level10, level30, stage10, allStages
 	-- Cogs saved and earned when everything was bought (the Cog Shelf's table).
 	local atEverything: { cogs: number, earned: number }? = nil
@@ -205,6 +223,22 @@ for _, scenario in SIMS do
 	for day = 1, DAYS do
 		local streak = DailyRules.streakReward(day)
 		gain("streak", streak.xp, streak.cogs)
+		addCogs("box", BOX_COGS)
+		if scenario.perDay >= DAILY_FROM then
+			dailies += 1
+			if math.floor(dailies * scenario.winRate) > math.floor((dailies - 1) * scenario.winRate) then
+				local bonus = Config.CHALLENGE.bonus.Daily
+				gain("challenges", bonus.xp, bonus.cogs)
+			end
+		end
+		if scenario.perDay >= WEEKLY_FROM and day % 7 == 1 then
+			weeklies += 1
+			local rate = scenario.winRate / 2
+			if math.floor(weeklies * rate) > math.floor((weeklies - 1) * rate) then
+				local bonus = Config.CHALLENGE.bonus.Weekly
+				gain("challenges", bonus.xp, bonus.cogs)
+			end
+		end
 		local wonToday = false
 		for run = 1, scenario.perDay do
 			runs += 1
@@ -317,16 +351,16 @@ table.insert(out, "")
 table.insert(out, `Cogs earned over {DAYS} days, by source:`)
 table.insert(
 	out,
-	"| Runs a day | Buys | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Total |"
+	"| Runs a day | Buys | Runs | Runs' pay | Levels | Streak | Goals | Achievements | Emblems | Codex | Challenges | Box | Total |"
 )
-table.insert(out, "|---|---|---|---|---|---|---|---|---|---|---|")
+table.insert(out, "|---|---|---|---|---|---|---|---|---|---|---|---|---|")
 for _, entry in sources do
 	local f = entry.from
-	local sum = f.runs + f.levels + f.streak + f.goals + f.achievements + f.emblems + f.codex
+	local sum = f.runs + f.levels + f.streak + f.goals + f.achievements + f.emblems + f.codex + f.challenges + f.box
 	table.insert(
 		out,
 		string.format(
-			"| %d | %s | %d | %d | %d | %d | %d | %d | %d | %d | %d |",
+			"| %d | %s | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d |",
 			entry.scenario.perDay,
 			entry.scenario.buys,
 			entry.runs,
@@ -337,6 +371,8 @@ for _, entry in sources do
 			f.achievements,
 			f.emblems,
 			f.codex,
+			f.challenges,
+			f.box,
 			sum
 		)
 	)
