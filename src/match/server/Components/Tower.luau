@@ -261,8 +261,7 @@ return function(instance: Instance): Types.Cleanup
 				aim = ahead + Vector3.new(0, target.radius, 0)
 			end
 		end
-		-- Wisp Orb: straight out of its face, whatever it targets.
-		local direction = if stats.fireStraight then body.UpVector else aim - from
+		local direction = aim - from
 		if Vector3.new(direction.X, 0, direction.Z).Magnitude < 1e-3 then
 			direction = body.LookVector
 		end

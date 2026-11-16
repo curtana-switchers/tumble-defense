@@ -82,8 +82,11 @@ end
 local function spotFor(id: string, lane: number): (number?, number?, number?)
 	local stats = Config.DEFENSES[id]
 	local x0 = (lane - 1) * 20
+	-- A 1-cell floor trap can't straddle the lane's middle (a cell edge): it takes the cell on the side the dummies
+	-- walk (about 4-9 studs off the west side), not the one past it.
+	local floorX = x0 + if stats.size == 1 then 7 else 8
 	local spots = {
-		Floor = { name = `Lane{lane}FloorNorth`, at = Vector3.new(x0 + 8, 0, 48) },
+		Floor = { name = `Lane{lane}FloorNorth`, at = Vector3.new(floorX, 0, 48) },
 		Ceiling = { name = `Lane{lane}Roof`, at = Vector3.new(x0 + 8, 16, 56) },
 		Wall = { name = if lane == 1 then "WestWall" else `Divider{lane - 1}East`, at = Vector3.new(x0, 2, 48) },
 	}

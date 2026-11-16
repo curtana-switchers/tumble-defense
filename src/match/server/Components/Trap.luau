@@ -1,5 +1,6 @@
 --!strict
--- A trap fires once any enemy touches its zone (DefenseRules), then waits out its cooldown. Its hit lands after
+-- A trap fires once any enemy touches its zone (DefenseRules; checked every Config.DEFENSE_TICK, or every frame
+-- when `quick`), then waits out its cooldown. Its hit lands after
 -- the windup on every enemy in the zone by then (or its `targets` nearest the middle, large ones first with
 -- `prefersLarge`; DefenseService.strike), and
 -- leaves its surface under the zone. A `contact` trap (Spike Tiles, Tar Pit, Hot Coals) instead hits each enemy on it
@@ -204,7 +205,7 @@ return function(instance: Instance): Types.Cleanup
 		if time < nextCheck or rearming or DefenseService.off(trap, time) then
 			return
 		end
-		nextCheck = time + Config.DEFENSE_TICK
+		nextCheck = if stats.quick then 0 else time + Config.DEFENSE_TICK
 		local found = inZone(zone)
 		if stats.contact then
 			touch(found, time)

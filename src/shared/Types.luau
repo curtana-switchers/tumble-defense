@@ -641,6 +641,8 @@ export type DefenseStats = {
 	statusCycle: { StatusId }?,
 	-- Large enemies (Config.LARGE_ENEMY_SIZE) get these instead of `status` (Snare: Staggered, not Rooted).
 	largeStatuses: { StatusId }?,
+	-- Scales how long the statuses it gives last (Snare: its Root holds longer than Bramble Bed's).
+	statusLength: number?,
 	-- Smaller enemies take this share of `damage` (Iron Claw: weak vs small ones); all of it when nil.
 	smallDamage: number?,
 	-- Traps only: hits at most this many enemies, those nearest the zone's middle; all of them when nil.
@@ -652,6 +654,12 @@ export type DefenseStats = {
 	contact: boolean?,
 	-- Traps only: hits whoever is in its zone a second time, its windup after the first hit (the way back).
 	returns: boolean?,
+	-- Traps only: checks its zone every frame, not every Config.DEFENSE_TICK, so it fires the instant an enemy
+	-- touches it (Snare, Chakram Launcher).
+	quick: boolean?,
+	-- Wall traps only: its zone reaches this many cells past its footprint on each side along the wall
+	-- (Thornwheel), so quick enemies stay in it longer.
+	zonePad: number?,
 	-- Auras only (AuraService); `cooldown` is how often it pulses. HP per second to players in it (Healing Flower).
 	heal: number?,
 	-- Walk speed multiplier and share of damage taken off for players in it (War Banner).
@@ -684,14 +692,12 @@ export type DefenseStats = {
 	-- bouncing off walls and Barricades this many times (DefenseRules.ricochetLegs), each leg doing
 	-- `bounceFalloff` of the one before. `ballSpeed` = studs per second (Config.RICOCHET.speed if unset); with
 	-- `ballHop` it follows the floor, dropping off ledges and into pits: each wall bounce kicks it this many studs
-	-- up, falling with the gravity that makes that hop `hopLength` long (DefenseRules.ballTracks; Boulder Cannon). `fireStraight`: it fires straight
-	-- out of its face, not at its target (Wisp Orb).
+	-- up, falling with the gravity that makes that hop `hopLength` long (DefenseRules.ballTracks; Boulder Cannon).
 	bounces: number?,
 	bounceFalloff: number?,
 	ballSpeed: number?,
 	ballHop: number?,
 	hopLength: number?,
-	fireStraight: boolean?,
 	-- Ricochet (Magnet Core): each wall bounce pulls enemies near it in, at this many studs per second.
 	magnet: number?,
 	-- Ricochet (Split Shot): after its last bounce the ball splits into this many fragments fanning out.

@@ -38,7 +38,7 @@ end
 -- Towers and auras: a cylinder of radius `reach` around the defense, from the floor to Config.TOWER_ZONE_HEADROOM (plus its
 -- `headroom`, Skyhunter) above it; a tower on a wall: that height, `reach` to each side and straight out, so
 -- nothing behind the wall. Floor traps: `reach` to each side, Config.TRAP_FLOOR_ZONE_HEIGHT tall. Ceiling traps: `reach` to each
--- side, down to the floor. Wall traps: the footprint, `reach` straight out of the wall.
+-- side, down to the floor. Wall traps: the footprint (plus `zonePad` cells round it), `reach` straight out of the wall.
 function DefenseRules.zone(
 	grid: Types.Grid,
 	defense: Types.DefenseStats,
@@ -73,7 +73,7 @@ function DefenseRules.zone(
 	if grid.surface == "Ceiling" then
 		depth = math.max(1, footprint.Position.Y - groundY)
 	elseif grid.surface == "Wall" then
-		depth, width = defense.reach, defense.size * Config.GRID_CELL_SIZE
+		depth, width = defense.reach, (defense.size + 2 * (defense.zonePad or 0)) * Config.GRID_CELL_SIZE
 	end
 	return {
 		cframe = footprint * CFrame.new(0, depth / 2, 0),

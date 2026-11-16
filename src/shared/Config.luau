@@ -1255,7 +1255,8 @@ Config.DEFENSES = {
 			{ cost = 225, damage = 18, reach = 5 },
 		},
 	},
-	-- Snaps shut on the one enemy nearest its middle and Roots it; large ones only Stagger.
+	-- Snaps shut the instant an enemy steps on it, on the one nearest its middle, and Roots it longer than Bramble
+	-- Bed does (the single-target hold for Elites); large ones only Stagger.
 	Snare = {
 		displayName = "Snare",
 		order = 10,
@@ -1271,13 +1272,15 @@ Config.DEFENSES = {
 		reach = 2,
 		color = Color3.fromRGB(190, 150, 90),
 		cooldown = 5,
-		windup = 0.1,
+		windup = 0,
+		quick = true,
 		damage = 25,
 		knockback = 0,
 		lift = 0,
 		push = "None",
 		status = "Rooted",
 		largeStatuses = { "Staggered" },
+		statusLength = 1.6,
 		targets = 1,
 		sound = "MouseTrapSnap",
 		shot = "Striker",
@@ -1724,8 +1727,8 @@ Config.DEFENSES = {
 			{ cost = 300, damage = 55, reach = 24 },
 		},
 	},
-	-- Fires quick magic orbs straight out of its wall, through enemies and back and forth across the gap, bouncing
-	-- more often than a boulder but hitting softly.
+	-- Fires quick magic orbs out of its wall at the nearest enemy (led like the Boulder Cannon's), through enemies and
+	-- back and forth across the gap, bouncing more often than a boulder but hitting softly.
 	WispOrb = {
 		displayName = "Wisp Orb",
 		order = 16.3,
@@ -1749,7 +1752,7 @@ Config.DEFENSES = {
 		bounces = 4,
 		bounceFalloff = 0.9,
 		ballSpeed = 45,
-		fireStraight = true,
+		target = "Closest",
 		sound = "WispZip",
 		shot = "Ball",
 		upgrades = {
@@ -1789,6 +1792,7 @@ Config.DEFENSES = {
 		},
 	},
 	-- A thorny wheel spinning out of a wall: each enemy against it is torn at on its own, for as long as it stays.
+	-- Its thorns catch a cell past the wheel on each side, so quick enemies stay in reach.
 	Thornwheel = {
 		displayName = "Thornwheel",
 		order = 17.1,
@@ -1812,13 +1816,15 @@ Config.DEFENSES = {
 		sound = "ThornwheelRasp",
 		shot = "Wheel",
 		contact = true,
+		zonePad = 1,
 		upgrades = {
 			{ cost = 90, damage = 11 },
 			{ cost = 140, cooldown = 0.55 },
 			{ cost = 210, damage = 15 },
 		},
 	},
-	-- Throws a blade straight out of a wall: it cuts everyone in its long line going out and again coming back.
+	-- Throws a blade straight out of a wall the instant an enemy enters its line: it cuts everyone in that long line
+	-- going out and again coming back.
 	-- No knockback, so the way back can land.
 	ChakramLauncher = {
 		displayName = "Chakram Launcher",
@@ -1835,7 +1841,8 @@ Config.DEFENSES = {
 		reach = 12,
 		color = Color3.fromRGB(190, 195, 210),
 		cooldown = 3.5,
-		windup = 0.35,
+		windup = 0.15,
+		quick = true,
 		damage = 16,
 		knockback = 0,
 		lift = 0,

@@ -47,7 +47,8 @@ end
 -- another turns into it once full (it waits at full while the enemy fully resists that one). If a `blockedBy`
 -- status is there, those end instead. Crowd control lands shorter as the enemy builds resistance to it
 -- (`resist`), and a stun does nothing while the enemy already has it. `ward` (Warding aura) cuts that share
--- off the duration, and `base` (EnemyStats.ccResist) cuts that share off every crowd control's.
+-- off the duration, and `base` (EnemyStats.ccResist) cuts that share off every crowd control's. `length` scales
+-- the duration (DefenseStats.statusLength: Snare's longer Root).
 function StatusRules.apply(
 	state: Types.StatusState,
 	cc: Types.CcState,
@@ -56,7 +57,8 @@ function StatusRules.apply(
 	now: number,
 	buildUp: number,
 	ward: number?,
-	base: number?
+	base: number?,
+	length: number?
 ): boolean
 	local stats = Config.STATUSES[status]
 	if not stats or (stats.stun and state[status]) or immune(cc, status, now) then
@@ -79,7 +81,7 @@ function StatusRules.apply(
 	local total = math.min((if entry then entry.stacks else 0) + stacks, limit)
 	if stats.becomes and total >= limit and not immune(cc, stats.becomes, now) then
 		state[status] = nil
-		return StatusRules.apply(state, cc, stats.becomes, 1, now, buildUp, ward, base)
+		return StatusRules.apply(state, cc, stats.becomes, 1, now, buildUp, ward, base, length)
 	end
 	local strength = if stats.cc then StatusRules.resist(cc, stats.cc, now, base) else 1
 	if stats.removes then
@@ -87,7 +89,8 @@ function StatusRules.apply(
 			state[other] = nil
 		end
 	end
-	state[status] = { stacks = total, cap = limit, expires = now + stats.duration * strength * (1 - (ward or 0)) }
+	state[status] =
+		{ stacks = total, cap = limit, expires = now + stats.duration * (length or 1) * strength * (1 - (ward or 0)) }
 	return true
 end
 

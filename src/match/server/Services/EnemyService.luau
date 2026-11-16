@@ -923,7 +923,8 @@ local function addStatus(
 	stacks: number,
 	time: number,
 	throughArmor: boolean?,
-	credit: Types.Credit?
+	credit: Types.Credit?,
+	length: number?
 )
 	if
 		not (throughArmor or ArmorRules.allows(enemy.armor, status))
@@ -935,7 +936,8 @@ local function addStatus(
 			time,
 			enemy.stats.buildUp,
 			enemy.ward,
-			enemy.stats.ccResist
+			enemy.stats.ccResist,
+			length
 		)
 	then
 		return
@@ -1198,14 +1200,15 @@ function EnemyService.onJuggle(listener: (coins: number) -> ())
 	juggleListener = listener
 end
 
--- Adds one stack of `status` to an enemy, as from a surface it stands on, for `credit`.
-function EnemyService.applyStatus(instance: Folder, status: Types.StatusId, credit: Types.Credit?)
+-- Adds one stack of `status` to an enemy, as from a surface it stands on, for `credit`; `length` scales its
+-- duration (StatusRules.apply).
+function EnemyService.applyStatus(instance: Folder, status: Types.StatusId, credit: Types.Credit?, length: number?)
 	local enemy = enemies[instance]
 	if not enemy then
 		return
 	end
 	local time = now()
-	addStatus(enemy, status, 1, time, nil, credit)
+	addStatus(enemy, status, 1, time, nil, credit, length)
 	refresh(instance, enemy, time)
 end
 

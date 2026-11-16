@@ -167,7 +167,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Lightning Spire ✓ | F/W | tower | Shocks the strongest enemy, chaining to nearby enemies (more when Wet) |
 | | Sun Prism ✓ | F/W | tower | Focused beam vs large single targets |
 | Ricochet | Boulder Cannon ✓ | W | tower | A barrel on a wooden ball pivot aims and fires a boulder straight through enemies, knocking them along; it bounces off walls and Barricades and comes back in heavy, shrinking hops |
-| | Wisp Orb ✓ | W | tower | 2x2. Fires a faster magic orb straight out of its wall, through enemies and back and forth across the gap; more bounces, less damage per hit |
+| | Wisp Orb ✓ | W | tower | 2x2. Fires a faster magic orb out of its wall at the nearest enemy, through enemies and back and forth across the gap; more bounces, less damage per hit |
 | Elemental | Dragon Head ✓ | W | trap | Fire cone: Burning |
 | | Lava Cauldron ✓ | C | trap | Drops lava that leaves Lava spots |
 | | Rust Gargoyle ✓ | W/C | trap | Rusty mist: Rusted |
@@ -177,13 +177,13 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 | | Hot Coals ✓ | F | trap | Burning patch (Lava surface) |
 | | Tar Pit ✓ | F | trap | Sticky patch: Tarred, a strong slow (Goo surface) |
 | | Icicle Tiles ✓ | F | trap | Ice spikes on entry: damage + Chilled |
-| | Snare ✓ | F | trap | Roots 1 enemy; heavy ones only Staggered |
+| | Snare ✓ | F | trap | Snaps the instant an enemy steps on it: Roots 1 enemy, longer than Bramble Bed; heavy ones only Staggered |
 | | Bramble Bed ✓ | F | trap | Spreading brambles: area Rooted; large enemies only Staggered |
 | | Jinx Sigil ✓ | F/W/C | trap | Little damage; each enemy hit gets the next of Weakened, Exposed, Hushed, until a Hex thread fixes it to one |
 | | Lodestone Rune ✓ | F | trap | Pulls enemies toward its center, weaker further out; low damage, no slow |
-| Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage |
+| Mechanical | Thornwheel ✓ | W | trap | Spinning thorny wheel: sustained contact damage, reaching a cell past the wheel each side |
 | | Swinging Log ✓ | C | trap | Swings across the lane on an interval |
-| | Chakram Launcher ✓ | W | trap | Chakram flies through enemies and comes back (can hit twice) |
+| | Chakram Launcher ✓ | W | trap | Chakram flies the instant an enemy enters its line, through enemies and back (can hit twice) |
 | Support | Healing Flower ✓ | F | aura | Heals players over time in its radius; no revive; doesn't stack |
 | | War Banner ✓ | F | aura | Move speed and damage resistance; doesn't stack |
 | | Bounty Board ✓ | F | aura | Tags a few enemies per wave with Bounty: bonus coins on kill (elites more), capped per wave |

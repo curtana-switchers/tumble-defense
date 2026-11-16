@@ -775,7 +775,7 @@ end
 -- (used up) and raised by its Juggle, EnemyRules.juggleBonus; `stats.smallDamage` of it on smaller than large
 -- enemies; past armor with `stats.piercesArmor`), a stack of
 -- `stats.status` (of each of `stats.largeStatuses` on large enemies) and of `stats.extraStatus`, `stats.stacks`
--- more of each (the element's status too), then a launch (DefenseRules.pushVelocity) from a defense whose body
+-- more of each (the element's status too; `stats.statusLength` scales their duration), then a launch (DefenseRules.pushVelocity) from a defense whose body
 -- has `body` and whose zone is `zone`.
 function DefenseService.strike(
 	defense: Model,
@@ -839,7 +839,7 @@ function DefenseService.strike(
 		table.insert(statuses, stats.extraStatus)
 	end
 	for _, status in statuses do
-		EnemyService.applyStatus(enemy.instance, status, credit)
+		EnemyService.applyStatus(enemy.instance, status, credit, stats.statusLength)
 	end
 	local extra = stats.stacks or 0
 	if extra > 0 then
@@ -849,7 +849,7 @@ function DefenseService.strike(
 		end
 		for _, status in statuses do
 			for _ = 1, extra do
-				EnemyService.applyStatus(enemy.instance, status, credit)
+				EnemyService.applyStatus(enemy.instance, status, credit, stats.statusLength)
 			end
 		end
 	end
