@@ -1243,7 +1243,7 @@ function MatchService.start(setup: Types.MatchSetup)
 				table.insert(bar, form)
 			end
 		end
-		return WeaponService.weaponOf(player), DefenseService.formsOf(player), bar
+		return WeaponService.weaponOf(player), DefenseService.formsOf(player), bar, DefenseService.contractsOf(player)
 	end, function()
 		return match.wave
 	end, function(player)

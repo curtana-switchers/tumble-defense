@@ -1247,6 +1247,23 @@ function DefenseService.formsOf(player: Player): { Types.DefenseId }
 	return forms
 end
 
+-- The contracts `player`'s placed Gnome Huts are on, each once (a Hut still picking has none yet).
+function DefenseService.contractsOf(player: Player): { Types.ContractId }
+	local contracts: { Types.ContractId } = {}
+	for defense in placed do
+		local contract = defense:GetAttribute(ATTR.Contract)
+		if
+			defense:GetAttribute(ATTR.Owner) == player.UserId
+			and typeof(contract) == "string"
+			and Config.CONTRACTS[contract]
+			and not table.find(contracts, contract)
+		then
+			table.insert(contracts, contract :: Types.ContractId)
+		end
+	end
+	return contracts
+end
+
 -- The defense standing on cell (x, z) of grid `gridIndex`, or nil.
 function DefenseService.at(gridIndex: number, x: number, z: number): Model?
 	return occupied[BuildRules.cellKeys(gridIndex, x, z, 1)[1]]

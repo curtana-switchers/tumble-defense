@@ -8,7 +8,7 @@
 -- BuffService buff, or coins), a Dare joins the team's list (`dareSpawn`, `dareReward`), a weapon thread changes attacks
 -- (`threads`, WeaponService) and a trap thread every one of the player's defenses of that form (`specs`, `onSpecs` for
 -- DefenseService). One of the player's own Commons whose buff wouldn't raise theirs (Speed Boots beat Spring Step) isn't dealt,
--- nor a "vs status" thread for a status nobody on the team can apply (PerkRules.unsourced).
+-- nor a thread that needs something nobody has yet: a status source, a knock, a Hut on its contract (PerkRules.unmet).
 -- No perk rerolls or extra cards are sold (2026-11-04 review).
 -- Clients read the Perks, PerkOffers and PerkPicked player attributes and MatchState's
 -- Dares (PerkRules.ATTR).
@@ -45,9 +45,10 @@ type Holder = {
 	forms: { Types.DefenseId },
 }
 
--- The player's weapon, placed defense forms (WeaponService, DefenseService.formsOf) and loadout-bar forms
--- (LoadoutService.slotsOf); the match's round for analytics.
-export type Loadout = (Player) -> (Types.WeaponId?, { Types.DefenseId }, { Types.DefenseId })
+-- The player's weapon, placed defense forms (WeaponService, DefenseService.formsOf), loadout-bar forms
+-- (LoadoutService.slotsOf) and the contracts their placed Huts are on (DefenseService.contractsOf); the match's
+-- round for analytics.
+export type Loadout = (Player) -> (Types.WeaponId?, { Types.DefenseId }, { Types.DefenseId }, { Types.ContractId })
 
 local PerkService = {}
 
@@ -170,9 +171,10 @@ local function skipFor(player: Player): { Types.PerkId }
 	return skip
 end
 
--- The "vs status" threads no one on the team has a source for (PerkRules.unsourced): every player's weapon, placed
--- forms and taken threads.
-local function unsourced(): { Types.PerkId }
+-- The threads that would do nothing for `player` yet (PerkRules.unmet): a status or knock no one on the team has a
+-- source for (every player's weapon, placed forms and taken threads), or a contract none of `contracts` (the
+-- player's Huts) is on.
+local function unmet(contracts: { Types.ContractId }): { Types.PerkId }
 	local weapons, forms, perks = {}, {}, {}
 	for teammate, holder in holders do
 		local weapon, placed = loadoutOf(teammate)
@@ -187,17 +189,18 @@ local function unsourced(): { Types.PerkId }
 			table.move(specs, 1, #specs, #perks + 1, perks)
 		end
 	end
-	return PerkRules.unsourced(PerkRules.teamStatuses(weapons, forms, perks))
+	local sources, knocks = PerkRules.teamStatuses(weapons, forms, perks)
+	return PerkRules.unmet(sources, knocks, contracts)
 end
 
 -- New threads for `player`, and the Dares for their backs.
 local function rollFor(player: Player, holder: Holder): ({ Types.PerkCard }, { Types.PerkCard })
-	local weapon, placed, bar = loadoutOf(player)
+	local weapon, placed, bar, contracts = loadoutOf(player)
 	if not weapon then
 		return {}, {}
 	end
 	local skip = skipFor(player)
-	local useless = unsourced()
+	local useless = unmet(contracts)
 	table.move(useless, 1, #useless, #skip + 1, skip)
 	if pool then
 		for _, perk in PerkRules.IDS do

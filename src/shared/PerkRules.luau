@@ -1271,14 +1271,28 @@ local function givesStatuses(stats: any): { [Types.StatusId]: true }
 	return found
 end
 
+-- True when weapon, trap form or thread `stats` throws enemies: a knock, lift or pull, on itself or a chain step.
+local function throws(stats: any): boolean
+	if (stats.knockback or 0) ~= 0 or (stats.lift or 0) > 0 then
+		return true
+	end
+	for _, step in stats.chain or {} do
+		if typeof(step) == "table" and throws(step) then
+			return true
+		end
+	end
+	return false
+end
+
 -- The statuses a team can put on enemies (R3): what its `weapons`, placed trap `forms` and taken `perks` give
--- (givesStatuses), plus Staggered when any of them knocks (a wall slam Staggers).
+-- (givesStatuses), plus Staggered when any of them knocks (a wall slam Staggers); and whether any of them knocks.
 function PerkRules.teamStatuses(
 	weapons: { Types.WeaponId },
 	forms: { Types.DefenseId },
 	perks: { Types.PerkId }
-): { [Types.StatusId]: true }
+): ({ [Types.StatusId]: true }, boolean)
 	local found: { [Types.StatusId]: true } = {}
+	local knocker = false
 	local function add(stats: any)
 		if not stats then
 			return
@@ -1286,8 +1300,9 @@ function PerkRules.teamStatuses(
 		for status in givesStatuses(stats) do
 			found[status] = true
 		end
-		if (stats.knockback or 0) ~= 0 or (stats.lift or 0) > 0 then
+		if throws(stats) then
 			found.Staggered = true
+			knocker = true
 		end
 	end
 	for _, weapon in weapons do
@@ -1299,23 +1314,39 @@ function PerkRules.teamStatuses(
 	for _, perk in perks do
 		add(Config.PERKS[perk])
 	end
-	return found
+	return found, knocker
 end
 
--- The "vs status" threads (a bonus against statuses) none of whose statuses are in `sources` (teamStatuses): not
--- dealt, since they would do nothing for the team.
-function PerkRules.unsourced(sources: { [Types.StatusId]: true }): { Types.PerkId }
+-- The threads that only work with something nobody has yet, so they would do nothing: not dealt. A "vs status"
+-- thread none of whose statuses are in the team's `sources` (teamStatuses), Livewire with no Wet source, Pinball
+-- when nothing on the team `knocks`, and a contract Rare when none of the player's Huts is on its contract
+-- (`contracts`).
+function PerkRules.unmet(
+	sources: { [Types.StatusId]: true },
+	knocks: boolean,
+	contracts: { Types.ContractId }
+): { Types.PerkId }
 	local list = {}
 	for _, perk in ids do
-		local bonus = Config.PERKS[perk].bonus
+		local stats = Config.PERKS[perk]
+		local bonus, needs = stats.bonus, stats.arcs and stats.arcs.needs
+		local met = true
 		if bonus and bonus.statuses then
-			local sourced = false
+			met = false
 			for _, status in bonus.statuses do
-				sourced = sourced or sources[status] == true
+				met = met or sources[status] == true
 			end
-			if not sourced then
-				table.insert(list, perk)
-			end
+		elseif bonus and bonus.against == "Knocked" then
+			met = knocks
+		end
+		if needs and not sources[needs] then
+			met = false
+		end
+		if stats.contract and not table.find(contracts, stats.contract) then
+			met = false
+		end
+		if not met then
+			table.insert(list, perk)
 		end
 	end
 	return list

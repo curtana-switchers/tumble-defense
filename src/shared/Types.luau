@@ -1307,7 +1307,8 @@ export type DareBrings = { kind: EnemyKind, chance: number, icon: RowIcon }
 -- multiply, `resistBuff`, `cooldownCut`, `bounties` add, `damageBuff`, `crystalPower` set. Summons: `gnomeArmor` and
 -- `gnomeExtra` add, `gnomeLife` adds seconds, `gnomeAura` is damage per nearby gnome, `gnomeStatus`, `gnomeBlast`,
 -- `gnomeCharm`, `gnomeScatter`, `gnomeCrit` (Sharp Stones: every `count`th Slingshot pebble deals `damage` times
--- and ignores armor), `decoyBlast` as above; each `decoyPulse` joins the decoy's `decoyPulses`.
+-- and ignores armor), `decoyBlast` as above; each `decoyPulse` joins the decoy's `decoyPulses`. `contract`: works
+-- only on that contract's gnomes, so it isn't dealt before the player has a Hut on it (PerkRules.unmet).
 -- You: `buff` (permanent, BuffService) or `coins` once; `repeats` can be taken any number of times and is dealt only
 -- to fill a short hand (PerkRules.hand).
 -- Dares (whole team): enemies without armor get `armor` with chance `armorChance`, ones without an aura one of
@@ -1379,6 +1380,7 @@ export type PerkStats = {
 	gnomeCharm: PerkCharm?,
 	gnomeScatter: PerkScatter?,
 	gnomeCrit: PerkNth?,
+	contract: ContractId?,
 	decoyPulse: PerkPulse?,
 	decoyBlast: PerkDeathBlast?,
 	stacks: number?,
