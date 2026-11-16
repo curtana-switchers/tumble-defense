@@ -63,7 +63,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 
 | Tag | On | Meaning |
 |---|---|---|
-| `EnemySpawn` | marker | Where enemies appear (one or more; taken in turn by name) |
+| `EnemySpawn` | marker | Where enemies appear (one or more; taken in turn by name). The server stands an `EnemyPortal` marker at each (MapService.addPortals) unless it has `Still` or `NoPortal`; clients draw the portal there |
 | `Core` | part | The Core (exactly one per arena) |
 | `TumblePit` | marker volume | Enemies inside it are defeated |
 | `Ramp` | part | A walk-only tilted floor between floor heights (not a build grid); its X/Z footprint cell-aligned, slope at most `FlowField.MAX_STEP` per cell |

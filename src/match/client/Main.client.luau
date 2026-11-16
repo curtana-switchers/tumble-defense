@@ -33,6 +33,7 @@ script.Parent.Components:WaitForChild("CheckpointGate")
 script.Parent.Components:WaitForChild("SubCore")
 script.Parent.Components:WaitForChild("StageBanner")
 script.Parent.Components:WaitForChild("StageTrim")
+script.Parent.Components:WaitForChild("EnemyPortal")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)

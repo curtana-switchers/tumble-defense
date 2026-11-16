@@ -9,6 +9,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local PortalRules = require(ReplicatedStorage.Shared.PortalRules)
 local SeasonLook = require(ReplicatedStorage.Shared.SeasonLook)
 local Types = require(ReplicatedStorage.Shared.Types)
 local VariantRules = require(ReplicatedStorage.Shared.VariantRules)
@@ -60,6 +61,90 @@ function MapService.getSpawns(map: Instance): { Vector3 }
 		table.insert(spawns, ground(marker))
 	end
 	return spawns
+end
+
+-- How far from `from` along `way` (a unit vector) the first visible part of `map` is, up to `limit`.
+local function reach(map: Instance, from: Vector3, way: Vector3, limit: number): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { map }
+	local origin = from
+	for _ = 1, 20 do
+		local left = limit - (origin - from).Magnitude
+		if left <= 0 then
+			break
+		end
+		local hit = workspace:Raycast(origin, way * left, params)
+		if not hit then
+			break
+		end
+		if hit.Instance.Transparency < 1 then
+			return (hit.Position - from).Magnitude
+		end
+		origin = hit.Position + way * 0.05
+	end
+	return limit
+end
+
+-- An EnemyPortal marker (PortalRules) for every EnemySpawn but the Practice Yard's still dummies (Still) and any marked
+-- NoPortal: PortalRules.BACK behind its ground point, facing the way its first route leaves (`routes`, FlowField; the
+-- nearest axis), as
+-- tall and wide as the space there allows. Clients draw it (Components.EnemyPortal).
+function MapService.addPortals(map: Instance, routes: { FlowField.Route })
+	for index, marker in MapService.getSpawnMarkers(map) do
+		if marker:GetAttribute("Still") or marker:GetAttribute("NoPortal") then
+			continue
+		end
+		local at = ground(marker)
+		local way: Vector3? = nil
+		for _, route in routes do
+			if route.spawn ~= index then
+				continue
+			end
+			for _, point in route.points do
+				local flat = Vector3.new(point.X - at.X, 0, point.Z - at.Z)
+				-- Along the nearest axis: gates face along the map's grid and a route may bend away at once.
+				if flat.Magnitude >= 4 then
+					way = if math.abs(flat.X) >= math.abs(flat.Z)
+						then Vector3.new(math.sign(flat.X), 0, 0)
+						else Vector3.new(0, 0, math.sign(flat.Z))
+					break
+				end
+			end
+			break
+		end
+		if not way then
+			continue
+		end
+		local base = at - way * PortalRules.BACK
+		local up = reach(map, base + Vector3.new(0, 1, 0), Vector3.yAxis, PortalRules.HEIGHT) + 1
+		local side = way:Cross(Vector3.yAxis)
+		local middle = base + Vector3.new(0, 4, 0)
+		local wide = math.min(
+			reach(map, middle, side, PortalRules.HALF_WIDTH + PortalRules.SIDE_GAP),
+			reach(map, middle, -side, PortalRules.HALF_WIDTH + PortalRules.SIDE_GAP)
+		)
+		local portal = Instance.new("Part")
+		portal.Name = `EnemyPortal{index}`
+		portal.Anchored = true
+		portal.CanCollide = false
+		portal.CanQuery = false
+		portal.CanTouch = false
+		portal.Transparency = 1
+		portal.Size = Vector3.one
+		portal.CFrame = CFrame.lookAt(base, base + way)
+		portal:SetAttribute(PortalRules.ATTR.Spawn, index)
+		portal:SetAttribute(
+			PortalRules.ATTR.Height,
+			math.clamp(up - PortalRules.TOP_GAP, PortalRules.MIN_HEIGHT, PortalRules.HEIGHT)
+		)
+		portal:SetAttribute(
+			PortalRules.ATTR.HalfWidth,
+			math.clamp(wide - PortalRules.SIDE_GAP, PortalRules.MIN_HALF_WIDTH, PortalRules.HALF_WIDTH)
+		)
+		portal:AddTag(PortalRules.TAG)
+		portal.Parent = map
+	end
 end
 
 -- The Core marker's position.
