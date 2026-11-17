@@ -23,6 +23,7 @@ local PartyRules = require(ReplicatedStorage.Shared.PartyRules)
 local LobbyClutter = require(script.Parent.LobbyClutter)
 local LobbyDecor = require(script.Parent.LobbyDecor)
 local LobbyEmoters = require(script.Parent.LobbyEmoters)
+local LobbyFittings = require(script.Parent.LobbyFittings)
 local LobbyLife = require(script.Parent.LobbyLife)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 local LobbyVip = require(script.Parent.LobbyVip)
@@ -51,6 +52,8 @@ local PILLAR_HEIGHT = 13 -- a spoke's corner pillars (its gate pillars reach the
 local SPOKE_FLOOR = -0.2 -- a spoke floor's top
 local GROUND = -0.6 -- the grass outside's top
 local STATION_RADIUS = 40 -- where the hub's stalls and boards stand
+-- The stations' angles: the Loadout stall, the daily box's chest, the leaderboard, the Daily and Pass kiosks.
+local STATIONS = { -22.5, 22.5, 157.5, -157.5, -112.5 }
 
 type Look = { color: Color3, material: Enum.Material }
 local function look(hex: string, material: Enum.Material): Look
@@ -76,13 +79,13 @@ local GLASS = look("CDE6EE", Enum.Material.Glass)
 local CEILING = look("9A7650", Enum.Material.WoodPlanks)
 local LANTERN = look("FFD9A0", Enum.Material.Neon)
 
--- A stall's counter colour and its awning's, by what it opens.
-local STALLS = {
-	Loadout = { counter = look("8C5F37", Enum.Material.Wood), awning = look("C8463C", Enum.Material.Fabric) },
-	Daily = { counter = look("8C5F37", Enum.Material.Wood), awning = look("4E9A46", Enum.Material.Fabric) },
-	Cosmetics = { counter = look("8C5F37", Enum.Material.Wood), awning = look("9A4EA8", Enum.Material.Fabric) },
-	Shop = { counter = look("8C5F37", Enum.Material.Wood), awning = look("348C54", Enum.Material.Fabric) },
-	Pass = { counter = look("8C5F37", Enum.Material.Wood), awning = look("D4A93A", Enum.Material.Fabric) },
+-- A stall's awning, by what it opens.
+local AWNINGS = {
+	Loadout = look("C8463C", Enum.Material.Fabric),
+	Daily = look("4E9A46", Enum.Material.Fabric),
+	Cosmetics = look("9A4EA8", Enum.Material.Fabric),
+	Shop = look("348C54", Enum.Material.Fabric),
+	Pass = look("D4A93A", Enum.Material.Fabric),
 }
 
 type Spoke = {
@@ -311,21 +314,10 @@ local function pillar(parent: Instance, name: string, ground: Vector3, height: n
 	)
 end
 
--- A wall lantern at `frame` (on the wall's face, -Z into the room): a brass bracket and a glowing lamp.
-local function lamp(parent: Instance, frame: CFrame)
-	part(parent, "LampBracket", frame * CFrame.new(0, 0, -0.4), Vector3.new(0.6, 0.6, 0.8), BRASS)
-	local glow = part(parent, "Lamp", frame * CFrame.new(0, -0.3, -1.2), Vector3.new(1, 1.4, 1), LANTERN)
-	glow.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = LANTERN.color
-	light.Range = 24
-	light.Brightness = 1.2
-	light.Parent = glow
-end
-
 -- `whole` minus `cuts` (GeometryService), named, styled and anchored in `parent`; if the cut fails, `whole` uncut
--- when `keepWhole`, else nothing.
-local function carve(parent: Instance, name: string, whole: BasePart, cuts: { BasePart }, keepWhole: boolean)
+-- when `keepWhole`, else nothing. Returns what it left in `parent`.
+local function carve(parent: Instance, name: string, whole: BasePart, cuts: { BasePart }, keepWhole: boolean): BasePart?
+	local made: BasePart? = nil
 	local ok, result = pcall(function()
 		return GeometryService:SubtractAsync(whole, cuts, { SplitApart = false })
 	end)
@@ -336,10 +328,12 @@ local function carve(parent: Instance, name: string, whole: BasePart, cuts: { Ba
 		carved.Color, carved.Material = whole.Color, whole.Material
 		carved.Transparency, carved.CastShadow = whole.Transparency, whole.CastShadow
 		carved.Parent = parent
+		made = carved
 	else
 		warn(`LobbyMap: couldn't carve {name}: {result}`)
 		if keepWhole then
 			whole.Parent = parent
+			made = whole
 		end
 	end
 	if whole.Parent ~= parent then
@@ -348,14 +342,22 @@ local function carve(parent: Instance, name: string, whole: BasePart, cuts: { Ba
 	for _, cut in cuts do
 		cut:Destroy()
 	end
+	return made
 end
 
--- A flat ring (a disc with a hole) from `y0` to `y1`.
 -- A flat ring (a disc with a hole) from `y0` to `y1`; a whole disc if it can't be carved.
-local function ring(parent: Instance, name: string, inner: number, outer: number, y0: number, y1: number, style: Look)
+local function ring(
+	parent: Instance,
+	name: string,
+	inner: number,
+	outer: number,
+	y0: number,
+	y1: number,
+	style: Look
+): BasePart?
 	local whole = disc(Instance.new("Folder"), name, outer, y1, y1 - y0, style)
 	local hole = disc(Instance.new("Folder"), "Hole", inner, y1 + 1, y1 - y0 + 2, style)
-	carve(parent, name, whole, { hole }, true)
+	return carve(parent, name, whole, { hole }, true)
 end
 
 -- A wooden sign board (LobbySign draws its face, the -Z side): `title`, an optional Icons kind and note. Not
@@ -378,8 +380,9 @@ local function signBoard(
 	return board
 end
 
--- A stall at `frame` (its -Z toward the players): a counter (the tagged part, its prompt added by the client) on
--- the floor at `floor`, two posts behind it, an awning on them and a sign with `title` and `icon` on that.
+-- A stall at `frame` (its -Z toward the players) on the floor at `floor`: LobbyFittings's stall (a counter, the
+-- tagged part, its prompt added by the client; pipe posts, an awning and a boiler on its `tank` side, -1 or 1 along
+-- the frame's X) and a sign with `title` and `icon` on the awning.
 local function stall(
 	parent: Instance,
 	name: string,
@@ -388,22 +391,17 @@ local function stall(
 	kind: string,
 	tag: string,
 	title: string,
-	icon: string
+	icon: string,
+	tank: number
 )
-	local styles = STALLS[kind]
-	local counter = part(parent, name, frame * CFrame.new(0, floor + 1.5, 0), Vector3.new(10, 3, 4), styles.counter)
+	local counter = LobbyFittings.stall(parent, name, frame, floor, AWNINGS[kind], tank)
 	counter:AddTag(tag)
 	if tag == "LobbyKiosk" then
 		counter:SetAttribute("Menu", kind)
 	end
-	for _, side in { -1, 1 } do
-		part(counter, "Post", frame * CFrame.new(side * 4.5, floor + 4, 1.5), Vector3.new(0.6, 8, 0.6), styles.counter)
-	end
-	part(counter, "Awning", frame * CFrame.new(0, floor + 8.3, 0.5), Vector3.new(11, 0.6, 5), styles.awning)
 	-- An invisible box from the counter up to the awning, so players can't jump onto the counter beside its gnome
 	-- (user 2026-11-07); nothing queries it, so the prompt and the camera pass through.
-	local blocker =
-		part(counter, "CounterBlocker", frame * CFrame.new(0, floor + 5.5, 0), Vector3.new(10, 5, 4), styles.counter)
+	local blocker = part(counter, "CounterBlocker", frame * CFrame.new(0, floor + 5.5, 0), Vector3.new(10, 5, 4), BEAM)
 	blocker.Transparency, blocker.CastShadow = 1, false
 	blocker.CanQuery, blocker.CanTouch = false, false
 	-- Its sign stands on the awning's front half, facing the players.
@@ -615,7 +613,8 @@ end
 
 local function styleWing(parent: Instance, frame: CFrame)
 	local back = RIM + LENGTH
-	-- The Style and Shop kiosks in the two bays, facing the hub; the mirror hangs 0.1 off the end wall between them.
+	-- The Style and Shop kiosks in the two bays, facing the hub, their boilers on the wall side; the mirror hangs 0.1
+	-- off the end wall between them.
 	stall(
 		parent,
 		"StyleKiosk",
@@ -624,7 +623,8 @@ local function styleWing(parent: Instance, frame: CFrame)
 		"Cosmetics",
 		"LobbyKiosk",
 		"STYLE",
-		"Palette"
+		"Palette",
+		1
 	)
 	stall(
 		parent,
@@ -634,7 +634,8 @@ local function styleWing(parent: Instance, frame: CFrame)
 		"Shop",
 		"LobbyKiosk",
 		"SHOP",
-		"Shop"
+		"Shop",
+		-1
 	)
 	-- The frame pokes out round the mirror; its back sits 0.05 off the end wall, the mirror's 0.1.
 	part(parent, "Mirror", at(frame, 0, 5, back - 0.3), Vector3.new(10, 8, 0.4), MIRROR).Reflectance = 0.5
@@ -669,7 +670,10 @@ local function practiceElevator(parent: Instance, frame: CFrame, back: number)
 	)
 	local inward = frame:VectorToWorldSpace(Vector3.new(0, 0, 1))
 	for _, side in { -1, 1 } do
-		lamp(parent, CFrame.lookAlong(at(frame, side * (Elevator.HALF_WIDTH + 3), 8, back).Position, inward))
+		LobbyFittings.lamp(
+			parent,
+			CFrame.lookAlong(at(frame, side * (Elevator.HALF_WIDTH + 3), 8, back).Position, inward)
+		)
 	end
 end
 
@@ -702,7 +706,7 @@ local function spoke(spec: Spoke)
 		pillar(wing, "GatePillar", at(frame, side * HALF, 0, gate).Position, HUB_HEIGHT)
 		pillar(wing, "CornerPillar", at(frame, side * HALF, 0, back + WALL / 2).Position)
 		local face = at(frame, side * (HALF - WALL / 2), HEAD - 2, (WINDOW_OUT[1] + WINDOW_OUT[2]) / 2)
-		lamp(wing, CFrame.lookAlong(face.Position, frame:VectorToWorldSpace(Vector3.new(-side, 0, 0))))
+		LobbyFittings.lamp(wing, CFrame.lookAlong(face.Position, frame:VectorToWorldSpace(Vector3.new(-side, 0, 0))))
 	end
 	-- Over the archway, a wall up to the hub ceiling; then the roof, its planks either side of a glass strip with
 	-- cross beams, from inside that wall to the end wall's back.
@@ -815,6 +819,18 @@ local function spoke(spec: Spoke)
 	else
 		shutter(wing, frame, floorTop, gate + 6)
 	end
+	-- Its runner: the hub's walk carried on from under the hub floor's edge to what the wing is for (the lounge has
+	-- its carpet, a closed wing its shutter).
+	local runnerTo: { [string]: number } = {
+		Map = back - 4.5, -- short of the conveyor
+		Challenges = back - 2,
+		Style = back - 1.5,
+		Practice = back - Elevator.DEPTH - 0.5,
+	}
+	local runner = runnerTo[spec.fill]
+	if runner then
+		LobbyFittings.wingFloor(wing, frame, floorTop, RIM + 1, runner)
+	end
 	-- Its machinery, off the hub's two drive shafts (the Steampunk lobby).
 	LobbyWings.build(wing, frame, spec.fill, {
 		gate = gate,
@@ -840,7 +856,7 @@ local function rim(a: Spoke, b: Spoke, index: number)
 	wallBetween(model, `Rim{a.name}`, from, to, HUB_HEIGHT, { { along = length / 2, width = 5 } })
 	local middle = (from + to) / 2
 	local inward = -Vector3.new(middle.X, 0, middle.Z).Unit
-	lamp(model, CFrame.lookAlong(middle + inward * (WALL / 2) + Vector3.new(0, HEAD + 3, 0), inward))
+	LobbyFittings.lamp(model, CFrame.lookAlong(middle + inward * (WALL / 2) + Vector3.new(0, HEAD + 3, 0), inward))
 	LobbyWalls.trophies(model, CFrame.lookAlong(middle + inward * (WALL / 2), inward), index)
 
 	local half = math.rad(22.5)
@@ -943,15 +959,17 @@ local function hub()
 		local ground = polar(STATION_RADIUS, degrees)
 		return CFrame.lookAt(ground + Vector3.new(0, y, 0), Vector3.new(0, y, 0))
 	end
-	stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall", "LOADOUT", "Loadout")
+	-- Each stall's boiler stands on the side away from its counter's clutter (LobbyClutter).
+	stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall", "LOADOUT", "Loadout", 1)
 	-- 22.5 (the Unlocks kiosk's spot until 0.8.3.0): the daily box's chest, facing the spawn (LobbyVip).
 	LobbyVip.chest(model, facing(22.5, 0), "Free")
-	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar")
-	stall(model, "PassKiosk", facing(-112.5, 0), 0, "Pass", "LobbyKiosk", "TUMBLE PASS", "Pass")
+	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar", -1)
+	stall(model, "PassKiosk", facing(-112.5, 0), 0, "Pass", "LobbyKiosk", "TUMBLE PASS", "Pass", 1)
 	local board = part(model, "LeaderboardBoard", facing(157.5, 8), Vector3.new(16, 12, 0.8), BEAM)
 	board.Transparency = 1
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
 	board:AddTag("LeaderboardBoard")
+	LobbyFittings.boardCrown(model, board.CFrame, board.Size)
 	LobbyPlay.build(model)
 	-- The machinery: the gear train round the dome and the steam pipes (the Steampunk lobby).
 	local angles = {}
@@ -965,6 +983,16 @@ local function hub()
 		pillar = PILLAR,
 		height = HUB_HEIGHT,
 		angles = angles,
+		ring = ring,
+	})
+	-- The floor's inlays: rings, a walk to every archway, a dais under every station (the Steampunk lobby).
+	LobbyFittings.hubFloor(model, {
+		gate = math.sqrt(RIM * RIM - HALF * HALF),
+		arch = 2 * HALF - PILLAR,
+		edge = RIM + 2,
+		angles = angles,
+		stations = STATIONS,
+		stationOut = STATION_RADIUS,
 		ring = ring,
 	})
 	LobbyClutter.build(model)

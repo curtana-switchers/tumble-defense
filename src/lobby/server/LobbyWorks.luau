@@ -46,7 +46,7 @@ export type Layout = {
 		y0: number,
 		y1: number,
 		style: Look
-	) -> (),
+	) -> BasePart?,
 }
 
 -- The ring: its gears' middles out from the centre and up, teeth, thickness and turn rate (radians a second).
@@ -550,6 +550,7 @@ LobbyWorks.makeGear = makeGear
 LobbyWorks.meshed = meshed
 LobbyWorks.place = place
 LobbyWorks.gear = gear
+LobbyWorks.steam = steam
 LobbyWorks.DRIVE = { side = PINION.side, rate = RING.rate * RING.teeth / PINION.teeth }
 
 -- Builds the hub's machinery into `parent` (the lobby model).

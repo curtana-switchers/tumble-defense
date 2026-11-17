@@ -2,7 +2,8 @@
 -- The hub's workshop clutter (DESIGN: Lobby, 0.5.4.5), built into the lobby model by LobbyMap: a workbench corner
 -- right of the spawn, where the Unlocks kiosk stood (a half-built Spring Pad on the floor, its loose pad on the bench with a hammer and
 -- gears, a barrel), a log on sawhorses with gears and a barrel behind the leaderboard, and a crate or barrel at a back corner
--- of the Loadout, Daily and Pass counters. Everything stays inside a slot's wall stretch (the gate pillars stand
+-- of the Loadout, Daily and Pass counters. Its gears are LobbyWorks's (the Steampunk lobby: one spoked gear, made
+-- once and scaled), and copper pipe lengths lie by the log. Everything stays inside a slot's wall stretch (the gate pillars stand
 -- about 4.5 either side of its middle by the wall) or by a counter's back, under the windows' sills, clear of the
 -- walks to the gates. Crates, barrels, the bench and sawhorses collide (all low); small things on them don't.
 -- No two faces share a plane: bands and hoops stand 0.04 proud, teeth sit inside a gear's faces, and pieces
@@ -11,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
+
+local LobbyWorks = require(script.Parent.LobbyWorks)
 
 local LobbyClutter = {}
 
@@ -36,6 +39,7 @@ local BENCH_WOOD = look("8C5F37", Enum.Material.Wood)
 local BARREL = look("8A5A32", Enum.Material.WoodPlanks)
 local IRON = look("4A4A52", Enum.Material.Metal)
 local BRASS = look("CE9C42", Enum.Material.Metal)
+local COPPER = LobbyWorks.looks.copper
 local LOG = look("6E4B2D", Enum.Material.Wood)
 local LOG_END = look("D7B482", Enum.Material.Wood)
 
@@ -120,16 +124,22 @@ local function barrel(parent: Instance, ground: CFrame, radius: number, height: 
 	end
 end
 
--- A flat gear lying on `ground`: a disc of `radius` and `thick` with eight teeth round it and a hub.
-local function gear(parent: Instance, ground: CFrame, radius: number, thick: number, style: Look)
-	local middle = ground * CFrame.new(0, thick / 2, 0)
-	cylinder(parent, "Gear", middle * VERTICAL, Vector3.new(thick, 2 * radius, 2 * radius), style)
-	local tooth = radius * 0.35
-	for i = 0, 7 do
-		local turn = middle * CFrame.Angles(0, i * math.pi / 4, 0)
-		part(parent, "Tooth", turn * CFrame.new(0, 0, -radius), Vector3.new(tooth, thick - 0.04, tooth * 1.2), style)
+-- A spoked gear lying on `ground`, its pitch circle `radius`: LobbyWorks's, made once at radius 1 and scaled.
+-- Returns how thick it is.
+local GEAR = { teeth = 12, thick = 0.26, depth = 0.36, hole = 0.62, spokes = 5 }
+local gearMade: LobbyWorks.Template? = nil
+local gearTried = false
+local function gear(parent: Instance, ground: CFrame, radius: number, style: Look): number
+	if not gearTried then
+		gearTried = true
+		gearMade = LobbyWorks.makeGear("Gear", GEAR.teeth, 1, GEAR.thick, GEAR.depth, GEAR.hole, GEAR.spokes)
 	end
-	cylinder(parent, "GearHub", middle * VERTICAL, Vector3.new(thick + 0.1, radius * 0.5, radius * 0.5), IRON)
+	local thick = GEAR.thick * radius
+	if gearMade then
+		local placed = LobbyWorks.place(parent, gearMade, ground * CFrame.new(0, thick / 2, 0), style)
+		placed.Size = gearMade.union.Size * radius
+	end
+	return thick
 end
 
 -- A hammer lying on `ground`, its handle along X.
@@ -202,9 +212,9 @@ local function workshop(parent: Instance)
 	local front = out - BENCH.depth / 2
 	halfBuiltPad(parent, at(-0.6, 0, front - 2.6), 4.4, at(-1.1, BENCH.top, out) * CFrame.Angles(0, math.rad(4), 0))
 	hammer(parent, at(1.9, BENCH.top, out - 0.9) * CFrame.Angles(0, math.rad(25), 0))
-	gear(parent, at(2.1, BENCH.top, out + 0.9), 0.6, 0.2, BRASS)
-	gear(parent, at(2.1, BENCH.top + 0.2, out + 0.9) * CFrame.Angles(0, math.rad(20), 0), 0.4, 0.16, IRON)
-	gear(parent, at(-1.2, BENCH.shelf + 0.1, out), 0.7, 0.24, IRON)
+	local under = gear(parent, at(2.1, BENCH.top, out + 0.9), 0.6, BRASS)
+	gear(parent, at(2.1, BENCH.top + under, out + 0.9) * CFrame.Angles(0, math.rad(20), 0), 0.4, IRON)
+	gear(parent, at(-1.2, BENCH.shelf + 0.1, out), 0.7, IRON)
 	barrel(parent, at(3.7, 0, front - 2.2), 1.1, 3)
 end
 
@@ -255,9 +265,14 @@ local function logPile(parent: Instance)
 		Vector3.new(0.3, 2 * logRadius + 0.08, 2 * logRadius + 0.08),
 		IRON
 	)
-	gear(parent, at(-3.2, 0, out - 3.6), 1.5, 0.35, IRON)
-	gear(parent, at(-3.1, 0.35, out - 3.6) * CFrame.Angles(0, math.rad(22), 0), 1, 0.3, BRASS)
+	local under = gear(parent, at(-3.2, 0, out - 3.6), 1.5, IRON)
+	gear(parent, at(-3.1, under, out - 3.6) * CFrame.Angles(0, math.rad(22), 0), 1, BRASS)
 	barrel(parent, at(3.5, 0, out - 3.4), 1, 2.8)
+	-- Three copper pipe lengths between them: two on the floor, one in the dip, each a different length.
+	local pipe = 0.5
+	for i, spot in { { y = pipe / 2, out = -3.05 }, { y = pipe / 2, out = -3.55 }, { y = pipe * 1.36, out = -3.3 } } do
+		cylinder(parent, "PipeLength", at(0.6, spot.y, out + spot.out), Vector3.new(3.8 - i * 0.3, pipe, pipe), COPPER)
+	end
 end
 
 local function counterBacks(parent: Instance)

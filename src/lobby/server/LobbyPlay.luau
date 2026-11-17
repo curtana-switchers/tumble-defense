@@ -356,6 +356,13 @@ local function bench(parent: Instance, at: (number, number, number) -> CFrame)
 	for _, y in { 2.3, 3.05 } do
 		part(model, "BenchSlat", bat(0, y, backOut), Vector3.new(B.length + 0.2, 0.5, 0.25), PLANK_LOOK)
 	end
+	-- A brass knob on each post.
+	for _, side in { -1, 1 } do
+		local knob =
+			part(model, "BenchKnob", bat(side * (B.length / 2 - 0.5) * 1.05, 3.55, backOut), Vector3.one * 0.5, BRASS)
+		knob.Shape = Enum.PartType.Ball
+		knob.CanCollide = false
+	end
 	for _, side in B.seats do
 		seatAt(model, "Bench", bat(side, B.top, B.out))
 	end
@@ -378,6 +385,19 @@ local function windowBar(parent: Instance, at: (number, number, number) -> CFram
 			Vector3.new(0.4, B.top - 0.25, B.depth - 0.4),
 			WOOD
 		)
+	end
+	-- A brass foot rail along its front, on a bracket out of each panel.
+	local rail = round(model, "FootRail", at(0, 0.7, front - 0.2), B.length - 0.4, 0.24, BRASS)
+	rail.CanCollide = false
+	for _, side in { -1, 1 } do
+		local bracket = part(
+			model,
+			"RailBracket",
+			at(side * (B.length / 2 - 0.4), 0.7, front + 0.1),
+			Vector3.new(0.2, 0.2, 0.7),
+			IRON
+		)
+		bracket.CanCollide = false
 	end
 	local upright = CFrame.Angles(0, 0, math.pi / 2)
 	for i, side in B.stools do
