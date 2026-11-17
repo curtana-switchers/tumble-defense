@@ -497,12 +497,12 @@ function BossService.onLogDone(listener: ((hit: { [Player]: true }) -> ())?)
 	logListener = listener
 end
 
--- Drops every boss, log and boulder (the match is over).
 -- Scales Summons' goblin counts from now on (WaveRules.countScale).
 function BossService.setCountScale(scale: number)
 	countScale = scale
 end
 
+-- Drops every boss, log and boulder (the match is over).
 function BossService.clear()
 	table.clear(bosses)
 	table.clear(logs)
