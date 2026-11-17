@@ -23,7 +23,7 @@ local LOOKOUT = 12 -- the Lookout's floor: 2 cells over the Hill road, 3 over th
 -- The tree wall: over the Lookout by more than a jump (7.2), with its 1-stud leafy cap.
 local PALISADE = 20
 local WATER_LEVEL = -1.5 -- the creek's surface, a bank under the floors round it
--- 3 cells: a wall trap on its upper rows clears a floor trap at its foot (BuildRules.hitsBody).
+-- 3 cells tall.
 local LOW_WALL = 12
 local HOUSE = 18
 local BARN_WALL = 14
