@@ -3,8 +3,8 @@
 -- (ShopRules.readOffers) so a player knows what's on sale before walking to a stall: each one's picture, its coin
 -- price, an eye on a trap rental they don't own (a good shows its icon). Only shown, never pressed; it leaves
 -- touches through. A glowing dot on its corner while an offer is badged (OfferBadge): the stall's Robux tab has
--- something for the player. Hidden outside the build phase, under any menu, and once nothing's left (no offers and
--- no badge).
+-- something for the player. Hidden outside the build phase, under any menu, once nothing's left (no offers and no
+-- badge), and in the Practice Yard (no shop there; user 2026-11-16).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local OfferBadge = require(script.Parent.OfferBadge)
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
@@ -64,6 +65,7 @@ function ShopPreview.start()
 		gui.Enabled = (next(offers) ~= nil or badged)
 			and MatchRules.isBuildTime(state:GetAttribute(MatchRules.ATTR.Phase))
 			and attributes[MatchRules.ATTR.InMatch] == true
+			and state:GetAttribute(PracticeRules.ATTR.Practice) ~= true
 			and not CameraController.isAnyMenuOpen()
 		if not gui.Enabled then
 			return
