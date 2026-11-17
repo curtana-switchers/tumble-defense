@@ -26,6 +26,7 @@ local MapBuilders = require(script.Parent.MapBuilders)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Teleport = require(ServerScriptService.Common.Teleport)
+local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 local Seen = require(ServerScriptService.Common.Seen)
 local Settings = require(ServerScriptService.Common.Settings)
 local TestTools = require(ServerScriptService.Common.TestTools)
@@ -109,7 +110,9 @@ Settings.start()
 Seen.start()
 Marketplace.start()
 Emotes.start()
--- Maps built in code (MapBuilders), each replacing any copy a project file once synced in.
+-- Maps built in code (MapBuilders), each replacing any copy a project file once synced in. Their dressing is
+-- see-only (MapKit.ghost), which needs its collision groups first.
+SeeOnly.register()
 local maps = ServerStorage:WaitForChild("Maps")
 for id, build in MapBuilders do
 	local stale = maps:FindFirstChild(id)

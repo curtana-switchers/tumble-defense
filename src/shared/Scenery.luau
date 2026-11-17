@@ -3,8 +3,9 @@
 -- Trees, bushes and rocks stand in a band outside the map's footprint (its visible parts seen from above, minus
 -- the ones `skip` leaves out), never inside it, so nothing is in the way of routes, building or the camera. A few
 -- birds sit on treetops, a small flock flies over now and then, and leaves drift down from the trees. Arenas also
--- get a grass field around them (`field`), so their walls stand on something. Every part ignores collisions, touches
--- and raycasts (weapons, building, Roblox's camera pop-in). Low detail (Detail): fewer trees, no shadows, no
+-- get a grass field around them (`field`), so their walls stand on something. Every part is see-only (SeeOnly):
+-- it ignores collisions, touches and raycasts (weapons, building, the camera) but fades when it blocks the view in
+-- the match. Low detail (Detail): fewer trees, no shadows, no
 -- drifting leaves, no perched birds turning, rarer flocks. Placement is seeded by the map's name, so every player
 -- sees the same trees. Config.SCENERY holds the numbers. The "Spooky" style (a map's `scenery`) grows a deeper,
 -- denser wood of bare dead trees and near-black pines on dark ground, with crows, dead leaves and drifting
@@ -14,6 +15,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
+local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 
 local Scenery = {}
 
@@ -62,7 +64,7 @@ local function part(parent: Instance, name: string, cframe: CFrame, size: Vector
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Anchored = true
-	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	SeeOnly.mark(p)
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	if shape then
 		p.Shape = shape

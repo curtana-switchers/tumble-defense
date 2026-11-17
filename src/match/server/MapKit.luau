@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 
 local MapKit = {}
 
@@ -59,9 +60,16 @@ function MapKit.part(
 	return p
 end
 
--- Seen but never touched, hit or walked around (enemies skip non-colliding parts).
+-- Seen but never touched, hit or walked around (enemies skip non-colliding parts); fades when it blocks the view
+-- (SeeOnly).
 function MapKit.ghost(p: BasePart): BasePart
+	return SeeOnly.mark(p)
+end
+
+-- Unseen: out of every query, ViewGhost's lines too.
+local function unseen(p: BasePart): BasePart
 	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.Transparency, p.CastShadow = 1, false
 	return p
 end
 
@@ -74,9 +82,7 @@ function MapKit.marker(
 	tags: { string },
 	rotation: CFrame?
 ): BasePart
-	local p = MapKit.ghost(MapKit.part(parent, name, position, size, rotation, MapKit.MARKER, tags))
-	p.Transparency, p.CastShadow = 1, false
-	return p
+	return unseen(MapKit.part(parent, name, position, size, rotation, MapKit.MARKER, tags))
 end
 
 -- A group of parts that clients turn round `at`'s look direction at `rate` radians a second (the Spinner component):
@@ -84,9 +90,8 @@ end
 function MapKit.spinner(parent: Instance, name: string, at: CFrame, rate: number): Model
 	local model = Instance.new("Model")
 	model.Name = name
-	local hub = MapKit.ghost(MapKit.part(model, "Hub", at.Position, Vector3.one * 0.2, nil, MapKit.MARKER))
+	local hub = unseen(MapKit.part(model, "Hub", at.Position, Vector3.one * 0.2, nil, MapKit.MARKER))
 	hub.CFrame = at
-	hub.Transparency, hub.CastShadow = 1, false
 	model.PrimaryPart = hub
 	model:SetAttribute("SpinAxis", Vector3.new(0, 0, -1))
 	model:SetAttribute("SpinRate", rate)

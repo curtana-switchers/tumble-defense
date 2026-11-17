@@ -1,12 +1,16 @@
 --!strict
 -- Structure ghosting (user 2026-11-15): in the match the camera keeps its zoom instead of pulling in at walls
 -- (CameraController), and whatever stands between the camera and the player, or between the camera and the
--- crosshair's target, fades see-through: map parts, Stone Walls, Canopies, wall and ceiling traps. Only the
+-- crosshair's target, fades see-through: map parts and their see-only dressing (SeeOnly), Stone Walls, Canopies,
+-- wall and ceiling traps. Only the
 -- ground stops the camera. Fading is this client's LocalTransparencyModifier, so the server and other players
 -- see nothing; the parts stay solid for every raycast, except the ones from the camera, which go through faded
 -- parts (`cast`) so you aim and place on what you see behind them.
 -- A small model (a defense, a prop) fades whole when any of its parts blocks; a big one only that part.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 
 local ViewGhost = {}
 
@@ -17,8 +21,9 @@ local FADE_RATE = 14
 ViewGhost.GROUND_NORMAL = 0.7
 -- Models with at most this many parts fade whole.
 local WHOLE_MODEL_PARTS = 40
--- The most parts one line steps through, and how far past a hit it steps.
-local LINE_TRIES = 6
+-- The most parts one line steps through, and how far past a hit it steps. Tinker's Keep's dressed cliffs put up
+-- to 9 on a max-zoom line (2026-11-16 sweep: 0.5% of lines over 6).
+local LINE_TRIES = 10
 local STEP = 0.05
 -- The crosshair line reaches this far past the player's depth.
 local AIM_SLACK = 1
@@ -33,6 +38,8 @@ local bigModels: { [Model]: true } = setmetatable({}, { __mode = "k" }) :: any
 local lineParams = RaycastParams.new()
 lineParams.FilterType = Enum.RaycastFilterType.Exclude
 lineParams.IgnoreWater = true
+-- Hits see-only dressing too (SeeOnly), which every other ray passes.
+lineParams.CollisionGroup = SeeOnly.LINE_GROUP
 
 local function partsOf(part: BasePart): { BasePart }
 	local model = part:FindFirstAncestorOfClass("Model")
