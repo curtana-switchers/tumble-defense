@@ -27,6 +27,7 @@ local LobbyLife = require(script.Parent.LobbyLife)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 local LobbyVip = require(script.Parent.LobbyVip)
 local LobbyWalls = require(script.Parent.LobbyWalls)
+local LobbyWings = require(script.Parent.LobbyWings)
 local LobbyWorks = require(script.Parent.LobbyWorks)
 
 local LobbyMap = {}
@@ -738,8 +739,10 @@ local function spoke(spec: Spoke)
 		at(frame, 0, HEIGHT + 0.5, (skyFrom + skyTo) / 2),
 		Vector3.new(2 * SKYLIGHT + 0.4, 0.4, skyTo - skyFrom + 0.4)
 	)
+	local beams: { number } = {}
 	for out = skyFrom + 5, skyTo - 3, 7 do
 		part(wing, "RoofBeam", at(frame, 0, HEIGHT + 0.35, out), Vector3.new(2 * (HALF - WALL / 2), 1.7, 1), BEAM)
+		table.insert(beams, out)
 	end
 	-- The end wall fits between the side walls' inner faces.
 	wallBetween(
@@ -810,6 +813,18 @@ local function spoke(spec: Spoke)
 	else
 		shutter(wing, frame, floorTop, gate + 6)
 	end
+	-- Its machinery, off the hub's two drive shafts (the Steampunk lobby).
+	LobbyWings.build(wing, frame, spec.fill, {
+		gate = gate,
+		wall = WALL,
+		back = back,
+		floor = floorTop,
+		beams = beams,
+		beamBottom = HEIGHT + 0.35 - 1.7 / 2,
+		shutter = gate + 6,
+		cabinFront = back - Elevator.DEPTH,
+		cabinTop = floorTop + Elevator.HEIGHT,
+	})
 end
 
 -- The hub's wall between spoke `a`'s right gate pillar and spoke `b`'s left one: a window onto the yard tree

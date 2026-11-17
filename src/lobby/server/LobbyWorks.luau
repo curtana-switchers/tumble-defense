@@ -16,7 +16,7 @@ local GeometryService = game:GetService("GeometryService")
 
 local LobbyWorks = {}
 
-type Look = { color: Color3, material: Enum.Material }
+export type Look = { color: Color3, material: Enum.Material }
 local function look(hex: string, material: Enum.Material): Look
 	return { color = Color3.fromHex(hex), material = material }
 end
@@ -119,7 +119,7 @@ end
 
 -- A union kept as a template: `toUnion` is its CFrame when its shape stands in the frame it was built in (the
 -- origin), so a clone at `frame * toUnion` puts that shape at `frame`.
-type Template = { union: PartOperation, toUnion: CFrame }
+export type Template = { union: PartOperation, toUnion: CFrame }
 
 local function template(name: string, union: PartOperation): Template
 	union.Name = name
@@ -207,12 +207,19 @@ local function meshed(phaseA: number, teethA: number, toward: number, teethB: nu
 end
 
 -- A clone of gear `made` at `frame` (its axle along the frame's +Y, tooth 0 toward its -Z), turning clockwise
--- seen from the axle's tip at `rate` radians a second on clients.
-local function gear(parent: Instance, made: Template, frame: CFrame, style: Look, rate: number): PartOperation
+-- seen from the axle's tip at `rate` radians a second on clients, within `reach` studs of the camera (REACH).
+local function gear(
+	parent: Instance,
+	made: Template,
+	frame: CFrame,
+	style: Look,
+	rate: number,
+	reach: number?
+): PartOperation
 	local g = place(parent, made, frame, style)
 	g:SetAttribute("SpinAxis", made.toUnion:VectorToObjectSpace(-Vector3.yAxis))
 	g:SetAttribute("SpinRate", rate)
-	g:SetAttribute("SpinReach", REACH)
+	g:SetAttribute("SpinReach", reach or REACH)
 	g:AddTag("Spinner")
 	return g
 end
@@ -530,6 +537,20 @@ local function headerPipes(parent: Instance, layout: Layout)
 	end
 	pipes.Parent = parent
 end
+
+-- The kit the wings' machinery shares (LobbyWings): the looks, the part and gear makers, and the drive shafts as
+-- they come through an arch wall: `side` studs either side of the spoke's axis, turning round the way out at
+-- `rate` radians a second on the right, the other way on the left.
+LobbyWorks.looks = { brass = BRASS, copper = COPPER, iron = IRON, walnut = DECK, dial = DIAL, needle = NEEDLE }
+LobbyWorks.look = look
+LobbyWorks.part = part
+LobbyWorks.dir = dir
+LobbyWorks.angleOf = angleOf
+LobbyWorks.makeGear = makeGear
+LobbyWorks.meshed = meshed
+LobbyWorks.place = place
+LobbyWorks.gear = gear
+LobbyWorks.DRIVE = { side = PINION.side, rate = RING.rate * RING.teeth / PINION.teeth }
 
 -- Builds the hub's machinery into `parent` (the lobby model).
 function LobbyWorks.build(parent: Instance, layout: Layout)

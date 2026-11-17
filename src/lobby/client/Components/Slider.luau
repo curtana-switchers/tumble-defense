@@ -1,0 +1,61 @@
+--!strict
+-- A conveyor's load (LobbyWings: the crates along a map wing's end wall), moved on this client only so nothing
+-- replicates. The tagged Model's children (parts or models) ride `SlideBy` (a world vector) in `SlideTime` seconds
+-- and start over; each is built where it stands at clock 0, `SlidePhase` (0 to 1) of the way along. The place comes
+-- from the clock, so every client sees the same. Still in low detail (Detail) and while the camera is over
+-- `SlideReach` studs away.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Detail = require(ReplicatedStorage.Shared.Detail)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+local REACH = 200
+
+return function(instance: Instance): Types.Cleanup
+	local by = instance:GetAttribute("SlideBy")
+	local period = instance:GetAttribute("SlideTime")
+	if typeof(by) ~= "Vector3" or type(period) ~= "number" or period <= 0 then
+		return function() end
+	end
+	local reachSet = instance:GetAttribute("SlideReach")
+	local reach = if type(reachSet) == "number" then reachSet else REACH
+	local parts: { BasePart } = {}
+	local built: { CFrame } = {}
+	local phases: { number } = {}
+	local middle = Vector3.zero
+	for _, rider in instance:GetChildren() do
+		local phaseSet = rider:GetAttribute("SlidePhase")
+		local phase = if type(phaseSet) == "number" then phaseSet else 0
+		local own: { Instance } = rider:GetDescendants()
+		table.insert(own, rider)
+		for _, d in own do
+			if d:IsA("BasePart") then
+				table.insert(parts, d)
+				table.insert(built, d.CFrame)
+				table.insert(phases, phase)
+				middle += d.Position
+			end
+		end
+	end
+	if #parts == 0 then
+		return function() end
+	end
+	middle = middle / #parts
+	local frames: { CFrame } = table.create(#parts)
+	local connection = RunService.Heartbeat:Connect(function()
+		local camera = workspace.CurrentCamera
+		if Detail.low() or not camera or (camera.CFrame.Position - middle).Magnitude > reach then
+			return
+		end
+		local turn = os.clock() / period
+		for i, cframe in built do
+			local phase = phases[i]
+			frames[i] = cframe + by * ((turn + phase) % 1 - phase)
+		end
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end)
+	return function()
+		connection:Disconnect()
+	end
+end

@@ -86,7 +86,8 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `LobbyBanner` | lobby part | An archway banner's cloth (LobbyWalls): the client draws its `Icon` (an Icons kind) on its front (-Z) |
 | `LobbySweeper` | lobby model | A hub goblin, a sweeper (with a `Broom`) or a wanderer (LobbyLife, SweeperRules): the client walks it along its arc by server time and plays the match-style knocks GoblinService starts (GoblinKnock) |
 | `EmoteNpc` | lobby model | An emote NPC (LobbyEmoters, EmoteNpcRules): an R15 rig the client poses through its `Seed`'s emote playlist; a tap opens the Shop at its emote. `Title`: a Config.TITLES id shown over it |
-| `Spinner` | model or part, both places | Turned on clients (`Shared.Spinner`) round its hub's `SpinAxis` at `SpinRate` rad/s by the clock, so meshing gears stay in step: a model's PrimaryPart (MapKit.spinner: gears, propellers) or the part itself (the lobby's gears, LobbyWorks). Still past `SpinReach` studs from the camera (default 400) and in low detail |
+| `Spinner` | model or part, both places | Turned on clients (`Shared.Spinner`) round its hub's `SpinAxis` at `SpinRate` rad/s by the clock, so meshing gears stay in step: a model's PrimaryPart (MapKit.spinner: gears, propellers) or the part itself (the lobby's gears, LobbyWorks). With `SpinSwing` (radians) it swings that far each way instead (the lobby clock's pendulum). Still past `SpinReach` studs from the camera (default 400) and in low detail |
+| `Slider` | lobby model | A conveyor's load (LobbyWings): its children ride `SlideBy` (a world vector) in `SlideTime` s by the clock and start over, each built `SlidePhase` (0-1) of the way along. Still past `SlideReach` studs from the camera and in low detail |
 | `AmbientSound` | lobby part | Plays its `Sound` (Config.SOUNDS) at itself every `GapMin`-`GapMax` s while the camera is within `Reach` |
 
 ## Naming
