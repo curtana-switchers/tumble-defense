@@ -322,14 +322,33 @@ function MapKit.gridFaces(
 	end
 end
 
--- A Tumble Pit: a hole (x0, z0)..(x1, z1) in a floor whose top is at 0, over a deep shaft.
-function MapKit.pit(parent: Instance, name: string, x0: number, z0: number, x1: number, z1: number)
+-- What fills a pit instead of a dark shaft (water, lava, acid): a see-through surface at `level` over an opaque
+-- `deep` layer, neither solid, so a knocked body sinks out of sight into the Tumble Pit below.
+export type Liquid = { surface: Look, deep: Look, level: number, clarity: number? }
+
+-- A Tumble Pit: a hole (x0, z0)..(x1, z1) in a floor whose top is at 0, over a deep shaft, or filled with `liquid`.
+-- A liquid pit has no shaft walls (they'd stand under its surface between neighbouring pits), so pits of one
+-- liquid can tile any shape.
+function MapKit.pit(parent: Instance, name: string, x0: number, z0: number, x1: number, z1: number, liquid: Liquid?)
 	local f = MapKit.folder(parent, name)
-	MapKit.box(f, "PitBottom", x0, -42, z0, x1, -40, z1, MapKit.PIT)
-	MapKit.box(f, "PitWallWest", x0 - 2, -40, z0, x0, -2, z1, MapKit.PIT)
-	MapKit.box(f, "PitWallEast", x1, -40, z0, x1 + 2, -2, z1, MapKit.PIT)
-	MapKit.box(f, "PitWallSouth", x0 - 2, -40, z0 - 2, x1 + 2, -2, z0, MapKit.PIT)
-	MapKit.box(f, "PitWallNorth", x0 - 2, -40, z1, x1 + 2, -2, z1 + 2, MapKit.PIT)
+	if liquid then
+		MapKit.box(f, "PitBottom", x0, -42, z0, x1, -40, z1, liquid.deep)
+		local top = MapKit.ghost(
+			MapKit.box(f, "LiquidSurface", x0, liquid.level - 0.1, z0, x1, liquid.level + 0.1, z1, liquid.surface)
+		)
+		top.Transparency, top.CastShadow = liquid.clarity or 0.35, false
+		-- Its own sides under the floors' 2-stud slabs, so no gap shows at a bank.
+		local deep = MapKit.ghost(
+			MapKit.box(f, "LiquidDepth", x0, liquid.level - 1.3, z0, x1, liquid.level - 0.7, z1, liquid.deep)
+		)
+		deep.CastShadow = false
+	else
+		MapKit.box(f, "PitBottom", x0, -42, z0, x1, -40, z1, MapKit.PIT)
+		MapKit.box(f, "PitWallWest", x0 - 2, -40, z0, x0, -2, z1, MapKit.PIT)
+		MapKit.box(f, "PitWallEast", x1, -40, z0, x1 + 2, -2, z1, MapKit.PIT)
+		MapKit.box(f, "PitWallSouth", x0 - 2, -40, z0 - 2, x1 + 2, -2, z0, MapKit.PIT)
+		MapKit.box(f, "PitWallNorth", x0 - 2, -40, z1, x1 + 2, -2, z1 + 2, MapKit.PIT)
+	end
 	local tumble = MapKit.ghost(MapKit.box(f, "TumblePit", x0, -40, z0, x1, -4, z1, MapKit.MARKER))
 	tumble.Transparency, tumble.CastShadow = 1, false
 	tumble:AddTag("TumblePit")

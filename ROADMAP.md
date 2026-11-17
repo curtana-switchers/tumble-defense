@@ -57,7 +57,6 @@ The UI restyle first (the brown look has waited long enough, user 2026-11-15), t
 Test tools and fixes first (user 2026-11-15 notes), so the content work after them is easier to test:
 
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
-- [ ] Millbrook Farm rework (user 2026-11-16): its design and visuals; how deep is asked at the task.
 - [ ] Balance pass, rest (what 0.9.44.0-0.9.44.3 left; MCP drives only one player): the Gnome Hut at stages 7-10, whether it's still a sure win, solo and at full capacity (user 2026-11-15: 6 players all on Gnome Huts, each of the three contracts alone and mixed, for strength; lag is the M10 Performance pass): needs a Studio multi-client test or the 🎮 playtest; Tinker's Keep's difficulty against Millbrook's (its stage 1 asks about 11% more per coin and its lane is about half as long, 147-189 studs against 314) in a live stage 1-3 run; and whether coins pile up in a real run with 2x2 traps (0.9.44.2 changed nothing there: judge at the playtest).
 - [ ] 🤖 AI code review of M9
 - [ ] 🎮 User playtest of M9, then tag. Include each boss's telegraphs and poses, never checked live.

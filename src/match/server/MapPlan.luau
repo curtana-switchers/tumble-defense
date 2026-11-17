@@ -15,10 +15,18 @@ local LIFT = 0.02 -- how far an invisible wall grid stands off its wall
 
 -- Floor: a walk floor and build grid. Plain: a floor enemies don't walk (ROBLOX.md, Maps), for players' shortcuts.
 -- Floor `top` above 0 stands on a base in `cap` (a raised floor's sides), or in its own look.
--- Solid: a block to `top`. Pit: a Tumble Pit (floors round it at 0). Ramp: left to the map's `ramp` call. Void:
--- nothing (open sky round a flying island; the map adds any drop's Tumble Pit itself).
+-- Solid: a block to `top`. Pit: a Tumble Pit (floors round it at 0), a dark shaft or filled with its `liquid`. Ramp:
+-- left to the map's `ramp` call. Void: nothing (open sky round a flying island; the map adds any drop's Tumble Pit
+-- itself).
 export type Kind = "Floor" | "Plain" | "Solid" | "Pit" | "Ramp" | "Void"
-export type Key = { kind: Kind, top: number, look: MapKit.Look?, cap: MapKit.Look?, merlons: boolean? }
+export type Key = {
+	kind: Kind,
+	top: number,
+	look: MapKit.Look?,
+	cap: MapKit.Look?,
+	merlons: boolean?,
+	liquid: MapKit.Liquid?,
+}
 export type Face = {
 	along: string,
 	u0: number,
@@ -144,7 +152,7 @@ local function buildCells(plan: Plan, parent: Instance)
 			elseif key.kind == "Ramp" then
 				MapKit.box(parent, name, x0, -2, z0, x1, 0, z1, style)
 			elseif key.kind == "Pit" then
-				MapKit.pit(parent, name, x0, z0, x1, z1)
+				MapKit.pit(parent, name, x0, z0, x1, z1, key.liquid)
 			else
 				MapKit.box(parent, name, x0, -2, z0, x1, key.top, z1, style)
 				if key.cap then

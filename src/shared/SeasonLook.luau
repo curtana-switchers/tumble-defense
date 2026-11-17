@@ -24,8 +24,11 @@ local function pickAt(list: { Color3 }, position: Vector3): Color3
 	return list[n % #list + 1]
 end
 
+-- Wide and flat, or a slab at most 2 thick at least a cell wide (a narrow strip of floor, which the ratio alone took
+-- for foliage and turned orange: Millbrook's Lookout, 2026-11-16).
 local function ground(p: BasePart): boolean
-	return p.Size.Y < math.min(p.Size.X, p.Size.Z) * 0.25
+	local narrow = math.min(p.Size.X, p.Size.Z)
+	return p.Size.Y < narrow * 0.25 or (p.Size.Y <= 2 and narrow >= Config.GRID_CELL_SIZE)
 end
 
 -- Recolours one part for `season`.
