@@ -102,7 +102,8 @@ function LobbyVip.chest(parent: Instance, frame: CFrame, box: "Free" | "Vip"): M
 	cylinder(model, "Lid", base * CFrame.new(0, h, 0), w - 0.04, d - 0.04, if vip then VELVET else WOOD_DARK)
 	for _, x in { -0.3, 0.3 } do
 		part(model, "Band", base * CFrame.new(x * w, h / 2, 0), Vector3.new(0.35 * s, h + 0.1, d + 0.1), bandLook)
-		cylinder(model, "LidBand", base * CFrame.new(x * w, h, 0), 0.35 * s, d + 0.08, bandLook)
+		-- A hair narrower than the band under it, so their sides don't share a plane.
+		cylinder(model, "LidBand", base * CFrame.new(x * w, h, 0), 0.35 * s - 0.03, d + 0.08, bandLook)
 	end
 	part(
 		model,

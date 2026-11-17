@@ -796,12 +796,14 @@ local function spoke(spec: Spoke)
 		queuePad(wing, frame, "Weekly", Color3.fromRGB(230, 170, 50), BAY)
 	elseif spec.fill == "Vip" then
 		vipLounge(wing, frame)
-		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it).
+		-- The VIP gate, where a closed spoke's gate stands (the lounge's carpet starts behind it). Its foot is
+		-- sunk into the floor: it's see-through, so a foot on the floor's top flickered against it (0.10.3.1).
+		local gateLow, gateHigh = floorTop - 0.3, HEIGHT - 1
 		local vipGate = part(
 			wing,
 			"VipGate",
-			at(frame, 0, floorTop + (HEIGHT - 1 - floorTop) / 2, gate + 6),
-			Vector3.new(2 * HALF - WALL + 0.4, HEIGHT - 1 - floorTop, 1),
+			at(frame, 0, (gateLow + gateHigh) / 2, gate + 6),
+			Vector3.new(2 * HALF - WALL + 0.4, gateHigh - gateLow, 1),
 			VIP_GATE
 		)
 		vipGate.Transparency = 0.2

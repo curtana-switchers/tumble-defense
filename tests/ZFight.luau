@@ -30,9 +30,14 @@ local function addFace(p, n, center, corners)
 		sign = -1
 	end
 	local cn = n * sign
+	-- Rounded, and -0 turned to 0: a zero that comes out as -0 or -1e-17 prints as "-0.000" and would put the
+	-- face in a group of its own, never compared.
+	local function r(x: number): number
+		return math.round(x * 1000) / 1000 + 0
+	end
 	table.insert(faces, {
 		part = p,
-		key = string.format("%.3f,%.3f,%.3f", cn.X, cn.Y, cn.Z),
+		key = string.format("%.3f,%.3f,%.3f", r(cn.X), r(cn.Y), r(cn.Z)),
 		d = d * sign,
 		sign = sign,
 		n = cn,
@@ -176,19 +181,23 @@ for _, list in groups do
 			local pa, pb = project(a, u, v), project(b, u, v)
 			if a.part ~= b.part and (same or glassy) and overlap(pa, pb) then
 				coplanar += 1
-				local lo, hi = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
-				for _, q in pa do
-					lo, hi = lo:Min(q), hi:Max(q)
-				end
+				-- Samples over both faces' boxes: over one only, a thin face on a big one (a gate's foot on a floor)
+				-- falls between the big one's samples (0.10.3.1: the VIP gate).
 				local where
-				for gx = 0, 8 do
-					for gy = 0, 8 do
-						local q = lo + (hi - lo) * Vector2.new((gx + 0.5) / 9, (gy + 0.5) / 9)
-						if inPoly(pa, q) and inPoly(pb, q) then
-							local w = u * q.X + v * q.Y + n * a.d
-							for _, o in (if same then { n * a.sign } else { n, -n }) do
-								if not inside(w + o * 0.05) then
-									where = w + o * 0.05
+				for _, poly in { pa, pb } do
+					local lo, hi = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
+					for _, q in poly do
+						lo, hi = lo:Min(q), hi:Max(q)
+					end
+					for gx = 0, 8 do
+						for gy = 0, 8 do
+							local q = lo + (hi - lo) * Vector2.new((gx + 0.5) / 9, (gy + 0.5) / 9)
+							if inPoly(pa, q) and inPoly(pb, q) then
+								local w = u * q.X + v * q.Y + n * a.d
+								for _, o in (if same then { n * a.sign } else { n, -n }) do
+									if not inside(w + o * 0.05) then
+										where = w + o * 0.05
+									end
 								end
 							end
 						end
