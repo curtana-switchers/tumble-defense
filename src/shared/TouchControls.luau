@@ -215,24 +215,6 @@ function TouchControls.upperEdge(): number
 	return edge
 end
 
--- The x in screen pixels (in the safe area) where Roblox's thumbstick zone ends (a touch left of it moves), or nil
--- when there's none; the bar stays right of it.
-function TouchControls.stickRight(): number?
-	local made = screen()
-	local touchGui = Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
-	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
-	if not frame then
-		return nil
-	end
-	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame" } do
-		local stick = frame:FindFirstChild(name)
-		if stick and stick:IsA("GuiObject") and stick.Visible and stick.AbsoluteSize.X > 0 then
-			return stick.AbsolutePosition.X + stick.AbsoluteSize.X - made.AbsolutePosition.X
-		end
-	end
-	return nil
-end
-
 -- The compact layout (see the top) on or off.
 function TouchControls.setCompact(on: boolean)
 	compact = on

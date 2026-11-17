@@ -75,6 +75,8 @@ export type Swap = {
 	hint: () -> string,
 	-- The subtab shown.
 	shown: () -> Kind,
+	-- Shows subtab `kind` (the trap bar's weapon slot opens Weapons).
+	showKind: (kind: Kind) -> (),
 	-- Hears a tap on slot `slot` (LoadoutBar.WEAPON for the weapon).
 	onSlot: (slot: number) -> (),
 	-- Paints the grid for this frame; returns the bar's state (its status: what a swap costs).
@@ -973,6 +975,7 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		shown = function()
 			return kind
 		end,
+		showKind = showKind,
 		onSlot = onSlot,
 		update = update,
 		reset = reset,

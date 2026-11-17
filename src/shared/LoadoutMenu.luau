@@ -69,6 +69,7 @@ LoadoutMenu.WIDE = WIDE
 local gui: ScreenGui? = nil
 -- Called when the menu opens (`setOpen`).
 local onOpened: (() -> ())? = nil
+local swapShown: LoadoutSwap.Swap? = nil
 
 -- Builds the menu, closed. Call once.
 function LoadoutMenu.start(options: Options)
@@ -253,6 +254,7 @@ function LoadoutMenu.start(options: Options)
 
 	screen.Parent = player:WaitForChild("PlayerGui")
 	gui = screen
+	swapShown = swap
 
 	RunService.Heartbeat:Connect(function()
 		if not screen.Enabled then
@@ -289,6 +291,16 @@ function LoadoutMenu.setOpen(open: boolean)
 			onOpened()
 		end
 	end
+end
+
+-- Shows subtab `kind`; true when it wasn't the one shown.
+function LoadoutMenu.showKind(kind: LoadoutSwap.Kind): boolean
+	local swap = swapShown
+	if not swap or swap.shown() == kind then
+		return false
+	end
+	swap.showKind(kind)
+	return true
 end
 
 function LoadoutMenu.isOpen(): boolean

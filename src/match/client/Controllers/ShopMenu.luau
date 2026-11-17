@@ -148,6 +148,8 @@ local gui: ScreenGui? = nil
 -- Shows tab `tab` (set by start).
 local showTab: (tab: Tab) -> () = function() end
 local tab: Tab = "Offers"
+-- The Loadout tab's swap (LoadoutSwap), once built.
+local loadoutSwap: LoadoutSwap.Swap? = nil
 -- The stall marker the menu was opened at, and every stall on the map.
 local stall: BasePart? = nil
 -- True while the menu's own confirm box (Unlock or Rent) is up: it closes with the menu.
@@ -390,14 +392,21 @@ function ShopMenu.open(at: BasePart?, which: Tab)
 	end
 end
 
--- C and the trap bar's weapon slot: the Loadout tab, at the nearest stall in range or (none) on its own; the
--- Loadout tab from the Offers tab, or closed from the Loadout tab.
-function ShopMenu.toggleLoadout()
+-- C, the trap bar's loadout button and weapon slot: the Loadout tab, at the nearest stall in range or (none) on its
+-- own; the Loadout tab from the Offers tab, or closed from the Loadout tab. With `kind` (the weapon slot: Weapons)
+-- it opens on that subtab, and switches to it rather than closing when another shows.
+function ShopMenu.toggleLoadout(kind: LoadoutSwap.Kind?)
+	local swap = loadoutSwap
 	if ShopMenu.isOpen() then
-		if tab == "Loadout" then
+		if tab == "Loadout" and kind and swap and swap.shown() ~= kind then
+			swap.showKind(kind)
+		elseif tab == "Loadout" then
 			ShopMenu.close()
 		elseif swapTime() then
 			showTab("Loadout")
+			if kind and swap then
+				swap.showKind(kind)
+			end
 		end
 		return
 	end
@@ -416,6 +425,9 @@ function ShopMenu.toggleLoadout()
 		end
 	end
 	ShopMenu.open(nearest, "Loadout")
+	if kind and swap and ShopMenu.loadoutOpen() then
+		swap.showKind(kind)
+	end
 end
 
 -- Builds the menu, closed. Call once.
@@ -721,6 +733,7 @@ function ShopMenu.start()
 			OfferBadge.report("ShortCoins")
 		end,
 	})
+	loadoutSwap = swap
 	-- The Loadout tab's subtabs go in the header after the tabs.
 	swap.placeKinds(Ui.PAD + #TABS * (Ui.TOUCH + Ui.GAP) - Ui.GAP + KINDS_GAP, Ui.TAB_Y)
 	-- What a swap costs, at the status line's right end on the Loadout tab.

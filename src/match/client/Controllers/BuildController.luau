@@ -39,17 +39,19 @@
 -- With a keyboard and the cursor free (Ctrl) it works the same way, at the cursor: the preview follows it, a click
 -- places, and a click on a defense in reach toggles its card and doesn't swing the weapon (`isCursorOnDefense`),
 -- in combat too (playtest 2026-11-11); a click anywhere else attacks and closes it. The crosshair always attacks.
--- Layout (phone-first): the trap bar along the bottom: the equipped weapon (a tap opens the shop's Loadout tab),
+-- Layout (keyboards): the trap bar along the bottom: the equipped weapon (a tap opens the loadout on its Weapons subtab),
 -- then a fingertip-sized square picture per trap (FormTile) and, set apart, the always-there defenses (each
 -- with its place cost and, with a keyboard, its key in corners), then set apart the loadout button (the Loadout icon
 -- and C; user 2026-11-15: C alone was too hidden), which C or a tap works the same way and which pulses in build
 -- phases until the player first opens the loadout (saved: BadgeRules LoadoutButton; not while the tutorial keeps
--- it shut), with the hint over it; centred, or on touch screens kept left of the touch
--- controls; a slot holding a trap rented at the shop (LoadoutRules.readRented) shows an eye; free Barricades left
--- (a Barricade Bundle, ShopRules.ATTR.FreeBarricades) show as a count and a 0 price. The tray (ShopRules.readTray,
--- user 2026-11-14) folds behind a satchel toggle beside the bar (over its right end where that won't fit), its count
--- in the corner: a tap or B deploys its Config.TRAY_SLOTS slots over it and folds them again; it deploys by itself
--- when a good arrives. 7-0 (folded too) or a tap uses one (RequestUseGood), in combat too. It hides while a
+-- it shut), with the hint over it, centred. A slot holding a trap rented at the shop (LoadoutRules.readRented) shows
+-- an eye; free Barricades left (a Barricade Bundle, ShopRules.ATTR.FreeBarricades) show as a count and a 0 price. The
+-- tray (ShopRules.readTray, user 2026-11-14) folds behind a satchel toggle beside the bar, its count in the corner: a
+-- tap or B deploys its Config.TRAY_SLOTS slots over it and folds them again; it deploys by itself when a good
+-- arrives. 7-0 (folded too) or a tap uses one (RequestUseGood), in combat too. Touch screens (user 2026-11-16): no
+-- weapon tile and nothing folds; a grid of two rows, the trap slots over the always-there defenses and, set apart, the
+-- tray's slots, the loadout button right of both rows, centred (or as near as fits left of the touch controls); it
+-- tucks away while placing (but for a picked always-there tile, to step through its pieces). It all hides while a
 -- menu is open (the shop, the loadout ...). Placing a defense puts the pick away; a
 -- quick right-click cancels, holding it (to aim) doesn't. The card takes the bar's place on short screens and sits
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
@@ -72,6 +74,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local LoadoutSwap = require(ReplicatedStorage.Shared.LoadoutSwap)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
@@ -155,9 +158,11 @@ local TRAY_WIDTH = 2 * Ui.PAD + Config.TRAY_SLOTS * SLOT + (Config.TRAY_SLOTS - 
 local TOGGLE_WIDTH = 2 * Ui.PAD + SLOT
 -- The least the bar shrinks to on a phone too small for it beside the touch controls (its tiles stay over 44 points).
 local MIN_BAR_SHRINK = 0.9
--- Touch screens: the folded bar (weapon, Traps, satchel) and the trap slots' drawer over it.
-local FOLDED_WIDTH = 2 * Ui.PAD + 3 * SLOT + 2 * SLOT_GAP
-local DRAWER_WIDTH = 2 * Ui.PAD + (Config.LOADOUT_SLOTS + 1) * SLOT + (Config.LOADOUT_SLOTS - 1) * SLOT_GAP + GROUP_GAP
+-- Touch screens: the grid's columns (a trap slot each over the always-there defenses and the tray's slots), and its
+-- size with the loadout button's column.
+local GRID_COLUMNS = Config.LOADOUT_SLOTS
+local GRID_WIDTH = 2 * Ui.PAD + (GRID_COLUMNS + 1) * SLOT + (GRID_COLUMNS - 1) * SLOT_GAP + GROUP_GAP
+local GRID_HEIGHT = 2 * Ui.PAD + 2 * SLOT + SLOT_GAP
 -- The satchel on the toggle, as a share of its tile.
 local SATCHEL_SHARE = 0.72
 local ALWAYS: { Types.DefenseId } = {}
@@ -177,6 +182,7 @@ for _, id in BuildRules.IDS do
 	end
 end
 assert(#ALWAYS <= #ALWAYS_KEYS, "BuildController needs a key per defense that is always in the loadout")
+assert(#ALWAYS + Config.TRAY_SLOTS < GRID_COLUMNS, "BuildController's touch grid needs a gap before the tray")
 -- The weapon, a slot per defense and the loadout button, in four groups.
 local TILES = Config.LOADOUT_SLOTS + #ALWAYS
 local BAR_WIDTH = 2 * Ui.PAD + (2 + TILES) * SLOT + (TILES - 2) * SLOT_GAP + 3 * GROUP_GAP
@@ -507,16 +513,23 @@ function BuildController.start()
 		return menu ~= nil
 	end
 
-	-- C: the sandbox's loadout menu, else the shop's Loadout tab.
-	local function toggleKit()
+	-- C and the loadout button: the sandbox's loadout menu, else the shop's Loadout tab; the weapon tile opens either on
+	-- its Weapons subtab (`kind`), switching to it rather than closing when another shows.
+	local function toggleKit(kind: LoadoutSwap.Kind?)
 		-- Loadouts change only in a build phase.
 		if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
 			return
 		end
 		if free or TestRules.cheat(player, "Swaps") then
+			if menuOpen and kind and LoadoutMenu.showKind(kind) then
+				return
+			end
 			setMenu(not menuOpen)
+			if menuOpen and kind then
+				LoadoutMenu.showKind(kind)
+			end
 		else
-			ShopMenu.toggleLoadout()
+			ShopMenu.toggleLoadout(kind)
 		end
 	end
 
@@ -606,12 +619,14 @@ function BuildController.start()
 		divider(panel, slotAt(Config.LOADOUT_SLOTS + 2) - GROUP_GAP / 2),
 		divider(panel, slotAt(TILES + 2) - GROUP_GAP / 2),
 	}
-	-- The equipped weapon (tapped: toggleKit), then a square picture per defense (FormTile): its key top left, its
-	-- place cost bottom right; last the loadout button.
+	-- The equipped weapon (tapped: the loadout on its Weapons subtab), then a square picture per defense (FormTile):
+	-- its key top left, its place cost bottom right; last the loadout button.
 	local kitTile = FormTile.new(panel, "Weapon")
 	kitTile.button.Position = UDim2.fromOffset(slotAt(1), Ui.PAD)
 	kitTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
-	kitTile.button.Activated:Connect(toggleKit)
+	kitTile.button.Activated:Connect(function()
+		toggleKit("Weapons")
+	end)
 	local tiles: { FormTile.Tile } = {}
 	for index = 1, TILES do
 		local tile = FormTile.new(panel, `Slot{index}`)
@@ -626,14 +641,15 @@ function BuildController.start()
 	local loadoutTile = FormTile.new(panel, "Loadout")
 	loadoutTile.button.Position = UDim2.fromOffset(slotAt(TILES + 2), Ui.PAD)
 	loadoutTile.button.Size = UDim2.fromOffset(SLOT, SLOT)
-	loadoutTile.button.Activated:Connect(toggleKit)
+	loadoutTile.button.Activated:Connect(function()
+		toggleKit()
+	end)
 	local loadoutIcon = Icons.make(loadoutTile.button, "Loadout", math.floor(SLOT * LOADOUT_ICON_SHARE))
 	loadoutIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	loadoutIcon.Position = UDim2.fromScale(0.5, 0.5)
 	local pulse = Instance.new("Frame")
 	pulse.Name = "Pulse"
 	pulse.AnchorPoint = Vector2.new(0.5, 0.5)
-	pulse.Position = UDim2.fromOffset(slotAt(TILES + 2) + SLOT / 2, Ui.PAD + SLOT / 2)
 	pulse.BackgroundTransparency = 1
 	pulse.Visible = false
 	pulse.Parent = panel
@@ -737,8 +753,8 @@ function BuildController.start()
 			Sounds.play("PerkPick")
 		end
 	end
-	-- The toggle: a satchel tile, its key top left and how many goods the tray holds top right. Beside the bar, or on
-	-- touch screens in the bar in the loadout button's place (`barSatchel`; the weapon tile opens the loadout too).
+	-- The toggle (keyboards): a satchel tile beside the bar, its key top left and how many goods the tray holds top
+	-- right. A tap or B deploys the tray over the bar and folds it again.
 	local trayToggle = Ui.panel(bottom, "TrayToggle")
 	trayToggle.AnchorPoint = Vector2.new(0, 1)
 	trayToggle.Size = UDim2.fromOffset(TOGGLE_WIDTH, BAR_HEIGHT)
@@ -749,94 +765,79 @@ function BuildController.start()
 	satchel.AnchorPoint = Vector2.new(0.5, 0.5)
 	satchel.Position = UDim2.fromScale(0.5, 0.5)
 	local trayOpen = false
-	-- Touch screens: the trap slots' drawer is out (one drawer at a time: it or the tray).
-	local trapsOpen = true
 	-- Goods the tray held last frame: one more deploys it.
 	local trayHeld = 0
-	local function openTray(open: boolean)
-		trayOpen = open
-		if open and Ui.touchOnly() then
-			trapsOpen = false
-		end
-	end
 	local function toggleTray()
-		openTray(not trayOpen)
+		trayOpen = not trayOpen
 		Sounds.play("UiClick")
 	end
 	toggleTile.button.Activated:Connect(toggleTray)
-	local barSatchel = FormTile.new(panel, "Satchel")
-	barSatchel.button.Position = UDim2.fromOffset(slotAt(TILES + 2), Ui.PAD)
-	barSatchel.button.Size = UDim2.fromOffset(SLOT, SLOT)
-	barSatchel.button.Visible = false
-	local barSatchelIcon = Icons.make(barSatchel.button, "Satchel", math.floor(SLOT * SATCHEL_SHARE))
-	barSatchelIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	barSatchelIcon.Position = UDim2.fromScale(0.5, 0.5)
-	barSatchel.button.Activated:Connect(toggleTray)
-
-	-- Touch screens (user 2026-11-16: the bar folds away like the tray, clearing the thumbstick's corner): the bar is
-	-- three toggles, the weapon, Traps and the satchel, in the bottom row's middle, with one drawer out over them, the
-	-- trap slots (`drawer`, out in the build phase, folded in combat) or the tray. The trap slots move into the drawer and back with the layout.
-	local drawer = Ui.panel(bottom, "TrapDrawer")
-	drawer.AnchorPoint = Vector2.new(0, 1)
-	drawer.Size = UDim2.fromOffset(DRAWER_WIDTH, BAR_HEIGHT)
-	drawer.Visible = false
-	local drawerScale = Instance.new("UIScale")
-	drawerScale.Parent = drawer
-	local function drawerAt(index: number): number
-		return Ui.PAD
-			+ (index - 1) * (SLOT + SLOT_GAP)
-			+ (if index > Config.LOADOUT_SLOTS then GROUP_GAP - SLOT_GAP else 0)
-	end
-	divider(drawer, drawerAt(Config.LOADOUT_SLOTS + 1) - GROUP_GAP / 2)
-	local trapsToggle = FormTile.new(panel, "TrapsToggle")
-	trapsToggle.button.Size = UDim2.fromOffset(SLOT, SLOT)
-	trapsToggle.button.Position = UDim2.fromOffset(Ui.PAD + SLOT + SLOT_GAP, Ui.PAD)
-	local trapsIcon = Icons.make(trapsToggle.button, "Trap", math.floor(SLOT * SATCHEL_SHARE))
-	trapsIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-	trapsIcon.Position = UDim2.fromScale(0.5, 0.5)
-	trapsToggle.button.Activated:Connect(function()
-		trapsOpen = not trapsOpen
-		if trapsOpen then
-			trayOpen = false
-		end
-		Sounds.play("UiClick")
-	end)
-	-- Out at each build phase's start, folded at combat's (unless placing), clearing the thumbstick's corner.
-	state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(function()
-		local phase = state:GetAttribute(MatchRules.ATTR.Phase)
-		if not Ui.touchOnly() then
-			return
-		end
-		if phase == "Build" then
-			trapsOpen = true
-			trayOpen = false
-		elseif phase == "Combat" and not selected then
-			trapsOpen = false
-		end
-	end)
-	Ui.onLayout(function(touch)
-		for index, tile in tiles do
-			tile.button.Parent = if touch then drawer else panel
-			tile.button.Position = UDim2.fromOffset(if touch then drawerAt(index) else slotAt(index + 1), Ui.PAD)
-		end
-		for _, line in barDividers do
-			line.Visible = not touch
-		end
-		trapsToggle.button.Visible = touch
-		barSatchel.button.Position =
-			UDim2.fromOffset(if touch then Ui.PAD + 2 * (SLOT + SLOT_GAP) else slotAt(TILES + 2), Ui.PAD)
-		panel.Size = UDim2.fromOffset(if touch then FOLDED_WIDTH else BAR_WIDTH, BAR_HEIGHT)
-	end)
 	local trayTiles: { FormTile.Tile } = {}
 	for slot = 1, Config.TRAY_SLOTS do
 		local tile = FormTile.new(trayPanel, `Tray{slot}`)
-		tile.button.Position = UDim2.fromOffset(Ui.PAD + (slot - 1) * (SLOT + SLOT_GAP), Ui.PAD)
 		tile.button.Size = UDim2.fromOffset(SLOT, SLOT)
 		tile.button.Activated:Connect(function()
 			useTray(slot)
 		end)
 		trayTiles[slot] = tile
 	end
+
+	-- Touch screens (user 2026-11-16): no weapon tile, no drawers; every slot is out in a grid of two rows, the trap
+	-- slots over the always-there defenses and, set apart, the tray's slots, with the loadout button right of them
+	-- between both rows. The tiles move into the grid and back with the layout.
+	local function gridAt(column: number, row: number): (number, number)
+		return Ui.PAD + (column - 1) * (SLOT + SLOT_GAP), Ui.PAD + (row - 1) * (SLOT + SLOT_GAP)
+	end
+	local gridLoadoutX = Ui.PAD + GRID_COLUMNS * (SLOT + SLOT_GAP) - SLOT_GAP + GROUP_GAP
+	local gridLoadoutY = Ui.PAD + (SLOT + SLOT_GAP) / 2
+	-- In the gap between the always-there defenses and the tray, and before the loadout button down both rows.
+	local alwaysEnd = gridAt(#ALWAYS + 1, 2) - SLOT_GAP
+	local trayStart = gridAt(GRID_COLUMNS - Config.TRAY_SLOTS + 1, 2)
+	local trayLine = divider(panel, (alwaysEnd + trayStart) / 2)
+	trayLine.Position = UDim2.fromOffset((alwaysEnd + trayStart) / 2, Ui.PAD + SLOT + SLOT_GAP + 6)
+	local loadoutLine = divider(panel, gridLoadoutX - GROUP_GAP / 2)
+	loadoutLine.Size = UDim2.fromOffset(2, GRID_HEIGHT - 2 * Ui.PAD - 12)
+	local gridDividers = { trayLine, loadoutLine }
+	-- The panel's glass and rim, hidden while the grid tucks away (placing on a touch screen).
+	local panelGlass = panel.BackgroundTransparency
+	local panelRim = panel:FindFirstChildOfClass("UIStroke")
+	Ui.onLayout(function(touch)
+		for index, tile in tiles do
+			local x, y = slotAt(index + 1), Ui.PAD
+			if touch then
+				if index <= Config.LOADOUT_SLOTS then
+					x, y = gridAt(index, 1)
+				else
+					x, y = gridAt(index - Config.LOADOUT_SLOTS, 2)
+				end
+			end
+			tile.button.Position = UDim2.fromOffset(x, y)
+		end
+		for slot, tile in trayTiles do
+			local x, y = Ui.PAD + (slot - 1) * (SLOT + SLOT_GAP), Ui.PAD
+			if touch then
+				x, y = gridAt(GRID_COLUMNS - Config.TRAY_SLOTS + slot, 2)
+			end
+			tile.button.Parent = if touch then panel else trayPanel
+			tile.button.Position = UDim2.fromOffset(x, y)
+		end
+		for _, line in barDividers do
+			line.Visible = not touch
+		end
+		for _, line in gridDividers do
+			line.Visible = touch
+		end
+		kitTile.button.Visible = not touch
+		local loadoutX, loadoutY = slotAt(TILES + 2), Ui.PAD
+		if touch then
+			loadoutX, loadoutY = gridLoadoutX, gridLoadoutY
+		end
+		loadoutTile.button.Position = UDim2.fromOffset(loadoutX, loadoutY)
+		pulse.Position = UDim2.fromOffset(loadoutX + SLOT / 2, loadoutY + SLOT / 2)
+		panel.Size = if touch
+			then UDim2.fromOffset(GRID_WIDTH, GRID_HEIGHT)
+			else UDim2.fromOffset(BAR_WIDTH, BAR_HEIGHT)
+	end)
 
 	-- The managed defense's card: title and HP on top, its kills, what the next tier changes, then Upgrade, Repair
 	-- and Sell with their prices.
@@ -1990,8 +1991,8 @@ function BuildController.start()
 			sweeping = aimedDefense
 		end
 		stepHold(sweeping)
-		-- From the bottom up: the bar (unless the card takes its place on a short screen), a drawer (touch screens) or
-		-- the tray, the card, the hint.
+		-- From the bottom up: the bar (unless the card takes its place on a short screen), the tray (keyboards), the
+		-- card, the hint.
 		local stacked = Ui.fitHeight() >= STACK_ROOM
 		-- Nothing of it over an open menu.
 		local covered = CameraController.isAnyMenuOpen()
@@ -2005,58 +2006,75 @@ function BuildController.start()
 			held += 1
 		end
 		if held > trayHeld then
-			openTray(true)
+			trayOpen = true
 		end
 		trayHeld = held
-		-- The tray's toggle: beside the bar, or on touch screens the satchel in the folded bar. Its slots deploy in a
-		-- row over the bar, over trap slots 1-4 (user 2026-11-16); on touch screens one drawer at a time, it or the
-		-- trap slots.
+		-- Keyboards: the tray's toggle beside the bar, its slots deployed in a row over the bar, over trap slots 1-4 (user
+		-- 2026-11-16). Touch screens: the grid holds them. While placing there, the grid tucks away (clear of the touch
+		-- controls' Cancel; user 2026-11-16), all but a picked always-there tile, which steps to its next piece; its room
+		-- is kept, so the hint over it stays put.
 		local touch = Ui.touchOnly()
+		local tucked = touch and selected ~= nil
 		trayToggle.Visible = panel.Visible and not touch
-		loadoutTile.button.Visible = not touch
-		barSatchel.button.Visible = touch
-		drawer.Visible = touch and panel.Visible and trapsOpen
-		trayPanel.Visible = panel.Visible and trayOpen and not drawer.Visible
-		-- Touch screens (2026-11-16: room for the thumbs): the folded bar in the bottom row's middle, between the
-		-- thumbstick's zone and the touch controls (which go compact when it doesn't fit), a drawer over it, and the
-		-- card and hint over that; all of it left of the touch controls' rows over the bottom one (Cancel), shrunk a
-		-- little on the smallest phones. In screen pixels.
+		trayPanel.Visible = panel.Visible and trayOpen and not touch
+		panel.BackgroundTransparency = if tucked then 1 else panelGlass
+		if panelRim then
+			panelRim.Enabled = not tucked
+		end
+		for _, line in gridDividers do
+			line.Visible = touch and not tucked
+		end
+		loadoutTile.button.Visible = not tucked
+		for index, tile in tiles do
+			local group = if index > Config.LOADOUT_SLOTS then CYCLE[ALWAYS[index - Config.LOADOUT_SLOTS]] else nil
+			tile.button.Visible = not tucked
+				or (group ~= nil and #group > 1 and selected ~= nil and table.find(group, selected) ~= nil)
+		end
+		for _, tile in trayTiles do
+			tile.button.Visible = not tucked
+		end
+		-- Touch screens (user 2026-11-16): the grid centred on the screen, else as near the middle as fits left of the
+		-- touch controls (compact when it doesn't fit beside them), over the thumbstick's zone where it must be (a touch
+		-- on a tile is the tile's), shrunk a little on the smallest phones; the hint over it, the card from the safe area's left edge, left of the
+		-- touch controls' rows over the bottom one. `bottom` is the grid's width, at its left edge. In screen pixels.
 		local uiScale = math.max(bottomScale.Scale, 0.01)
 		local shrink = 1
-		-- How wide the stack over the bar may be, in panel pixels.
+		-- How wide the card may be, and the hint, in panel pixels.
 		local stackWidth = BAR_WIDTH
-		-- Each piece's x in `bottom`, in panel pixels (touch screens).
-		local rowX, drawerX, stackX = 0, 0, 0
+		local hintWidth = BAR_WIDTH
+		-- The grid's left edge on screen, and the card's x in `bottom` (panel pixels).
+		local left, cardX = 0, 0
 		if touch then
 			local usual, packed = TouchControls.edges()
-			local upper = TouchControls.upperEdge() - Ui.GAP
-			shrink = math.clamp((upper - Ui.MARGIN) / (DRAWER_WIDTH * uiScale), MIN_BAR_SHRINK, 1)
-			local rowWide = FOLDED_WIDTH * shrink * uiScale
-			local from = math.max(Ui.MARGIN, (TouchControls.stickRight() or 0) + Ui.GAP)
-			local packNow = from + rowWide > usual - Ui.GAP
+			local full = GRID_WIDTH * uiScale
+			local middle = gui.AbsoluteSize.X / 2
+			local packNow = middle + full / 2 > usual - Ui.GAP
 			TouchControls.setCompact(packNow)
 			local right = (if packNow then packed else usual) - Ui.GAP
-			local row = math.clamp((from + right - rowWide) / 2, Ui.MARGIN, math.max(Ui.MARGIN, right - rowWide))
-			local drawerWide = DRAWER_WIDTH * shrink * uiScale
-			local drawerLeft =
-				math.clamp(row + rowWide / 2 - drawerWide / 2, Ui.MARGIN, math.max(Ui.MARGIN, upper - drawerWide))
-			rowX, drawerX, stackX = row / uiScale, drawerLeft / uiScale, Ui.MARGIN / uiScale
+			local upper = TouchControls.upperEdge() - Ui.GAP
+			shrink = math.clamp((right - Ui.MARGIN) / full, MIN_BAR_SHRINK, 1)
+			local wide = full * shrink
+			left = math.max(math.min(middle - wide / 2, right - wide), Ui.MARGIN)
+			cardX = (Ui.MARGIN - left) / uiScale
 			stackWidth = math.clamp((upper - Ui.MARGIN) / uiScale, TRAY_WIDTH, BAR_WIDTH)
+			hintWidth = GRID_WIDTH * shrink
+			if tucked then
+				hintWidth = math.min(hintWidth, math.max(upper - left, 0) / uiScale)
+			end
 		else
 			TouchControls.setCompact(false)
 		end
 		barScale.Scale = shrink
 		trayScale.Scale = shrink
-		drawerScale.Scale = shrink
 		fitCard(math.floor(stackWidth))
-		local trayLeft = if touch then drawerX else (slotAt(2) - Ui.PAD) * shrink
+		local trayLeft = (slotAt(2) - Ui.PAD) * shrink
 		local trayRight = trayLeft + TRAY_WIDTH * shrink
 		local height = 0
-		-- The hint: over the drawer (touch screens), or right of the deployed tray (user 2026-11-15), not over it.
+		-- The hint: over the bar, or right of the deployed tray (user 2026-11-15), not over it.
 		local trayRow: number? = nil
 		local hintBeside = not touch and trayPanel.Visible and hintLabel.Visible
 		hintLabel.TextWrapped = hintBeside
-		for _, object in { panel, drawer, trayPanel, card, hintLabel } :: { GuiObject } do
+		for _, object in { panel, trayPanel, card, hintLabel } :: { GuiObject } do
 			if object == hintLabel and hintBeside and trayRow then
 				hintLabel.Position = UDim2.new(0, trayRight + Ui.GAP, 1, -trayRow)
 				hintLabel.Size = UDim2.fromOffset(math.max(stackWidth - trayRight - Ui.GAP, 0), BAR_HEIGHT * shrink)
@@ -2064,31 +2082,27 @@ function BuildController.start()
 				if object == trayPanel then
 					trayRow = height
 				elseif object == hintLabel then
-					hintLabel.Size = UDim2.fromOffset(if touch then DRAWER_WIDTH * shrink else stackWidth, HINT_HEIGHT)
+					hintLabel.Size = UDim2.fromOffset(hintWidth, HINT_HEIGHT)
 				end
-				local x = if object == trayPanel
-					then trayLeft
-					elseif object == panel then rowX
-					elseif object == drawer or object == hintLabel then drawerX
-					else stackX
+				local x = if object == trayPanel then trayLeft elseif object == card then cardX else 0
 				object.Position = UDim2.new(0, x, 1, -height)
-				local scaled = object == panel or object == trayPanel or object == drawer
+				local scaled = object == panel or object == trayPanel
 				height += object.Size.Y.Offset * (if scaled then shrink else 1) + Ui.GAP
 			end
 		end
 		trayToggle.Position = UDim2.new(0, BAR_WIDTH + Ui.GAP, 1, 0)
 		height = math.max(height - Ui.GAP, 1)
 		local bottomWidth = if touch
-			then math.max(rowX + FOLDED_WIDTH * shrink, drawerX + DRAWER_WIDTH * shrink)
+			then GRID_WIDTH * shrink
 			elseif trayToggle.Visible then BAR_WIDTH + Ui.GAP + TOGGLE_WIDTH
 			else BAR_WIDTH
 		if bottom.Size.Y.Offset ~= height or bottom.Size.X.Offset ~= bottomWidth then
 			bottom.Size = UDim2.fromOffset(bottomWidth, height)
 		end
-		-- Centred, or from the safe area's left edge on touch screens (the pieces placed in it).
+		-- Centred, or at the grid's left edge on touch screens.
 		if touch then
 			bottom.AnchorPoint = Vector2.new(0, 1)
-			bottom.Position = UDim2.new(0, 0, 1, -Ui.MARGIN)
+			bottom.Position = UDim2.new(0, left, 1, -Ui.MARGIN)
 		else
 			bottom.AnchorPoint = Vector2.new(0.5, 1)
 			bottom.Position = UDim2.new(0.5, 0, 1, -Ui.MARGIN)
@@ -2131,12 +2145,10 @@ function BuildController.start()
 		-- Pulses in the build phase until then, unless the tutorial keeps the loadout shut.
 		pulse.Visible = loadoutFound == false
 			and building
+			and loadoutTile.button.Visible
 			and state:GetAttribute(MatchRules.ATTR.Phase) == "Build"
 			and TutorialRules.lockedText(player:GetAttributes(), "Loadout") == nil
 		if pulse.Visible then
-			-- On the weapon tile on touch screens (no loadout button there).
-			local column = if Ui.touchOnly() then 1 else TILES + 2
-			pulse.Position = UDim2.fromOffset(slotAt(column) + SLOT / 2, Ui.PAD + SLOT / 2)
 			local t = (os.clock() % PULSE_PERIOD) / PULSE_PERIOD
 			local grow = 2 * (PULSE_START + PULSE_GROW * t)
 			pulse.Size = UDim2.fromOffset(SLOT + grow, SLOT + grow)
@@ -2178,15 +2190,13 @@ function BuildController.start()
 				empty = "",
 			})
 		end
-		for _, tile in { toggleTile, barSatchel } do
-			tile.set(nil, {
-				key = if keys then TRAY_TOGGLE_KEY.Name else nil,
-				mark = if held > 0 then `×{held}` else "",
-				rimmed = trayOpen,
-				level = false,
-				empty = "",
-			})
-		end
+		toggleTile.set(nil, {
+			key = if keys then TRAY_TOGGLE_KEY.Name else nil,
+			mark = if held > 0 then `×{held}` else "",
+			rimmed = trayOpen,
+			level = false,
+			empty = "",
+		})
 	end)
 end
 
