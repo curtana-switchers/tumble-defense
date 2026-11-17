@@ -1126,8 +1126,8 @@ end
 
 -- The railing round the yard's east, south and north edges: stone posts with a brass top rail and an iron mid rail,
 -- all solid (players can hop it; knocked enemies bounce off the ledge's edge right behind it), standing in the ledge
--- clear of the yard's cells (FlowField closes cells a solid part overlaps). The north side leaves the garden's gate
--- open (cols 28-29), a lantern on each gate post; lanterns on four more posts.
+-- clear of the yard's cells (FlowField closes cells a solid part overlaps). The north side has the garden's gate
+-- (cols 28-29), a lantern on each gate post; lanterns on four more posts.
 local function dressFence(parent: Instance)
 	local f = folder(parent, "YardFence")
 	local x, z, n = WEST + 35 * CELL + 0.8, NORTH - 27 * CELL - 0.8, NORTH - 8 * CELL + 0.8
@@ -1154,6 +1154,23 @@ local function dressFence(parent: Instance)
 	line(Vector3.new(WEST + 26 * CELL + 0.6, 0, z), Vector3.new(x, 0, z), { 2, 7 }, false)
 	line(Vector3.new(WEST + 25 * CELL + 0.6, 0, n), Vector3.new(WEST + 28 * CELL - 0.6, 0, n), { 3 }, true)
 	line(Vector3.new(WEST + 30 * CELL + 0.6, 0, n), Vector3.new(x, 0, n), { 0 }, false)
+	-- The garden gate between the gate posts (0.9.53.0): the garden's cells are walls to knocked enemies, so the line
+	-- they stop at shows. Two low picket leaves, shut and solid like the railing (players hop it); rails on the
+	-- garden side, pickets on the yard side.
+	local g0, g1 = WEST + 28 * CELL - 0.2, WEST + 30 * CELL + 0.2
+	local mid = (g0 + g1) / 2
+	for _, y in { 0.6, 1.9 } do
+		SeeOnly.solid(decor(f, "GateRail", g0, y - 0.15, n + 0.05, g1, y + 0.15, n + 0.3, PROP_WOOD))
+	end
+	for _, leaf in { { g0 + 0.4, mid - 0.35 }, { mid + 0.35, g1 - 0.4 } } do
+		local count = math.round((leaf[2] - leaf[1]) / 0.8)
+		for k = 0, count do
+			local px = leaf[1] + (leaf[2] - leaf[1]) * k / count
+			local tall = if k == 0 or k == count then 2.6 else 2.3
+			SeeOnly.solid(decor(f, "GatePicket", px - 0.22, 0.15, n - 0.15, px + 0.22, tall, n + 0.1, CRATE))
+		end
+	end
+	decor(f, "GateLatch", mid - 0.5, 1.6, n - 0.3, mid + 0.5, 1.8, n - 0.15, MapKit.IRON)
 end
 
 local function build(model: Model)

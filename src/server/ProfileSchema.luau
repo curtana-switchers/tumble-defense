@@ -32,6 +32,8 @@ export type Data = {
 	-- (CosmeticRules.SLOTS), empty slots left out.
 	titles: { string },
 	cosmetics: { string },
+	-- The `cosmetics` bought with Cogs on the Cog Shelf (CogShelf), first first: not Robux-bought, so a wipe drops them.
+	cogBought: { string },
 	equipped: { [string]: string },
 	title: string,
 	-- Earned achievements (Config.ACHIEVEMENTS), first earned first, and the run counters they count
@@ -117,7 +119,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 11
+ProfileSchema.VERSION = 12
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -131,6 +133,7 @@ function ProfileSchema.template(): Data
 		cogs = 0,
 		titles = {},
 		cosmetics = {},
+		cogBought = {},
 		equipped = {},
 		title = "",
 		achievements = {},
@@ -271,6 +274,19 @@ MIGRATIONS[10] = function(save)
 	save.ownedMaps = EmblemRules.cleanOwned(owned)
 end
 
+-- 12: Cog Shelf buys are listed in `cogBought` so the release wipe drops them (0.9.53.0, user 2026-11-17). No Robux
+-- product had an id before this, so every owned cosmetic with a Cog price was bought with Cogs.
+MIGRATIONS[11] = function(save)
+	local listed = {}
+	for _, id in if type(save.cosmetics) == "table" then save.cosmetics else {} do
+		local cosmetic = if type(id) == "string" then Config.COSMETICS[id] else nil
+		if cosmetic and cosmetic.cogs and not table.find(listed, id) then
+			table.insert(listed, id)
+		end
+	end
+	save.cogBought = listed
+end
+
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it
 -- untouched, when it was written by a newer version of the game than this server's.
 function ProfileSchema.migrate(save: { [string]: any }): boolean
@@ -289,15 +305,16 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
--- granted twice and what those receipts bought (Shop cosmetics, Keep It forms, an XP Boost's time, the Starter
--- Pack and its title; its forms are in `kept`, its Cogs go) or will buy (Robux unlock picks waiting for their
--- receipts), and its settings (they aren't progress).
+-- granted twice and what those receipts bought (Shop cosmetics not in `cogBought`, Keep It forms, an XP Boost's
+-- time, the Starter Pack and its title; its forms are in `kept`, its Cogs go) or will buy (Robux unlock picks
+-- waiting for their receipts), and its settings (they aren't progress).
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
 	local receipts, settings, boost = data.receipts, data.settings, save.xpBoostUntil
+	local cogBought = if type(save.cogBought) == "table" then save.cogBought else {}
 	local bought = {}
 	for _, id in if type(save.cosmetics) == "table" then save.cosmetics else {} do
-		if type(id) == "string" and CosmeticRules.source(id) == "shop" then
+		if type(id) == "string" and CosmeticRules.source(id) == "shop" and not table.find(cogBought, id) then
 			table.insert(bought, id)
 		end
 	end

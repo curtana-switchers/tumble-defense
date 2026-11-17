@@ -203,9 +203,10 @@ local above = 0
 local belowTopPanels: { [GuiObject]: true } = {}
 -- Menus centred in the whole safe area, over the reserved band (`centred`).
 local centredPanels: { [GuiObject]: true } = {}
--- Full-screen menus: what to tell when their size changes and their own biggest size (none: FULL_MAX with a
--- spacer). Menus with a backdrop, and their backdrops.
-local fullPanels: { [GuiObject]: { sized: (size: Vector2) -> (), most: Vector2? } } = {}
+-- Full-screen menus: what to tell when their size changes, their own biggest size (none: FULL_MAX with a
+-- spacer), their scale (`rescale`: the UI Scale setting grows them only while they keep their phone room) and the
+-- height they fill at it in screen pixels. Menus with a backdrop, and their backdrops.
+local fullPanels: { [GuiObject]: { sized: (size: Vector2) -> (), most: Vector2?, scale: number?, tall: number? } } = {}
 local backdrops: { [GuiObject]: Frame } = {}
 
 -- A Studio test override from the LocalPlayer's attribute `name`, or nil.
@@ -275,16 +276,18 @@ local function updateBlur(dt: number)
 	shown.Enabled = shown.Size > 0
 end
 
--- Each panel's scale: `base`, shrunk (down to `floor`) so one with a fixed pixel size fits `room` (`belowTop`
--- panels: under the reserved band).
-local function fitAll(base: number, floor: number, room: Vector2)
+-- Each panel's scale: `base` (a full-screen menu's own), shrunk (down to `floor`) so one with a fixed pixel size
+-- fits `room` (`belowTop` panels: under the reserved band).
+local function fitAll(shared: number, floor: number, room: Vector2)
 	for uiScale, object in scales do
+		local full = fullPanels[object]
+		local base = if full and full.scale then full.scale else shared
 		local fitted = base
 		local size = object.Size
 		if size.Y.Offset > 0 and size.Y.Scale == 0 then
 			local roomY = if belowTopPanels[object]
 				then room.Y - reserved + (if reserved > 0 then 0 else above)
-				elseif fullPanels[object] then room.Y + above
+				elseif full then full.tall or room.Y + above
 				else room.Y
 			fitted = math.min(fitted, math.floor(roomY / size.Y.Offset * 100) / 100)
 		end
@@ -311,12 +314,17 @@ local function rescale(dt: number)
 		base = forced
 	end
 	local nextScale = math.clamp(math.round(base * userScale * 100) / 100, MIN_SCALE, MAX_SCALE)
+	-- The scale without the UI Scale setting (full-screen menus never shrink past it).
+	local plain = math.clamp(math.round(base * 100) / 100, MIN_SCALE, MAX_SCALE)
 	local changed = nextScale ~= scale
 	scale = nextScale
 	reserved = math.max(0, topReserve())
-	above = 0
 	local camera = workspace.CurrentCamera
-	if camera then
+	-- How far a centred menu at scale `at` reaches up into Roblox's top bar strip (`above`).
+	local function reach(at: number): number
+		if not camera then
+			return 0
+		end
 		local free = GuiService.TopbarInset
 		local view = camera.ViewportSize
 		local function clears(width: number): boolean
@@ -324,16 +332,20 @@ local function rescale(dt: number)
 			return from >= free.Min.X + Ui.MARGIN and from + width <= free.Max.X - Ui.MARGIN
 		end
 		local inset = GuiService:GetGuiInset().Y
-		if clears(MENU_WIDTH * scale + 2 * BORDER) then
-			above = inset
-		elseif clears(PLAQUE_CLEAR * scale) then
+		if clears(MENU_WIDTH * at + 2 * BORDER) then
+			return inset
+		elseif clears(PLAQUE_CLEAR * at) then
 			-- Only the plaque fits between the buttons (phones): it goes up into the strip, the menu under it.
-			above = math.min(PLAQUE_OUT * scale, inset)
+			return math.min(PLAQUE_OUT * at, inset)
 		end
+		return 0
 	end
-	-- How far up a menu `height` screen pixels tall (and its plaque) moves to fit, its bottom staying put.
-	local function lift(height: number, room: number): number
-		return math.floor(math.clamp(height + PLAQUE_OUT * scale + 2 * Ui.MARGIN - room, 0, above) / 2)
+	above = reach(scale)
+	-- How far up a menu `height` screen pixels tall (and its plaque) moves to fit, its bottom staying put; `at` and
+	-- `up` for a menu at its own scale (full-screen menus).
+	local function lift(height: number, room: number, at: number?, up: number?): number
+		local plaque = PLAQUE_OUT * (at or scale)
+		return math.floor(math.clamp(height + plaque + 2 * Ui.MARGIN - room, 0, up or above) / 2)
 	end
 	-- Centred in the safe area, or under the reserved band (and its plaque under that).
 	-- The plaque's room in screen pixels.
@@ -357,16 +369,31 @@ local function rescale(dt: number)
 	end
 	for object, full in fullPanels do
 		local most = full.most
-		local function across(roomAxis: number, least: number, biggest: number): number
-			local all = math.floor(roomAxis / scale)
+		local cap = most or FULL_MAX
+		-- The UI Scale setting grows a full-screen menu only while it keeps a phone's room (its biggest size if
+		-- smaller), so its header never crowds; it never shrinks past the plain scale (Small still shrinks it).
+		local least = Vector2.new(math.min(FULL_MIN.X, cap.X), math.min(FULL_MIN.Y, cap.Y))
+		-- The biggest scale `at` or under whose height (under its plaque, up into the strip as far as it reaches)
+		-- keeps that room: a smaller menu reaches up as far or further.
+		local function down(at: number): number
+			return math.min(at, (size.Y - 2 * Ui.MARGIN + reach(at)) / (least.Y + PLAQUE_OUT))
+		end
+		local fits = down(math.min(scale, room.X / least.X))
+		local own = math.min(scale, math.max(plain, math.floor(fits * 100) / 100))
+		-- Its height to fill at its own scale (screen pixels): under its own plaque, up into the strip as far as it
+		-- reaches at that scale.
+		local up = if own == scale then above else reach(own)
+		local tall = size.Y - 2 * Ui.MARGIN - PLAQUE_OUT * own + up
+		full.scale, full.tall = own, tall
+		local function across(roomAxis: number, floor: number, biggest: number): number
+			local all = math.floor(roomAxis / own)
 			return if most
 				then math.min(all, biggest)
-				else math.min(all, math.max(least, all - 2 * FULL_SPACER), biggest)
+				else math.min(all, math.max(floor, all - 2 * FULL_SPACER), biggest)
 		end
-		local cap = most or FULL_MAX
-		local fill = Vector2.new(across(room.X, FULL_MIN.X, cap.X), across(room.Y + above, FULL_MIN.Y, cap.Y))
+		local fill = Vector2.new(across(room.X, FULL_MIN.X, cap.X), across(tall, FULL_MIN.Y, cap.Y))
 		object.AnchorPoint = Vector2.new(0.5, 0.5)
-		object.Position = UDim2.new(0.5, 0, 0.5, plaqueRoom / 2 - lift(fill.Y * scale, size.Y))
+		object.Position = UDim2.new(0.5, 0, 0.5, PLAQUE_OUT * own / 2 - lift(fill.Y * own, size.Y, own, up))
 		if object.Size.X.Offset ~= fill.X or object.Size.Y.Offset ~= fill.Y then
 			object.Size = UDim2.fromOffset(fill.X, fill.Y)
 			task.spawn(full.sized, fill)

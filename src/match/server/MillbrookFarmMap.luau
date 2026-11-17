@@ -333,8 +333,8 @@ local function bale(parent: Instance, x: number, y: number, z: number, along: st
 end
 
 -- The Orchard Road's wood (rows 1-5, where enemies come in): a line of tall old trees a cell off the tree wall,
--- apple trees between them nearer the road, each with room round its crown, bushes under them; hay bales by the
--- junction, apple trees in the corner by the Barn.
+-- apple trees between them nearer the road, each with room round its crown, bushes under them; a rail fence along
+-- the road's edge; hay bales by the junction, apple trees in the corner by the Barn.
 local function dressOrchard(parent: Instance)
 	for i, c in { 4, 13, 22, 31 } do
 		tree(parent, c, 2, 0, i, 1.4)
@@ -345,7 +345,21 @@ local function dressOrchard(parent: Instance)
 	for i, cell in { { 9, 1 }, { 18, 1 }, { 27, 1 }, { 2, 4 }, { 12, 5 }, { 21, 5 }, { 33, 3 } } do
 		local x, z = middle(cell[1], cell[2])
 		local size = 2.6 + i % 3 * 0.5
-		ball(parent, "Bush", Vector3.new(x, size * 0.3, z), Vector3.one * size, LEAVES)
+		-- Row 5's back off the fence.
+		local back = if cell[2] == 5 then 1 else 0
+		ball(parent, "Bush", Vector3.new(x, size * 0.3, z + back), Vector3.one * size, LEAVES)
+	end
+	-- The fence (0.9.53.0): the wood's cells are walls to knocked enemies, so the line they stop at shows. Solid like
+	-- any fence (players hop it), on the wood's side, clear of the road's cells (FlowField, mounts).
+	local fence = folder(parent, "VergeFence")
+	local x0, edge, x1 = rect(1, 5, 34, 5)
+	local postZ = edge + 0.8
+	for x = x0 + 2, x1 - 2, 4 do
+		box(fence, "FencePost", x - 0.25, 0, postZ - 0.25, x + 0.25, 2.8, postZ + 0.25, BEAM)
+	end
+	-- Rails on the road side of the posts, their ends in the tree wall.
+	for _, y in { 1.1, 2.2 } do
+		box(fence, "FenceRail", x0 - 0.5, y - 0.15, postZ - 0.45, x1 + 0.5, y + 0.15, postZ - 0.2, PLANKS)
 	end
 	for i, cell in { { 21, 11 }, { 23, 13 }, { 21, 14 } } do
 		tree(parent, cell[1], cell[2], 0, i + 10)
@@ -680,11 +694,21 @@ end
 
 -- How far a trunk stands out of the wall: under MapService's MIN_DECOR (0.6), so the wall's trap cells stay open.
 local TRUNK_OUT = 0.55
+-- Beside a buildable floor the trunks stand on a log sill (0.9.53.0): they start over BuildRules.blockDecor's reach
+-- (2 studs) off the floor, and the sill stands out under its inset (0.2), so the floor cells along the wall stay open.
+local SILL = 2.1
+local SILL_OUT = 0.15
+local SILL_LOOK = look("6A4B30", Enum.Material.Wood)
+-- A sill, by face: the axis it runs along, the face's place, which way it faces, the floor's top and the cell
+-- spans along it.
+type Sill = { along: string, face: number, out: number, base: number, spans: { { number } } }
 
--- The tree wall: touching trunks along every inner face of the edge's block, from the ground beside it up into a
--- band of round crowns along the top (all see-only). Rows 6-9 of the west face hold the gate: a log lintel over it.
+-- The tree wall: touching trunks along every inner face of the edge's block, from the ground beside it (from a log
+-- sill beside a buildable floor) up into a band of round crowns along the top (all see-only). Rows 6-9 of the west
+-- face hold the gate: a log lintel over it.
 local function dressTreeWall(parent: Instance)
 	local f = folder(parent, "TreeWall")
+	local sills: { [string]: Sill } = {}
 	local seed = 0
 	for r = 0, #ROWS - 1 do
 		for c = 0, #ROWS[1] - 1 do
@@ -700,14 +724,32 @@ local function dressTreeWall(parent: Instance)
 				if not near or near == KEYS["#"] or near.top >= PALISADE or gate then
 					continue
 				end
-				local base = math.max(near.top, 0)
+				local floor = near.kind == "Floor"
+				local base = math.max(near.top, 0) + (if floor then SILL else 0)
 				-- Uneven widths, so the creases between them don't line up like a fence.
 				local width = 3 + (seed * 7 + c + r) % 4 * 0.35
 				-- Its face toward the neighbour: d's direction from the cell's middle, 2 studs out.
 				local fx, fz = cx + d[1] * 2, cz - d[2] * 2
+				if floor then
+					local along = if d[1] == 0 then "X" else "Z"
+					local place = if d[1] == 0 then fz else fx
+					local out = if d[1] == 0 then -d[2] else d[1]
+					local key = `{along}{place}:{out}:{near.top}`
+					local sill = sills[key] or { along = along, face = place, out = out, base = near.top, spans = {} }
+					sills[key] = sill
+					table.insert(sill.spans, if d[1] == 0 then { x0, x1 } else { z0, z1 })
+				end
 				local back = width / 2 - TRUNK_OUT
-				-- Nudged along the face a little, either way.
+				-- Nudged along the face a little, either way, but no more than SILL_OUT past its cell toward a
+				-- buildable floor cell beside its neighbour, so it blocks no cell there either.
 				local shift = ((seed * 3 + c) % 3 - 1) * 0.35
+				for _, s in { -1, 1 } do
+					local side = keyAt(c + d[1] + (if d[1] == 0 then s else 0), r + d[2] - (if d[1] == 0 then 0 else s))
+					local most = 2 + SILL_OUT - width / 2
+					if side and side.kind == "Floor" and shift * s > most then
+						shift = s * most
+					end
+				end
 				local tx = fx - d[1] * back + (if d[1] == 0 then shift else 0)
 				local tz = fz + d[2] * back + (if d[2] == 0 then shift else 0)
 				local top = PALISADE + 1.5 + (seed % 3) * 0.6
@@ -728,6 +770,32 @@ local function dressTreeWall(parent: Instance)
 			local size = 8 + (seed * 5) % 4
 			local lift = 21 + size / 2 - 0.8
 			ball(f, "Crown", Vector3.new(cx, lift, cz), Vector3.one * size, CANOPY[seed % #CANOPY + 1])
+		end
+	end
+	-- Each sill in unbroken runs, from half a stud inside the wall to SILL_OUT out of it. The ones along Z are a
+	-- hair taller, so where two meet in a corner their tops don't share a plane.
+	for _, sill in sills do
+		table.sort(sill.spans, function(a, b)
+			return a[1] < b[1]
+		end)
+		local runs: { { number } } = {}
+		for _, span in sill.spans do
+			local last = runs[#runs]
+			if last and span[1] <= last[2] + 1e-3 then
+				last[2] = math.max(last[2], span[2])
+			else
+				table.insert(runs, { span[1], span[2] })
+			end
+		end
+		local top = sill.base + SILL + (if sill.along == "Z" then 0.02 else 0)
+		local a, b = sill.face - sill.out * 0.5, sill.face + sill.out * SILL_OUT
+		local lo, hi = math.min(a, b), math.max(a, b)
+		for _, run in runs do
+			if sill.along == "X" then
+				decor(f, "Sill", run[1], sill.base, lo, run[2], top, hi, SILL_LOOK)
+			else
+				decor(f, "Sill", lo, sill.base, run[1], hi, top, run[2], SILL_LOOK)
+			end
 		end
 	end
 	-- The gate's lintel: a log across the west face over the doorway (rows 6-9, up to 12).
