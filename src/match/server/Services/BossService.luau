@@ -98,6 +98,8 @@ local bosses: { [Folder]: Boss } = {}
 local logs: { Log } = {}
 local boulders: { Boulder } = {}
 local nextTick = 0
+-- Summons call their `count` times this, rounded (`setCountScale`: WaveRules.countScale, more players more goblins).
+local countScale = 1
 -- Told each log as it reaches its lane's end, with the players it hurt (the tutorial's dodge lesson).
 local logListener: ((hit: { [Player]: true }) -> ())? = nil
 -- Aiming sight lines and the log's lane stop at the arena (set in `start`).
@@ -289,7 +291,7 @@ local function strike(boss: Boss, windUp: WindUp, time: number)
 		boss.nextAt = time + seconds + Config.BOSS_ATTACK_GAP
 	elseif attack == "Summon" then
 		boss.summons = math.max(0, boss.summons - 1)
-		for _ = 1, stats.count or 0 do
+		for _ = 1, math.floor((stats.count or 0) * countScale + 0.5) do
 			EnemyService.spawn(stats.kind or "Goblin")
 		end
 	end
@@ -496,6 +498,11 @@ function BossService.onLogDone(listener: ((hit: { [Player]: true }) -> ())?)
 end
 
 -- Drops every boss, log and boulder (the match is over).
+-- Scales Summons' goblin counts from now on (WaveRules.countScale).
+function BossService.setCountScale(scale: number)
+	countScale = scale
+end
+
 function BossService.clear()
 	table.clear(bosses)
 	table.clear(logs)

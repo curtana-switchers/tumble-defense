@@ -56,15 +56,22 @@ function WaveRules.withBoss(
 	return result
 end
 
--- The max HP multiplier for enemies in wave `wave` with `players` players (Config.WAVE_HP, TEAM_SCALE). Bosses
--- skip WAVE_HP.
-function WaveRules.hpScale(wave: number, players: number, boss: boolean?): number
+-- The max HP multiplier for ordinary enemies in wave `wave` with `players` players (Config.WAVE_HP, TEAM_SCALE).
+function WaveRules.hpScale(wave: number, players: number): number
 	local team = 1 + Config.TEAM_SCALE.hp * math.max(0, players - 1)
-	if boss then
-		return team
-	end
 	local list = Config.WAVE_HP
 	return team * (list[math.clamp(wave, 1, #list)] or 1)
+end
+
+-- The max HP multiplier for bosses and Minis in a run of `rounds` waves with `players` players: the last wave's
+-- WAVE_HP over Config.BOSS_HP_WAVE's (never below 1), times TEAM_SCALE.bossHp a player past the first.
+function WaveRules.bossHpScale(rounds: number, players: number): number
+	local list = Config.WAVE_HP
+	local function at(wave: number): number
+		return list[math.clamp(wave, 1, #list)] or 1
+	end
+	local run = math.max(1, at(rounds) / at(Config.BOSS_HP_WAVE))
+	return run * (1 + Config.TEAM_SCALE.bossHp * math.max(0, players - 1))
 end
 
 -- The count multiplier for wave groups with `players` players (Config.TEAM_SCALE).

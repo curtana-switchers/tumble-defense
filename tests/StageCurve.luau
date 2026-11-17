@@ -84,7 +84,7 @@ local function run(map: string, stage: number, dares: { string }?): (number, num
 		end
 		local size = BossRules.waveBoss(wave, rounds)
 		if size then
-			waveTough += bossHp(boss, size == "Mini") * stageHp * dareHp * dareSpeed
+			waveTough += bossHp(boss, size == "Mini") * WaveRules.bossHpScale(rounds, 1) * stageHp * dareHp * dareSpeed
 			local bossKind = Config.BOSSES[boss].kind
 			coins += Config.ENEMIES[bossKind].reward * (if size == "Mini" then 0.5 else 1) * info.killPay
 		end

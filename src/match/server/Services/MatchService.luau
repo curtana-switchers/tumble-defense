@@ -409,8 +409,9 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		match.spawns = WaveRules.schedule(wave, WaveRules.countScale(players))
 		EnemyService.setToughness(
 			WaveRules.hpScale(match.wave, players) * hp,
-			WaveRules.hpScale(match.wave, players, true) * bossHp
+			WaveRules.bossHpScale(#match.waves, players) * bossHp
 		)
+		BossService.setCountScale(WaveRules.countScale(players))
 		local size: Types.BossSize? = waveBoss(match.wave)
 		if size then
 			local kind: Types.EnemyKind = Config.BOSSES[bossAt(match.wave)].kind

@@ -209,6 +209,25 @@ Status and hold traps (Storm Cloud, Tar Pit, Bramble Bed, Lodestone Rune, Jinx S
 - **Upgrades**: tier III costs about 4.3x the base for about 2.3x the damage, half a new trap's value per coin. Kept (user 2026-11-17): upgrades stay the coin sink once good spots run out.
 - **Weapons** (kill-rate against the same mix, a one-hit kill waiting one attack interval): 33-56, Maul 55.6 and Longbow 43.4 on top, Flail 33.5; Jinx Book and Hook Crossbow utility. No change.
 
+## Enemies and bosses (0.9.55.0, M9 balance pass part 2)
+Boss HP against the run, solo (scratch model in MCP, not kept): HP, the wave before the boss wave (ordinary enemies, armor, Elites), and the coins earned by the boss wave.
+
+| Map, stage | Boss | Boss HP | Wave before | Coins | Boss / wave before | Boss / coins per lane |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Tinker's Keep (Easy, 1 lane) 1 | Siege Troll | 2,000 | 2,913 | 7,926 | 0.69 | 0.25 |
+| Tinker's Keep 10 | Siege Engine | 2,860 | 12,902 | 8,497 | 0.22 | 0.34 |
+| Castle Keep (Normal, 3 lanes) 1 | Siege Troll | 2,000 | 6,919 | 18,064 | 0.29 | 0.33 |
+| Castle Keep 10 | Siege Engine | 3,068 | 28,696 | 19,302 | 0.11 | 0.48 |
+| Cathedral Gardens (Hard, 4 lanes) 1 | Siege Troll | 2,000 | 14,673 | 33,549 | 0.14 | 0.24 |
+| Cathedral Gardens 10 | Siege Engine | 3,613 | 49,938 | 25,059 | 0.07 | 0.58 |
+
+Before 0.9.55.0: per lane the share was even, but a long run ended on a boss wave easier than the wave before it, with twice the thread picks coins don't count; and a party boss had HP x2 at 6 players while a wave's HP times numbers is x3.5 and the team earns about x5.6 the coins. Decided 2026-11-17:
+- Bosses and Minis take the run's last wave's `WAVE_HP` over wave 12's (`WaveRules.bossHpScale`, `Config.BOSS_HP_WAVE`): Easy x1, Normal x1.21, Hard x1.44 (Cathedral Gardens stage 10 Siege Troll 5,000 HP).
+- `Config.TEAM_SCALE.bossHp` 0.5 a player past the first (x3.5 at 6 players; was the ordinary 0.2, x2), and Summon calls 4 x `WaveRules.countScale` goblins (7 at 6 players).
+- Stage curve after: Easy maps unchanged; Castle Keep 3.04 at stage 1 (was 3.00), Cathedral Gardens 4.01 (3.97), Night Market 3.06 (3.03); every step within 0.02 of the 0.9.44.0 table, so no group trims changed.
+- Kept: enemy kinds. Kill pay per HP: Goblin 0.30, Orc 0.22, Ogre 0.30, Archer 0.36, Shaman 0.33, Glider 0.46; per HP x speed (time in reach) the Orc pays more than the Goblin. Core damage (Core 20): Goblin, Archer, Glider 1, Orc, Shaman 2, Ogre 5, Warchief 6, Troll and Boar 10, Siege Engine 12; Elites x2, Minis x0.5.
+- Kept: hits on players are the same on every stage and party size (player HP 100, regen 4%/s after 5 s): Goblin 5 a second (down in 20 s), Orc 10 every 1.5 s (15 s), Ogre 30 every 2.5 s (4 hits), arrows 10, boss attacks 25-35 (Mortar 3 x 25). Stages press with more and tougher enemies, not harder hits.
+
 ## Mending on big enemies (0.6.25.0)
 Mending heals 6% of max HP a second to every enemy near its carrier (same-kind auras don't stack). Bosses and Minis heal at (1 - ccResist) of that, and no enemy heals more than `Config.AURA_HEAL_CAP` (25) HP a second times the HP scale it spawned with (stage, wave, team; not Elite or Mini sizes). Stage 10, wave 20, HP/s healed now (before):
 

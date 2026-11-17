@@ -240,7 +240,11 @@ Config.PURCHASE_RECEIPT_WAIT = 10
 Config.CORE_MAX_HP = 20
 -- Survival toughness (WaveRules.hpScale/countScale): ordinary enemies spawned in wave i get WAVE_HP[i] times their
 -- max HP (the last entry past the list). Each player past the first adds TEAM_SCALE.hp to every enemy's max HP
--- (bosses too, which skip WAVE_HP) and TEAM_SCALE.count to every wave group's count.
+-- and TEAM_SCALE.count to every wave group's count. Bosses and Minis skip that (WaveRules.bossHpScale): they take
+-- the run's last wave's WAVE_HP over BOSS_HP_WAVE's, never below 1 (a 12-wave easy run x1, normal 17 x1.21, hard 22
+-- x1.44), and TEAM_SCALE.bossHp a player past the first (6 players x3.5, a wave's HP times count; 0.9.55.0, M9
+-- balance pass part 2: they had x2 and no run-length curve, so party and long-run bosses fell well behind their
+-- waves).
 Config.WAVE_HP = table.freeze({
 	1,
 	1,
@@ -273,6 +277,7 @@ Config.WAVE_HP = table.freeze({
 	2.92,
 	3, -- 21-30
 })
+Config.BOSS_HP_WAVE = 12
 -- The things a run may bring in, one new per wave at most (user 2026-11-12; SurvivalWaves): each enemy kind, or what
 -- its TUTORIAL_CARDS card stands for ("Helmet" armor, "Shield" shields and chestplates, "Swift" every aura, "Elite"
 -- Elites). Spread by stage (user 2026-11-15, content evaluation E1): `stage` is the first stage it comes in on an easy
@@ -611,7 +616,7 @@ for _, entry in Config.WEEKLY_CHALLENGES do
 	table.freeze(entry.dares)
 	table.freeze(entry)
 end
-Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15 })
+Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15, bossHp = 0.5 })
 Config.ENEMIES = {
 	Goblin = {
 		maxHp = 40,
