@@ -68,14 +68,8 @@ Config.SURVIVAL_MAP = "TinkersKeep"
 -- A `test` map's pad stands in the Test Levels spoke's right bay; the others stand in their group's map spoke
 -- (MAP_SPOKES, in MAP_GROUPS order, MAP_PADS each), in list order (the unlock order).
 Config.SURVIVAL_MAPS = table.freeze({
-	table.freeze({
-		id = "MillbrookFarm",
-		title = "MILLBROOK FARM",
-		group = "Easy",
-		color = "E6C34A",
-		leans = table.freeze({ "Goblin", "GliderGoblin" }),
-	} :: Types.MapInfo),
-	-- The tutorial's map too (Config.TUTORIAL_MATCH.map), an easy map since 0.9.42.0 (was a test level).
+	-- The tutorial's map too (Config.TUTORIAL_MATCH.map), an easy map since 0.9.42.0 (was a test level), and the
+	-- free starting map since 0.9.48.0 (was Millbrook Farm; EmblemRules.free).
 	table.freeze({
 		id = "TinkersKeep",
 		title = "TINKER'S KEEP",
@@ -83,6 +77,13 @@ Config.SURVIVAL_MAPS = table.freeze({
 		color = "4DD966",
 		scenery = "Sky",
 		leans = table.freeze({ "Orc", "Helmet" }),
+	} :: Types.MapInfo),
+	table.freeze({
+		id = "MillbrookFarm",
+		title = "MILLBROOK FARM",
+		group = "Easy",
+		color = "E6C34A",
+		leans = table.freeze({ "Goblin", "GliderGoblin" }),
 	} :: Types.MapInfo),
 	table.freeze({
 		id = "CastleKeep",
@@ -407,7 +408,7 @@ for _, info in STAGES do
 end
 Config.STAGES = table.freeze(STAGES)
 Config.DEFAULT_STAGE = 1
--- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): an owned map (the first easy one
+-- Map progress (DESIGN: Maps and progression; EmblemRules, Common.MapProgress): an owned map (the tutorial's one
 -- free, the rest bought: MAP_PRICE) opens on stage 1, and each clear opens the next stage. `open`: the stage clear
 -- that opened the next map before 0.8.2.0 (ProfileSchema's migration 7 turns those opens into owned maps). Each stage cleared is an emblem level
 -- (EmblemRules: bronze 1-3, silver 4-6, gold 7-9, laurel 10; user 2026-11-12). The first clear of each stage pays

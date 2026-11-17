@@ -92,7 +92,7 @@ export type Data = {
 	-- (Config.STAGES; before 0.6 these were Easy/Normal/Hard as 1-3, which are stages 1-3 now); maps with no clear
 	-- left out.
 	maps: { [string]: { cleared: number, solo: number } },
-	-- Campaign maps bought with Cogs (Common.MapProgress, EmblemRules.mapPrice; the free easy map left out), sorted.
+	-- Campaign maps bought with Cogs (Common.MapProgress, EmblemRules.mapPrice; the free map left out), sorted.
 	ownedMaps: { string },
 	-- The tutorial match (TutorialRules, Common.TutorialFlag): 0 = not played (the lobby sends them to it), 1 =
 	-- finished or skipped, 2 = their first match after it is done (the end screen's offer to replay it is used up).
@@ -117,7 +117,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 10
+ProfileSchema.VERSION = 11
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -261,6 +261,14 @@ MIGRATIONS[9] = function(save)
 	end
 	save.robuxPicks = picks
 	save.keepIt = nil
+end
+
+-- 11: Tinker's Keep is the free map (0.9.48.0, user 2026-11-16: new players start with only the tutorial's map):
+-- Millbrook Farm, free until then, stays open for every existing save as an owned map.
+MIGRATIONS[10] = function(save)
+	local owned = if type(save.ownedMaps) == "table" then table.clone(save.ownedMaps) else {}
+	table.insert(owned, "MillbrookFarm")
+	save.ownedMaps = EmblemRules.cleanOwned(owned)
 end
 
 -- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it

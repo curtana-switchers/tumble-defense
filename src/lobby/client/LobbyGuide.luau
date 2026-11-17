@@ -350,8 +350,10 @@ function LobbyGuide.start()
 					flash:Destroy()
 				end)
 				if hold(GUIDE.keep) and nextPad and nextBoard then
-					-- The next map's pad, under the arrow.
-					cut(shotOf(nextBoard, ignore))
+					-- The next map's pad, under the arrow (no cut when it's Tinker's Keep's own: its stage 2).
+					if nextPad ~= keepPad then
+						cut(shotOf(nextBoard, ignore))
+					end
 					shotPad = nextPad
 					hold(GUIDE.next)
 				end

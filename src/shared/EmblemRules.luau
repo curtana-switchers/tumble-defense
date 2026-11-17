@@ -5,7 +5,7 @@
 -- is their emblem: `cleared` is its level (`tier`, one per stage), `solo` its crown's. A level is drawn as a shield
 -- in its `metal` (bronze for stages 1-3, silver 4-6, gold 7-9) with `swords` pieces (1 the shield alone, 2 an
 -- upright sword behind it, 3 two crossed swords), and the last stage adds a laurel wreath and a gem (`laurel`). The
--- first easy map is free and the others are bought with Cogs (`mapPrice`, user 2026-11-14) in any order: a player's
+-- tutorial's map is free (since 0.9.48.0, was the first easy map) and the others are bought with Cogs (`mapPrice`, user 2026-11-14) in any order: a player's
 -- bought maps (`owned`) are a list apart from their progress. An owned map opens on stage 1, each clear opening the
 -- next stage. Test maps are always open with every stage and earn nothing. Winning the tutorial earns its map's
 -- (TUTORIAL, Tinker's Keep, an easy map since 0.9.42.0) stage 1 emblem and crown once, owned or not. The server (Common.MapProgress) saves progress in the
@@ -89,8 +89,12 @@ function EmblemRules.wonTutorial(progress: Progress): boolean
 	return EmblemRules.entry(progress, EmblemRules.TUTORIAL).cleared >= EmblemRules.TUTORIAL_STAGE
 end
 
--- The free campaign map (the first easy one, Config.SURVIVAL_MAPS order), or nil when there is none.
+-- The free campaign map, every new player's only open one (user 2026-11-16): the tutorial's (TUTORIAL), else the
+-- first easy one (Config.SURVIVAL_MAPS order), or nil when there is none.
 function EmblemRules.free(): string?
+	if campaignIndex(EmblemRules.TUTORIAL) then
+		return EmblemRules.TUTORIAL
+	end
 	for _, info in MapRules.campaign() do
 		if info.group == "Easy" then
 			return info.id
@@ -162,15 +166,17 @@ function EmblemRules.decodeOwned(text: unknown): { string }
 	return EmblemRules.cleanOwned(if type(text) == "string" then text:split(",") else nil)
 end
 
--- The lobby's next map (LobbyGuide): the first open campaign map with no clear (nil when every open one has one),
--- and how many campaign maps are open.
+-- The lobby's next map (LobbyGuide): the first open campaign map with no clear (the tutorial's map counts the
+-- tutorial win's stage as none, so a new player is sent there for stage 2), nil when every open one has one; and how
+-- many campaign maps are open.
 function EmblemRules.nextMap(progress: Progress, owned: { string }): (string?, number)
 	local next: string? = nil
 	local open = 0
 	for _, info in MapRules.campaign() do
 		if EmblemRules.isOpen(owned, info.id) then
 			open += 1
-			if not next and EmblemRules.entry(progress, info.id).cleared == 0 then
+			local none = if info.id == EmblemRules.TUTORIAL then EmblemRules.TUTORIAL_STAGE else 0
+			if not next and EmblemRules.entry(progress, info.id).cleared <= none then
 				next = info.id
 			end
 		end

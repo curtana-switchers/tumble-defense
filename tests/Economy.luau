@@ -52,21 +52,14 @@ local SCENARIOS = { { perDay = 1, winRate = 0.5 }, { perDay = 3, winRate = 0.5 }
 -- last); "Maps" saves for the next map, buying forms only with the Cogs above its price.
 local ORDERS = { "Forms", "Maps" }
 
--- The campaign maps, the free one (the first easy map) first, then the rest cheapest first (list order on a tie).
-local MAPS, GROUP = {}, {}
+-- The campaign maps, the free one (EmblemRules.free) first, then the rest cheapest first (list order on a tie).
+local MAPS = {}
 for _, map in Config.SURVIVAL_MAPS do
 	if not map.test then
 		table.insert(MAPS, map.id)
-		GROUP[map.id] = map.group
 	end
 end
-local FREE = MAPS[1]
-for _, id in MAPS do
-	if GROUP[id] == "Easy" then
-		FREE = id
-		break
-	end
-end
+local FREE = EmblemRules.free() :: string
 -- Map `id`'s price with `bought` maps already bought (EmblemRules.mapPrice: half for the first of its group).
 local function mapPrice(id: string, bought: { string }): number
 	return if id == FREE then 0 else (EmblemRules.mapPrice(bought, id))
@@ -187,8 +180,17 @@ for _, scenario in SIMS do
 	local mapsOwned = 1
 	local earned, marks = 0, {}
 	local paid: { [string]: boolean } = {}
-	local from =
-		{ runs = 0, levels = 0, streak = 0, goals = 0, achievements = 0, emblems = 0, codex = 0, challenges = 0, box = 0 }
+	local from = {
+		runs = 0,
+		levels = 0,
+		streak = 0,
+		goals = 0,
+		achievements = 0,
+		emblems = 0,
+		codex = 0,
+		challenges = 0,
+		box = 0,
+	}
 	local dailies, weeklies = 0, 0
 	local first, firstMap, every, everyMap, everything, level10, level30, stage10, allStages
 	-- Cogs saved and earned when everything was bought (the Cog Shelf's table).
