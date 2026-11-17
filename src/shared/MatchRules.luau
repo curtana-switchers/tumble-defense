@@ -202,12 +202,14 @@ function MatchRules.groupRun(map: unknown): Types.GroupRun
 	return Config.MAP_GROUP_RUNS[group]
 end
 
--- Enemy HP times this on map `map`'s stage `stage`: the stage's `hp` times its group's `hp` trim (MAP_GROUP_RUNS),
--- to two decimals.
+-- Enemy HP times this on map `map`'s stage `stage`: the stage's `hp` times its group's `hp` trim (MAP_GROUP_RUNS)
+-- and the map's own `hp` (SURVIVAL_MAPS), to two decimals.
 function MatchRules.stageHp(map: unknown, stage: unknown): number
 	local index = if MatchRules.isStage(stage) then stage :: number else Config.DEFAULT_STAGE
 	local trim = MatchRules.groupRun(map).hp[index] or 1
-	return math.round(MatchRules.stage(stage).hp * trim * 100) / 100
+	local info = MapRules.get(map)
+	local own = if info then info.hp or 1 else 1
+	return math.round(MatchRules.stage(stage).hp * trim * own * 100) / 100
 end
 
 -- How many waves every stage of map `map` plays (its group's `rounds`).

@@ -38,6 +38,8 @@ export type MapInfo = {
 	scenery: SceneryStyle?,
 	-- Its waves' enemy counts times this (SurvivalWaves; default 1), for maps whose lanes share them.
 	crowd: number?,
+	-- Every stage's enemy HP times this (MatchRules.stageHp; default 1), for a map that runs harder than its group.
+	hp: number?,
 	-- The Config.WAVE_TYPES its runs lean on (SurvivalWaves; content evaluation E1): brought in early, more of them.
 	leans: { string }?,
 }

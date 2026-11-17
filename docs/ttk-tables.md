@@ -228,6 +228,26 @@ Before 0.9.55.0: per lane the share was even, but a long run ended on a boss wav
 - Kept: enemy kinds. Kill pay per HP: Goblin 0.30, Orc 0.22, Ogre 0.30, Archer 0.36, Shaman 0.33, Glider 0.46; per HP x speed (time in reach) the Orc pays more than the Goblin. Core damage (Core 20): Goblin, Archer, Glider 1, Orc, Shaman 2, Ogre 5, Warchief 6, Troll and Boar 10, Siege Engine 12; Elites x2, Minis x0.5.
 - Kept: hits on players are the same on every stage and party size (player HP 100, regen 4%/s after 5 s): Goblin 5 a second (down in 20 s), Orc 10 every 1.5 s (15 s), Ogre 30 every 2.5 s (4 hits), arrows 10, boss attacks 25-35 (Mortar 3 x 25). Stages press with more and tougher enemies, not harder hits.
 
+## Run flow (0.9.56.0, M9 balance pass part 3)
+Scratch MCP model (not kept) for lanes and slots; `tests/StageCurve.luau` now ends with a Party table. Trap slots: free build cells within 9 studs of the walk route (floor), 12 (walls) or 14 (ceilings), over 4.
+
+| Map | Lane(s), studs | Slots near lane | Solo coins a slot (run) | Stage 1 abs | Stage 10 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tinker's Keep | 148 | ~60 | 139-171 | 2.15 (was 2.46) | 3.52 |
+| Millbrook Farm | 314 | ~128 | 61-72 | 2.21 | 3.53 |
+| Castle Keep | 134 / 132 / 84 | ~107 | 173-202 | 3.04 | 3.60 |
+| Cathedral Gardens | 413 / 414 / 263 / 263 | ~262 | 96-136 | 4.01 | 3.53 |
+| Night Market | 155 / 131 / 203 | ~121 | 131-162 | 3.06 | 3.35 |
+
+Party toughness per coin as a multiple of solo (every map and stage within a few points):
+
+| Players | 2 | 3 | 4 | 6 |
+| --- | ---: | ---: | ---: | ---: |
+| Before (hp 0.2, bossHp 0.5) | 0.89-0.98 | 0.75-0.80 | 0.69-0.71 | 0.64-0.65 |
+| After (hp 0.3, bossHp 0.7) | 0.97-1.10 | 0.87-0.94 | 0.81-0.87 | 0.80-0.82 |
+
+Decided 2026-11-17: `TEAM_SCALE` hp 0.3 and bossHp 0.7 (a party's start and clear coins are per player and kills pay each at least half, so coins had grown x5.5 at 6 players against toughness x3.5); a map's own `hp` (SURVIVAL_MAPS), Tinker's Keep 0.88, so the free starting map's stage 1 sits just under Millbrook's. Kept: the group ladder (Normal stage 1 about Easy stage 4, Hard about Easy stage 6), START_COINS, the coin flow (solo never outruns its slots: a slot takes about 650 to fully upgrade; a full party on a short-lane map gets there only in its last waves). Checkpoint and sub-core hold coins add 2-9% a run, not in the model.
+
 ## Mending on big enemies (0.6.25.0)
 Mending heals 6% of max HP a second to every enemy near its carrier (same-kind auras don't stack). Bosses and Minis heal at (1 - ccResist) of that, and no enemy heals more than `Config.AURA_HEAL_CAP` (25) HP a second times the HP scale it spawned with (stage, wave, team; not Elite or Mini sizes). Stage 10, wave 20, HP/s healed now (before):
 

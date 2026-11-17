@@ -64,7 +64,8 @@ Config.SURVIVAL_MAP = "TinkersKeep"
 -- Every map a Survival match can be on (MapRules; ROBLOX.md, Maps, says how to add one). `id` names its model in
 -- the match place's ServerStorage.Maps (a file in maps/ or a builder in MapBuilders) and its waves in SurvivalWaves;
 -- `title` is its pad's sign and party card, `group` its MAP_GROUPS group (its runs: MAP_GROUP_RUNS), `color` its
--- pad's colour, `crowd` its waves' enemy counts times this (more lanes sharing them; default 1).
+-- pad's colour, `crowd` its waves' enemy counts times this (more lanes sharing them; default 1), `hp` every stage's
+-- enemy HP times this (MatchRules.stageHp, on top of its group's trim; default 1).
 -- A `test` map's pad stands in the Test Levels spoke's right bay; the others stand in their group's map spoke
 -- (MAP_SPOKES, in MAP_GROUPS order, MAP_PADS each), in list order (the unlock order).
 Config.SURVIVAL_MAPS = table.freeze({
@@ -76,6 +77,9 @@ Config.SURVIVAL_MAPS = table.freeze({
 		group = "Easy",
 		color = "4DD966",
 		scenery = "Sky",
+		-- 0.9.56.0 (balance pass part 3): its stage 1 asked 11% more damage per coin than Millbrook's on a lane half
+		-- as long (148 studs, about 60 trap slots against 314 and 128); x0.88 sets it just under Millbrook.
+		hp = 0.88,
 		leans = table.freeze({ "Orc", "Helmet" }),
 	} :: Types.MapInfo),
 	table.freeze({
@@ -242,9 +246,11 @@ Config.CORE_MAX_HP = 20
 -- max HP (the last entry past the list). Each player past the first adds TEAM_SCALE.hp to every enemy's max HP
 -- and TEAM_SCALE.count to every wave group's count. Bosses and Minis skip that (WaveRules.bossHpScale): they take
 -- the run's last wave's WAVE_HP over BOSS_HP_WAVE's, never below 1 (a 12-wave easy run x1, normal 17 x1.21, hard 22
--- x1.44), and TEAM_SCALE.bossHp a player past the first (6 players x3.5, a wave's HP times count; 0.9.55.0, M9
+-- x1.44), and TEAM_SCALE.bossHp a player past the first (6 players x4.5, about a wave's HP times count; 0.9.55.0, M9
 -- balance pass part 2: they had x2 and no run-length curve, so party and long-run bosses fell well behind their
--- waves).
+-- waves). 0.9.56.0 (part 3, run flow): hp 0.3 (was 0.2) and bossHp 0.7 (was 0.5): a party's coins grow faster than
+-- its enemies (start and clears per player, kills at least KILL_SHARE_MIN each), so 6 players faced 0.65x a solo
+-- player's toughness per coin; now about 0.81x (3 players 0.89x, 2 about even), their extra weapons on top.
 Config.WAVE_HP = table.freeze({
 	1,
 	1,
@@ -616,7 +622,7 @@ for _, entry in Config.WEEKLY_CHALLENGES do
 	table.freeze(entry.dares)
 	table.freeze(entry)
 end
-Config.TEAM_SCALE = table.freeze({ hp = 0.2, count = 0.15, bossHp = 0.5 })
+Config.TEAM_SCALE = table.freeze({ hp = 0.3, count = 0.15, bossHp = 0.7 })
 Config.ENEMIES = {
 	Goblin = {
 		maxHp = 40,
