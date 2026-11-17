@@ -28,6 +28,7 @@ local LobbyLife = require(script.Parent.LobbyLife)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 local LobbyVip = require(script.Parent.LobbyVip)
 local LobbyWalls = require(script.Parent.LobbyWalls)
+local LobbyWares = require(script.Parent.LobbyWares)
 local LobbyWings = require(script.Parent.LobbyWings)
 local LobbyWorks = require(script.Parent.LobbyWorks)
 
@@ -382,7 +383,7 @@ end
 
 -- A stall at `frame` (its -Z toward the players) on the floor at `floor`: LobbyFittings's stall (a counter, the
 -- tagged part, its prompt added by the client; pipe posts, an awning and a boiler on its `tank` side, -1 or 1 along
--- the frame's X) and a sign with `title` and `icon` on the awning.
+-- the frame's X), its `kind`'s wares (LobbyWares) and a sign with `title` and `icon` on the awning.
 local function stall(
 	parent: Instance,
 	name: string,
@@ -395,6 +396,7 @@ local function stall(
 	tank: number
 )
 	local counter = LobbyFittings.stall(parent, name, frame, floor, AWNINGS[kind], tank)
+	LobbyWares.build(counter, frame, floor, kind, tank)
 	counter:AddTag(tag)
 	if tag == "LobbyKiosk" then
 		counter:SetAttribute("Menu", kind)
