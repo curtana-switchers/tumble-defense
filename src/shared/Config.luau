@@ -3375,9 +3375,10 @@ Config.TUTORIAL_MATCH = table.freeze({
 		fall = 2.5,
 		rewind = 2,
 		shrink = 0.3,
-		-- The player's own starting weapon with lent threads (user 2026-11-13: one weapon all the way through).
+		-- The player's own starting weapon with lent threads (user 2026-11-13: one weapon all the way through); a
+		-- stepped thread is listed once per step, so Quickened three times is its full step III.
 		weapon = "Flail" :: Types.WeaponId,
-		threads = { "ChainReaction", "SpikedBall", "Quickened" } :: { Types.PerkId },
+		threads = { "ChainReaction", "SpikedBall", "Quickened", "Quickened", "Quickened" } :: { Types.PerkId },
 		-- Seconds the player stands at the stand before the fight starts (playtest 2026-11-13: no start mid-combat).
 		calm = 2,
 		-- The troll waits at the Dock until the player has attacked this many times (user 2026-11-13: so they notice
@@ -3472,7 +3473,7 @@ Config.TUTORIAL_MATCH = table.freeze({
 		threads = {
 			{ perk = "StormFront", form = "RainCloud" },
 			{ perk = "TeslaCoil", form = "LightningSpire" },
-			{ perk = "DoubleSpring", form = "SpringPad" },
+			{ perk = "CrashLanding", form = "SpringPad" },
 		} :: { Types.PerkCard },
 		card = 2,
 	},

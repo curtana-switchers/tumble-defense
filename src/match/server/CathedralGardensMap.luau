@@ -21,6 +21,7 @@
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local MapKit = require(script.Parent.MapKit)
 local MapPlan = require(script.Parent.MapPlan)
+local SeeOnly = require(game:GetService("ReplicatedStorage").Shared.SeeOnly)
 
 local ID = "CathedralGardens"
 local WEST, NORTH = -120, 120
@@ -358,12 +359,10 @@ local function shape(
 	return p
 end
 
--- Dressing people bump into (headstones, pew backs, the mausoleum, tree trunks): it collides, but build and hit rays
--- pass through it. All of it stands off enemy routes (grave fields, pews, corners), but for the dais step, low
--- enough to step onto.
+-- Dressing people bump into (headstones, pew backs, the mausoleum, tree trunks): solid like a wall (SeeOnly.solid).
+-- All of it stands off enemy routes (grave fields, pews, corners), but for the dais step, low enough to step onto.
 local function solidify(p: BasePart): BasePart
-	p.CanCollide = true
-	return p
+	return SeeOnly.solid(p)
 end
 
 local function prop(

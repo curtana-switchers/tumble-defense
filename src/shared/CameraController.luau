@@ -21,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TouchControls = require(script.Parent.TouchControls)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -218,8 +219,14 @@ function CameraController.start(options: Options)
 	clearParams.FilterType = Enum.RaycastFilterType.Exclude
 	clearParams.RespectCanCollide = true
 	clearParams.IgnoreWater = true
+	-- Ghosting (the match only, where SeeOnly's groups exist): see-only ground stops the camera too, such as
+	-- Scenery's grass field round the arena once the camera is out past an outer wall.
+	local ghostParams = RaycastParams.new()
+	ghostParams.FilterType = Enum.RaycastFilterType.Exclude
+	ghostParams.IgnoreWater = true
+	ghostParams.CollisionGroup = SeeOnly.LINE_GROUP
 	-- `wanted`, pulled back toward `focus` until a sphere there clears every wall (characters and see-through
-	-- parts ignored), or only the ground with `groundOnly`.
+	-- parts ignored), or only the ground (solid or see-only) with `groundOnly`.
 	local function clear(focus: Vector3, wanted: CFrame, groundOnly: boolean): CFrame
 		local offset = wanted.Position - focus
 		local length = offset.Magnitude
@@ -232,16 +239,20 @@ function CameraController.start(options: Options)
 				table.insert(skip, other.Character)
 			end
 		end
+		local params = if groundOnly then ghostParams else clearParams
 		for _ = 1, if groundOnly then GHOST_TRIES else CLEAR_TRIES do
-			clearParams.FilterDescendantsInstances = skip
-			local hit = workspace:Spherecast(focus, CLEAR_RADIUS, offset, clearParams)
+			params.FilterDescendantsInstances = skip
+			local hit = workspace:Spherecast(focus, CLEAR_RADIUS, offset, params)
 			if not hit then
 				return wanted
 			end
 			local model = hit.Instance:FindFirstAncestorOfClass("Model")
 			local stops = not groundOnly or hit.Instance:IsA("Terrain") or hit.Normal.Y >= ViewGhost.GROUND_NORMAL
+			-- The ghost cast also meets parts nothing collides with: only see-only dressing among them is ground.
+			local solid = hit.Instance.CanCollide or hit.Instance.CollisionGroup == SeeOnly.GROUP
 			if
 				stops
+				and solid
 				and hit.Instance.Transparency < 0.95
 				and not (model and model:FindFirstChildOfClass("Humanoid"))
 			then

@@ -1,3 +1,3 @@
 --!strict
 -- Status.Milestone.Step.SubStep. Status 0 = Alpha.
-return "0.9.51.1"
+return "0.9.52.0"

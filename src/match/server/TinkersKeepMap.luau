@@ -23,6 +23,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local TutorialRules = require(game:GetService("ReplicatedStorage").Shared.TutorialRules)
 local MapKit = require(script.Parent.MapKit)
 local MapPlan = require(script.Parent.MapPlan)
+local SeeOnly = require(game:GetService("ReplicatedStorage").Shared.SeeOnly)
 
 local ID = "TinkersKeep"
 local WEST, NORTH = -72, 56
@@ -921,7 +922,7 @@ local function dressGarden(parent: Instance)
 	-- Solid, like the yard's railing: a fence players walk through would be no fence (they can hop it).
 	for _, p in fence:GetDescendants() do
 		if p:IsA("BasePart") then
-			p.CanCollide = true
+			SeeOnly.solid(p)
 		end
 	end
 
@@ -1144,7 +1145,7 @@ local function dressFence(parent: Instance)
 		local top = rod(f, "FenceRail", a + Vector3.new(0, 3.2, 0), b + Vector3.new(0, 3.2, 0), 0.5, BRASS)
 		local mid = rod(f, "FenceRail", a + Vector3.new(0, 1.7, 0), b + Vector3.new(0, 1.7, 0), 0.35, MapKit.IRON)
 		for _, r in { top, mid } do
-			r.CanCollide = true
+			SeeOnly.solid(r)
 		end
 	end
 	-- East: corner to corner; south: from the Hall's east wall to the corner; north: from the east cliff to the

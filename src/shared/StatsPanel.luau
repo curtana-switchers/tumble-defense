@@ -324,7 +324,12 @@ function StatsPanel.new(parent: Instance): Panel
 			end
 			local you = entry.userId == view.userId
 			setRow(row, entry.name, cells)
-			row.frame.BackgroundTransparency = if you then 0.3 else 1
+			-- Your row in glass (the fill's own see-through-ness; a fixed 0.3 made it a near-white bar).
+			if you then
+				Ui.fill(row.frame, COLOR.WoodLight)
+			else
+				row.frame.BackgroundTransparency = 1
+			end
 			row.name.TextColor3 = if you then COLOR.Coin else COLOR.Cream
 		end
 		for i = #view.players + 1, #teamRows do

@@ -518,6 +518,16 @@ function BuildController.start()
 	local function toggleKit(kind: LoadoutSwap.Kind?)
 		-- Loadouts change only in a build phase.
 		if state:GetAttribute(MatchRules.ATTR.Phase) ~= "Build" then
+			Ui.toast("Swap your loadout in the build phase")
+			Sounds.play("PlaceDenied")
+			return
+		end
+		-- Not from under another menu (the Codex, Stats, the match menu): it would open behind that one.
+		if
+			CameraController.isAnyMenuOpen()
+			and not CameraController.isMenuOpen("Shop")
+			and not CameraController.isMenuOpen("Loadout")
+		then
 			return
 		end
 		if free or TestRules.cheat(player, "Swaps") then

@@ -109,6 +109,8 @@ local teamModifiers: { [string]: ModifierRules.DefenseModifier } = {}
 local broken: { [Model]: true } = {}
 -- Defenses that struck an enemy since the last `settle` (a wave's start), for the game tips (TipService).
 local struck: { [Model]: true } = setmetatable({}, { __mode = "k" }) :: any
+-- Defenses standing at the last `settle`: one placed after it (in the Perk phase) hasn't fought a wave yet.
+local fought: { [Model]: true } = setmetatable({}, { __mode = "k" }) :: any
 local wallList: { Types.DefenseBody }? = nil
 -- Every standing blocking one as a list (`blockers`), cleared with wallList.
 local blockerList: { Types.DefenseBody }? = nil
@@ -730,20 +732,22 @@ end
 
 -- A wave starts: defenses placed in the build phase before it no longer sell for all they cost.
 function DefenseService.settle()
+	table.clear(fought)
 	for defense in placed do
 		defense:SetAttribute(ATTR.Fresh, nil)
+		fought[defense] = true
 	end
 	table.clear(struck)
 end
 
--- `player`'s standing defenses that hit enemies (traps, damaging Blocks and towers; not Broken or being sold), each
--- with whether it struck since the last `settle`.
+-- `player`'s standing defenses that hit enemies (traps, damaging Blocks and towers; not Broken or being sold) and
+-- stood at the last `settle`, each with whether it struck since then.
 function DefenseService.fightersOf(player: Player): { [Model]: boolean }
 	local list = {}
 	for defense in placed do
 		local mine = defense:GetAttribute(ATTR.Owner) == player.UserId
 		local fights = defense:HasTag("Trap") or defense:HasTag("Tower")
-		if mine and fights and not broken[defense] and not selling[defense] then
+		if mine and fights and fought[defense] and not broken[defense] and not selling[defense] then
 			list[defense] = struck[defense] == true
 		end
 	end
@@ -814,8 +818,9 @@ function DefenseService.cooldown(defense: Model, stats: Types.DefenseStats): num
 	return stats.cooldown * cooldown
 end
 
--- Seconds ahead Snapback looks to find which way an enemy walks.
-local SNAP_LOOK = 0.25
+-- Studs along its lane Snapback looks to find which way an enemy walks (the lane, not its speed: the Snare's root
+-- has already stopped it).
+local SNAP_LOOK = 2
 
 -- One hit from `defense` on an enemy: `stats.damage` of its element (times its modifiers' power, its owner's level
 -- of its form (FormLevels), its Killbox Mark
@@ -962,10 +967,9 @@ end
 
 -- Snapback (DefenseStats.snapback): yanks `enemy` up to `studs` back the way it was walking (against its route).
 function DefenseService.snapback(enemy: EnemyService.EnemyBody, studs: number, credit: Types.Credit)
-	local ahead = EnemyService.predict(enemy.instance, SNAP_LOOK)
-	local forward = if ahead
-		then Vector3.new(ahead.X - enemy.position.X, 0, ahead.Z - enemy.position.Z)
-		else Vector3.zero
+	local ahead = EnemyService.pathAhead(enemy.instance, SNAP_LOOK, SNAP_LOOK)
+	local first, last = ahead[1], ahead[#ahead]
+	local forward = if first and last then Vector3.new(last.X - first.X, 0, last.Z - first.Z) else Vector3.zero
 	if forward.Magnitude < 1e-3 then
 		return
 	end

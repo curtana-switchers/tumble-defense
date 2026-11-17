@@ -378,6 +378,8 @@ function Picture.render(
 		local minY = math.max(0, math.floor(math.min(y0, y1, y2)))
 		local maxY = math.min(w - 1, math.ceil(math.max(y0, y1, y2)))
 		for py = minY, maxY do
+			-- A big face covers tens of thousands of samples: pace by the row, not only by the triangle.
+			pace()
 			local cy = py + 0.5
 			for px = minX, maxX do
 				local cx = px + 0.5

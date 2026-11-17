@@ -316,6 +316,22 @@ local function spawn(index: number, lane: Lane, at: number, dummy: RangeRules.Du
 		EnemyService.setHarmless(instance)
 	end
 	track(lane, slot, instance, pieces)
+	-- Kinds its Dares bring along (Sky Raid, Hexed) walk the lane too, untracked, as in a match (MatchService).
+	if not dummy.boss and not lane.still then
+		for _, kind in PerkRules.dareBrings(dummy.dares, random) do
+			local extraArmor, extraAura, extraElite, extraBoost =
+				PerkRules.dareSpawn(dummy.dares, nil, nil, nil, random)
+			EnemyService.setSpawnTurn(index)
+			EnemyService.spawn(
+				kind :: Types.EnemyKind,
+				RangeRules.armorSet(extraArmor or {}),
+				extraAura,
+				extraBoost,
+				nil,
+				extraElite
+			)
+		end
+	end
 end
 
 -- Fills `slot` with `instance` (wearing `pieces`) and follows it for the lane's readout.

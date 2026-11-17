@@ -252,11 +252,14 @@ end
 
 -- The job to draw next: the one being drawn, else one a view on screen waits for, else an eager one, else none.
 local function nextJob(): Job?
-	local fallback: Job? = nil
+	-- Never two at once: each render holds its own big working arrays until it finishes.
 	for _, job in jobs do
 		if job.thread then
 			return job
 		end
+	end
+	local fallback: Job? = nil
+	for _, job in jobs do
 		for _, view in job.views do
 			if wanted[view] == job.key and showing(view) then
 				return job

@@ -27,6 +27,9 @@ local LINE_TRIES = 10
 local STEP = 0.05
 -- The crosshair line reaches this far past the player's depth.
 local AIM_SLACK = 1
+-- `cast` at an invisible part: how far inside it the look behind starts, and how far it looks for a faded part.
+local INSIDE = 0.01
+local COVER = 0.5
 
 -- Each fading part: its current modifier and whether a line blocks it this frame.
 local fading: { [BasePart]: { value: number, wanted: boolean } } = {}
@@ -171,6 +174,20 @@ function ViewGhost.isGhosted(part: Instance): boolean
 	return ghosted[part :: BasePart] == true
 end
 
+-- Whether `cast` goes through `hit`: a faded part, or an invisible one just over a faded part (a wall's build grid
+-- stands LIFT proud of its face; the lines never fade invisible parts).
+local function goesThrough(hit: RaycastResult, direction: Vector3, params: RaycastParams): boolean
+	local part = hit.Instance :: BasePart
+	if ghosted[part] then
+		return true
+	elseif part.Transparency < 0.95 then
+		return false
+	end
+	-- From just inside the invisible part, which a ray started in never hits.
+	local behind = workspace:Raycast(hit.Position + direction * INSIDE, direction * COVER, params)
+	return behind ~= nil and ghosted[behind.Instance :: BasePart] == true
+end
+
 -- workspace:Raycast from the camera that goes through faded parts.
 function ViewGhost.cast(origin: Vector3, offset: Vector3, params: RaycastParams): RaycastResult?
 	local length = offset.Magnitude
@@ -181,7 +198,7 @@ function ViewGhost.cast(origin: Vector3, offset: Vector3, params: RaycastParams)
 	local from, left = origin, length
 	for _ = 1, LINE_TRIES do
 		local hit = workspace:Raycast(from, direction * left, params)
-		if not hit or not ghosted[hit.Instance :: BasePart] then
+		if not hit or not goesThrough(hit, direction, params) then
 			return hit
 		end
 		local stepped = (hit.Position - from).Magnitude + STEP

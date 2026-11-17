@@ -338,6 +338,16 @@ function DefenseModel.poseMouth(model: Model, open: number)
 	end
 end
 
+-- Hides a shot's bolt or cannonball while it's not `loaded`. Only undoes its own hiding (1), so a camera fade
+-- (ViewGhost, under 1) isn't reset every pose.
+local function showLoaded(part: BasePart, loaded: boolean)
+	if not loaded then
+		part.LocalTransparencyModifier = 1
+	elseif part.LocalTransparencyModifier >= 1 then
+		part.LocalTransparencyModifier = 0
+	end
+end
+
 -- Turns a tower's crossbow to face `target` (or keeps its last facing when nil) and poses its string: `draw` 1 =
 -- cocked with a bolt loaded, 0 = just shot. Returns its Muzzle's position.
 function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number): Vector3?
@@ -374,7 +384,7 @@ function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number): Vec
 			part.CFrame = turned * CFrame.lookAt(tip, nock) * CFrame.new(0, 0, -length / 2)
 		end
 		if part.Name == "Bolt" then
-			part.LocalTransparencyModifier = if draw < 1 then 1 else 0
+			showLoaded(part, draw >= 1)
 		end
 	end
 	local muzzle = model:FindFirstChild("Muzzle")
@@ -2261,7 +2271,7 @@ function DefenseModel.poseCannon(model: Model, target: Vector3?, kick: number, l
 			local back = if part:GetAttribute("Recoils") then CFrame.new(0, -kick, 0) else CFrame.identity
 			part.CFrame = pivot * turn * back * rest
 			if part.Name == "Muzzle" then
-				part.LocalTransparencyModifier = if loaded then 0 else 1
+				showLoaded(part, loaded)
 			end
 		end
 	end

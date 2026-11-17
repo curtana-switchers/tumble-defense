@@ -26,6 +26,14 @@ local TutorialSpots = require(script.Parent.TutorialSpots)
 local Types = require(ReplicatedStorage.Shared.Types)
 local WeaponService = require(ServerScriptService.Common.WeaponService)
 
+-- Every thread the tutorial deals or lends must exist: a removed id is silently dropped from a pick.
+for _, card in Config.TUTORIAL_MATCH.killBox.threads do
+	assert(Config.PERKS[card.perk], `TUTORIAL_MATCH.killBox thread {card.perk} is not in Config.PERKS`)
+end
+for _, perk in Config.TUTORIAL_MATCH.hook.threads do
+	assert(Config.PERKS[perk], `TUTORIAL_MATCH.hook thread {perk} is not in Config.PERKS`)
+end
+
 -- What the runner sees of the match (MatchService).
 export type Match = TutorialHook.Match
 

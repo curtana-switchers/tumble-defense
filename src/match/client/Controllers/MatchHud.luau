@@ -81,6 +81,8 @@ local LANE_OUTLINE = 3
 local LANE_POP = 0.5
 -- How often the HUD looks for a boss while none is known.
 local BOSS_SCAN = 0.5
+-- Seconds the Auto Ready check shows its tapped value before falling back to the server's.
+local AUTO_PENDING_MAX = 1.5
 local READY_KEY = Enum.KeyCode.F
 local SURRENDER_KEY = Enum.KeyCode.P
 local YES_KEY = Enum.KeyCode.Y
@@ -666,12 +668,21 @@ function MatchHud.start()
 	readyButton.Activated:Connect(toggleReady)
 	-- Shown ticked at once; the server's attribute settles it.
 	local autoPending: boolean? = nil
+	local autoSends = 0
 	-- What the checks show now (set only on a change).
 	local shownAuto = false
 	local function toggleAuto()
 		local on = if autoPending ~= nil then autoPending else player:GetAttribute(ATTR.AutoReady) == true
 		autoPending = not on
 		setAutoReady:FireServer(not on)
+		-- A request the server dropped (its rate limit) never changes the attribute: show the server's value again.
+		autoSends += 1
+		local sent = autoSends
+		task.delay(AUTO_PENDING_MAX, function()
+			if autoSends == sent then
+				autoPending = nil
+			end
+		end)
 	end
 	player:GetAttributeChangedSignal(ATTR.AutoReady):Connect(function()
 		autoPending = nil
@@ -877,8 +888,8 @@ function MatchHud.start()
 		local phase = state:GetAttribute(ATTR.Phase)
 		-- The Perk phase too once its full-screen pick is closed: the team builds while it waits.
 		gui.Enabled = player:GetAttribute(ATTR.InMatch) == true
-		bannerGui.Enabled = gui.Enabled
 			and (phase == "Build" or phase == "Combat" or (phase == "Perk" and not CameraController.isMenuOpen("Perk")))
+		bannerGui.Enabled = gui.Enabled
 		menuButton.Visible = gui.Enabled
 		if not gui.Enabled then
 			setMenu(false)

@@ -1199,10 +1199,13 @@ local function showToast(toast: Toast, text: string, color: Color3)
 	table.clear(toast.fades)
 	shown.Text = text
 	Ui.fill(shown, color)
+	-- The gold pill takes Ink text, as a picked tab does: its gradient would tint cream text gold too.
+	local gold = color == COLOR.Brass
+	shown.TextColor3 = if gold then COLOR.Ink else COLOR.Cream
 	shown.Visible = true
 	shown.BackgroundTransparency = 0
 	shown.TextTransparency = 0
-	shown.TextStrokeTransparency = TEXT_OUTLINE
+	shown.TextStrokeTransparency = if gold then 1 else TEXT_OUTLINE
 	stroke.Transparency = 0.4
 	shown.Rotation = 4
 	TweenService:Create(shown, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()

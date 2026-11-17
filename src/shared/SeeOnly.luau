@@ -35,4 +35,13 @@ function SeeOnly.mark(p: BasePart): BasePart
 	return p
 end
 
+-- Makes dressing `p` solid: players bump into it. GROUP never collides with Default (the players' group), so it goes
+-- back to Default, where rays and overlaps hit it like a wall (a colliding part is queried whatever its CanQuery)
+-- and it fades as walls do.
+function SeeOnly.solid(p: BasePart): BasePart
+	p.CollisionGroup = "Default"
+	p.CanCollide, p.CanQuery, p.CanTouch = true, true, false
+	return p
+end
+
 return SeeOnly

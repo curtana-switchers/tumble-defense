@@ -72,7 +72,8 @@ function StatsView.start()
 	local event = Remotes.get("RequestStats")
 	remote = event
 
-	local gui = Ui.screen("StatsView", 11)
+	-- Over the end screen and its Keep It pop-up (11), so Tab opens it on top.
+	local gui = Ui.screen("StatsView", 12)
 	gui.Enabled = false
 	local panel = Ui.menu(gui, "Stats", "Match stats")
 	Icons.menuIcon(panel, "Chart")
