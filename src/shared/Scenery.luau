@@ -54,6 +54,9 @@ local WISP = look("C8F5E0", Enum.Material.Neon)
 local CLOUD = look("F4F7FB", Enum.Material.SmoothPlastic)
 local CLOUD_SHADE = look("DCE4EE", Enum.Material.SmoothPlastic)
 local CLOUD_LAYER = look("E6EDF5", Enum.Material.SmoothPlastic)
+local CLOUD_TOP = look("FFFFFF", Enum.Material.SmoothPlastic)
+local ISLET_DEEP = look("6E655A", Enum.Material.Slate)
+local ISLET_LAMP = look("FFDDA6", Enum.Material.Neon)
 
 local function part(parent: Instance, name: string, cframe: CFrame, size: Vector3, style: Look, shape: Enum.PartType?)
 	local p = Instance.new("Part")
@@ -309,8 +312,45 @@ local function birdPose(at: CFrame, flap: number, folded: boolean): { CFrame }
 	}
 end
 
--- The Sky style's clouds and floating rocks round a flying island's footprint (lo, hi) (S.sky).
-local function skyScene(folder: Instance, lo: Vector2, hi: Vector2, ground: number, seed: number, low: boolean)
+-- One cloud: `count` balls heaped round `at` (its base's middle) `size` across, the biggest low and wide, smaller
+-- ones piled on top; the lowest in the shade colour, the top ones white. Returns its parts.
+local function cloud(
+	folder: Instance,
+	rng: Random,
+	at: Vector3,
+	size: number,
+	count: number,
+	tall: number
+): { BasePart }
+	local parts: { BasePart } = {}
+	for k = 1, count do
+		local share = (k - 1) / math.max(count - 1, 1)
+		-- Early balls spread wide along the base, later ones smaller and higher toward the middle.
+		local radius = size * (0.55 - 0.25 * share) * rng:NextNumber(0.85, 1.15)
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local spread = size * (0.5 - 0.35 * share) * rng:NextNumber(0.4, 1)
+		local lift = size * tall * share * rng:NextNumber(0.6, 1)
+		local center = at + Vector3.new(math.cos(angle) * spread, lift - radius * 0.35, math.sin(angle) * spread)
+		local style = if k <= math.ceil(count / 3) then CLOUD_SHADE elseif k == count then CLOUD_TOP else CLOUD
+		local p = part(folder, "Cloud", CFrame.new(center), Vector3.one * radius * 2, style, Enum.PartType.Ball)
+		p.CastShadow = false
+		table.insert(parts, p)
+	end
+	return parts
+end
+
+-- The Sky style's clouds and floating rocks round a flying island's footprint (lo, hi) (S.sky): a cloud sea below
+-- (heaped clouds over a flat layer, so the view down ends in white), tall cloud towers far out, a few small clouds
+-- drifting past at the island's height (not in low detail) and small floating islets. Returns the drift's per-frame
+-- step, or nil.
+local function skyScene(
+	folder: Instance,
+	lo: Vector2,
+	hi: Vector2,
+	ground: number,
+	seed: number,
+	low: boolean
+): ((dt: number) -> ())?
 	local K = S.sky
 	local rng = Random.new(seed + 5)
 	-- 3x3 tiles (a part is at most 2048 across), so the layer's edge lies far out in the haze.
@@ -327,7 +367,11 @@ local function skyScene(folder: Instance, lo: Vector2, hi: Vector2, ground: numb
 			layer.CastShadow = false
 		end
 	end
-	-- Puffs round the island, none deep under it (its rock fills the view there).
+	local center = (lo + hi) / 2
+	local half = math.max(hi.X - lo.X, hi.Y - lo.Y) / 2
+
+	-- The sea: heaped clouds round the island, half sunk in the layer so their bottoms are flat, none deep under it
+	-- (its rock fills the view there), bigger further out.
 	local reach = Vector2.one * K.seaReach
 	local outerLo, outerHi = lo - reach, hi + reach
 	local count = if low then math.floor(K.puffs * S.lowShare) else K.puffs
@@ -339,27 +383,24 @@ local function skyScene(folder: Instance, lo: Vector2, hi: Vector2, ground: numb
 			continue
 		end
 		placed += 1
-		local size = rng:NextNumber(K.puffSize[1], K.puffSize[2])
-		local at = Vector3.new(x, ground - K.seaDrop + rng:NextNumber(-3, 3), z)
-		local angle = rng:NextNumber(0, 2 * math.pi)
-		local side = Vector3.new(math.cos(angle), 0, math.sin(angle)) * size * 0.55
-		for k, offset in { Vector3.zero, side, -side } do
-			local scale = if k == 1 then 1 else rng:NextNumber(0.6, 0.8)
-			local p = part(
-				folder,
-				"Cloud",
-				CFrame.new(at + offset - Vector3.new(0, if k == 1 then 0 else size * 0.15, 0)),
-				Vector3.one * size * scale,
-				if k == 1 then CLOUD else CLOUD_SHADE,
-				Enum.PartType.Ball
-			)
-			p.CastShadow = false
-		end
+		local away = math.clamp(((Vector2.new(x, z) - center).Magnitude - half) / K.seaReach, 0, 1)
+		local size = rng:NextNumber(K.puffSize[1], K.puffSize[2]) * (1 + away * 0.6)
+		local at = Vector3.new(x, ground - K.seaDrop + rng:NextNumber(-3, 2), z)
+		cloud(folder, rng, at, size, rng:NextInteger(K.puffBalls[1], K.puffBalls[2]), 0.35)
 	end
-	-- Floating rocks: a grass disc on a rock, a smaller rock under it.
-	local center = (lo + hi) / 2
-	local half = math.max(hi.X - lo.X, hi.Y - lo.Y) / 2
-	for _ = 1, K.islets do
+
+	-- Towers: tall heaps far out, rising past the island's height.
+	for _ = 1, if low then math.ceil(K.towers / 2) else K.towers do
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local spot = center
+			+ Vector2.new(math.cos(angle), math.sin(angle))
+				* (half + rng:NextNumber(K.towerReach[1], K.towerReach[2]))
+		local size = rng:NextNumber(K.towerSize[1], K.towerSize[2])
+		cloud(folder, rng, Vector3.new(spot.X, ground - K.seaDrop, spot.Y), size, K.towerBalls, K.towerTall)
+	end
+
+	-- Floating islets: a grass top on a tapering heap of tilted rocks, some with a bush or a lamp.
+	for i = 1, K.islets do
 		local angle = rng:NextNumber(0, 2 * math.pi)
 		local spot = center
 			+ Vector2.new(math.cos(angle), math.sin(angle))
@@ -376,22 +417,73 @@ local function skyScene(folder: Instance, lo: Vector2, hi: Vector2, ground: numb
 			Enum.PartType.Cylinder
 		)
 		disc.CastShadow = false
-		part(
-			folder,
-			"IsletRock",
-			CFrame.new(base - Vector3.new(0, width * 0.42, 0)),
-			Vector3.one * width * 0.9,
-			ROCK,
-			Enum.PartType.Ball
-		)
-		part(
-			folder,
-			"IsletRock",
-			CFrame.new(base - Vector3.new(0, width * 0.85, 0)),
-			Vector3.one * width * 0.5,
-			ROCK,
-			Enum.PartType.Ball
-		)
+		for k, l in { { 0.62, 0.42 }, { 0.42, 0.42 }, { 0.22, 0.38 } } do
+			local w = width * l[1] * 1.4
+			local y = top - 1.2 - width * l[2] * (k - 0.5)
+			part(
+				folder,
+				"IsletRock",
+				CFrame.new(spot.X + rng:NextNumber(-1, 1), y, spot.Y + rng:NextNumber(-1, 1))
+					* CFrame.Angles(
+						rng:NextNumber(-0.25, 0.25),
+						rng:NextNumber(0, math.pi),
+						rng:NextNumber(-0.25, 0.25)
+					),
+				Vector3.new(w, width * l[2], w),
+				if k == 1 then ROCK else ISLET_DEEP
+			)
+		end
+		if i % 3 == 0 then
+			post(folder, "IsletLampPost", base, 3.2, 0.3, BARK)
+			local lamp = part(folder, "IsletLamp", CFrame.new(base + Vector3.new(0, 3.7, 0)), Vector3.one, ISLET_LAMP)
+			lamp.CastShadow = false
+		elseif i % 3 == 1 then
+			local bushAt = base + Vector3.new(rng:NextNumber(-2, 2), 1, rng:NextNumber(-2, 2))
+			part(folder, "IsletBush", CFrame.new(bushAt), Vector3.one * 3, LEAVES[1], Enum.PartType.Ball)
+		end
+	end
+
+	-- Drifting clouds: small heaps at the island's height, carried along the wind across a band round it and
+	-- starting again upwind once past it.
+	if low then
+		return nil
+	end
+	type Drifter = { parts: { BasePart }, offsets: { Vector3 }, at: Vector3 }
+	local drifters: { Drifter } = {}
+	local wind = Vector3.new(S.wind.X, 0, S.wind.Y).Unit
+	local side = Vector3.new(-wind.Z, 0, wind.X)
+	local span = half + K.driftReach
+	local middle = Vector3.new(center.X, 0, center.Y)
+	for _ = 1, K.drifters do
+		local along = rng:NextNumber(-span, span)
+		-- Beside the island's width or past it, never through it.
+		local lateral = (half + rng:NextNumber(K.driftGap[1], K.driftGap[2]))
+			* (if rng:NextNumber() < 0.5 then -1 else 1)
+		local at = middle
+			+ wind * along
+			+ side * lateral
+			+ Vector3.new(0, ground + rng:NextNumber(K.driftHeight[1], K.driftHeight[2]), 0)
+		local parts = cloud(folder, rng, at, rng:NextNumber(K.driftSize[1], K.driftSize[2]), 4, 0.3)
+		local offsets = {}
+		for _, p in parts do
+			table.insert(offsets, p.Position - at)
+		end
+		table.insert(drifters, { parts = parts, offsets = offsets, at = at })
+	end
+	return function(dt: number)
+		local list, frames = {}, {}
+		for _, d in drifters do
+			d.at += wind * K.driftSpeed * dt
+			local ahead = (d.at - middle):Dot(wind)
+			if ahead > span then
+				d.at -= wind * span * 2
+			end
+			for k, p in d.parts do
+				table.insert(list, p)
+				table.insert(frames, CFrame.new(d.at + d.offsets[k]))
+			end
+		end
+		workspace:BulkMoveTo(list, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -477,9 +569,10 @@ function Scenery.around(
 	if low then
 		count = math.floor(count * S.lowShare)
 	end
+	local drift: ((dt: number) -> ())? = nil
 	if sky then
 		count = 0
-		skyScene(folder, lo, hi, ground, seed, low)
+		drift = skyScene(folder, lo, hi, ground, seed, low)
 	end
 	local trees = Instance.new("Folder")
 	trees.Name = "Trees"
@@ -741,6 +834,9 @@ function Scenery.around(
 	local connection = RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		local lowNow = Detail.low()
+		if drift and not lowNow then
+			drift(dt)
+		end
 		if #wisps > 0 and not lowNow then
 			local list, frames = {}, {}
 			for _, w in wisps do

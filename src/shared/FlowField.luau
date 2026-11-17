@@ -237,7 +237,12 @@ end
 
 -- The walk grid over the `floors` (upward faces, cell-aligned with each other; tilted ones are ramps), with
 -- every cell a `solids` box stands in closed. Cells are `cellSize` studs (Config.GRID_CELL_SIZE when nil).
-function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }, cellSize: number?): Grid
+function FlowField.newGrid(
+	floors: { Types.Floor },
+	solids: { Types.Box },
+	cellSize: number?,
+	reach: { Types.Box }?
+): Grid
 	local cell = cellSize or Config.GRID_CELL_SIZE
 	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
 	local tops = {}
@@ -245,6 +250,16 @@ function FlowField.newGrid(floors: { Types.Floor }, solids: { Types.Box }, cellS
 		local low, high, heightAt, slope = topOf(floor)
 		tops[k] = { heightAt = heightAt, slope = slope }
 		min, max = min:Min(low), max:Max(high)
+	end
+	-- `reach` boxes (Tumble Pits past the floors' edge) stretch the grid over their footprints, so knocks carry
+	-- enemies off an island's edge into them (EnemyRules: a pit cell isn't a wall).
+	for _, box in reach or {} :: { Types.Box } do
+		local half = box.size / 2
+		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1) } do
+			local point = box.cframe:PointToWorldSpace(half * corner)
+			min = Vector3.new(math.min(min.X, point.X), min.Y, math.min(min.Z, point.Z))
+			max = Vector3.new(math.max(max.X, point.X), max.Y, math.max(max.Z, point.Z))
+		end
 	end
 	local columns = math.max(math.floor((max.X - min.X) / cell + 0.5), 0)
 	local rows = math.max(math.floor((max.Z - min.Z) / cell + 0.5), 0)

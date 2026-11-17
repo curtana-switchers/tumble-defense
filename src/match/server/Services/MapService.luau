@@ -187,7 +187,7 @@ function MapService.getWalk(map: Instance): (FlowField.Grid, { Vector3 }, { numb
 	for _, ramp in MapService.getTagged(map, "Ramp") do
 		table.insert(floors, { cframe = ramp.CFrame, size = ramp.Size })
 	end
-	local grid = FlowField.newGrid(floors, MapService.getSolids(map))
+	local grid = FlowField.newGrid(floors, MapService.getSolids(map), nil, MapService.getPits(map))
 	local markers = MapService.getTagged(map, "RouteGoal")
 	if #markers == 0 then
 		return grid, MapService.getSpawns(map), FlowField.goals(grid, MapService.getCore(map))
@@ -205,7 +205,8 @@ function MapService.getWalk(map: Instance): (FlowField.Grid, { Vector3 }, { numb
 	return grid, MapService.getSpawns(map), goals
 end
 
--- The floor's X/Z extent: the box around every upward-facing GridSurface.
+-- The floor's X/Z extent: the box around every upward-facing GridSurface, stretched over every Tumble Pit's
+-- footprint (a pit past an island's edge: knocks carry enemies into it, like the walk grid, getWalk).
 function MapService.getBounds(map: Instance): (Vector3, Vector3)
 	local min, max = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, surface in MapService.getTagged(map, "GridSurface") do
@@ -215,6 +216,14 @@ function MapService.getBounds(map: Instance): (Vector3, Vector3)
 				local point = surface.CFrame:PointToWorldSpace(half * corner)
 				min, max = min:Min(point), max:Max(point)
 			end
+		end
+	end
+	for _, pit in MapService.getPits(map) do
+		local half = pit.size / 2
+		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1) } do
+			local point = pit.cframe:PointToWorldSpace(half * corner)
+			min = Vector3.new(math.min(min.X, point.X), min.Y, math.min(min.Z, point.Z))
+			max = Vector3.new(math.max(max.X, point.X), max.Y, math.max(max.Z, point.Z))
 		end
 	end
 	return min, max

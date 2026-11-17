@@ -3,7 +3,8 @@
 -- (the Humanoid's, Config.PLAYER_MAX_HP; Resistance buffs lower damage taken; after Config.PLAYER_REGEN_DELAY
 -- seconds unhurt it regenerates Config.PLAYER_REGEN of max HP per second times the Regen buff), sets walk
 -- speed (Config.PLAYER_WALK_SPEED times the Speed buff, BuffService) and respawns downed players after
--- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume goes down at once. Each down
+-- Config.PLAYER_RESPAWN_TIME. A player whose root part drops into a Tumble Pit volume, or falls Config.PLAYER_FALL_DEPTH
+-- under the arena's lowest floor (off a flying island's edge: no invisible walls, ROBLOX.md Maps), goes down at once. Each down
 -- tells the `onDown` callbacks (MatchService: death costs score).
 -- While a melee weapon is in hand a shield over HP soaks damage first (Config.MELEE_SHIELD, WeaponRules.shieldStep;
 -- mirrored in the player's MeleeShield attributes): full on spawn and at each wave's heal, empty when a melee weapon
@@ -37,6 +38,8 @@ local PlayerService = {}
 
 local arena: Model
 local pits: { Types.Pit } = {}
+-- How low a player's root part may fall before they go down (the lowest floor less PLAYER_FALL_DEPTH).
+local fallLimit = -math.huge
 local players: { Player } = {}
 local connections: { [Player]: RBXScriptConnection } = {}
 -- Each player's trusted position, for the character it was set on. Set when the server places a character.
@@ -305,6 +308,13 @@ end
 function PlayerService.start(matchArena: Model)
 	arena = matchArena
 	pits = MapService.getPits(matchArena)
+	local lowest = math.huge
+	for _, floor in MapService.getFloors(matchArena) do
+		lowest = math.min(lowest, floor.cframe.Position.Y + floor.size.Y / 2)
+	end
+	if lowest < math.huge then
+		fallLimit = lowest - Config.PLAYER_FALL_DEPTH
+	end
 	Players.RespawnTime = Config.PLAYER_RESPAWN_TIME
 	-- Trusted positions collide with the arena and placed defenses.
 	local params = RaycastParams.new()
@@ -373,7 +383,7 @@ function PlayerService.start(matchArena: Model)
 			task.wait(PIT_CHECK_INTERVAL)
 			for _, player in players do
 				local humanoid, root = PlayerService.getAlive(player)
-				if humanoid and root and inPit(root.Position) then
+				if humanoid and root and (inPit(root.Position) or root.Position.Y < fallLimit) then
 					humanoid.Health = 0
 					wentDown(player)
 				end

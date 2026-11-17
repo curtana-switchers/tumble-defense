@@ -79,6 +79,22 @@ function MapKit.marker(
 	return p
 end
 
+-- A group of parts that clients turn round `at`'s look direction at `rate` radians a second (the Spinner component):
+-- build its parts into the returned Model, where they stand at rest. Its hub is an unseen part at `at`.
+function MapKit.spinner(parent: Instance, name: string, at: CFrame, rate: number): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	local hub = MapKit.ghost(MapKit.part(model, "Hub", at.Position, Vector3.one * 0.2, nil, MapKit.MARKER))
+	hub.CFrame = at
+	hub.Transparency, hub.CastShadow = 1, false
+	model.PrimaryPart = hub
+	model:SetAttribute("SpinAxis", Vector3.new(0, 0, -1))
+	model:SetAttribute("SpinRate", rate)
+	model:AddTag("Spinner")
+	model.Parent = parent
+	return model
+end
+
 function MapKit.folder(parent: Instance, name: string): Folder
 	local f = Instance.new("Folder")
 	f.Name = name

@@ -2485,6 +2485,8 @@ Config.MOVE_FOOT_RADIUS = 2
 Config.MOVE_STAND_HEIGHT = 3
 -- Seconds from a player going down to their respawn.
 Config.PLAYER_RESPAWN_TIME = 5
+-- Studs under the arena's lowest floor a falling player goes down (PlayerService: off a flying island's edge).
+Config.PLAYER_FALL_DEPTH = 30
 
 -- Weapon frameworks (DESIGN: Weapons): the systems their forms share. More arrive with their forms.
 Config.WEAPON_FRAMEWORKS = {
@@ -5492,15 +5494,30 @@ Config.SCENERY = {
 			backingHeight = 10,
 		},
 	},
-	-- The "Sky" style (a flying island, Tinker's Keep): no grass or trees; a sea of clouds `seaDrop` under the
-	-- ground (a flat cloud layer a little lower still, so the view down ends in white), `puffs` cloud clusters out to
-	-- `seaReach` past the footprint, and `islets` small floating rocks `isletReach` out, `isletHeight` off the ground.
+	-- The "Sky" style (a flying island, Tinker's Keep): no grass or trees. A sea of heaped clouds `seaDrop` under the
+	-- ground over a flat cloud layer a little lower still (so the view down ends in white): `puffs` clouds of
+	-- `puffBalls` balls `puffSize` across (up to 1.6x that far out) out to `seaReach` past the footprint; `towers`
+	-- tall clouds `towerReach` out; `drifters` small clouds `driftSize` across at `driftHeight` off the ground,
+	-- `driftGap` beside the island and up to `driftReach` past it, drifting downwind at `driftSpeed` studs/s (not in
+	-- low detail); `islets` small floating rocks `isletReach` out, `isletHeight` off the ground.
 	sky = {
 		seaDrop = 30,
-		layerDrop = 36,
+		layerDrop = 34,
 		seaReach = 260,
-		puffs = 110,
-		puffSize = { 16, 34 },
+		puffs = 105,
+		puffBalls = { 4, 6 },
+		puffSize = { 12, 22 },
+		towers = 5,
+		towerReach = { 200, 300 },
+		towerSize = { 60, 90 },
+		towerBalls = 11,
+		towerTall = 1.1,
+		drifters = 6,
+		driftSize = { 10, 18 },
+		driftHeight = { -8, 30 },
+		driftGap = { 30, 120 },
+		driftReach = 160,
+		driftSpeed = 3,
 		islets = 6,
 		isletReach = { 70, 190 },
 		isletHeight = { -16, 22 },
