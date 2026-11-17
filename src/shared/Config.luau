@@ -1625,7 +1625,7 @@ Config.DEFENSES = {
 		color = Color3.fromRGB(190, 75, 60),
 		cooldown = 16,
 		windup = 0,
-		damage = 10,
+		damage = 8, -- 10 until the M9 balance pass (with the gnome cap 16 -> 8)
 		knockback = 0,
 		lift = 0,
 		push = "None",
@@ -1635,9 +1635,9 @@ Config.DEFENSES = {
 		gnomeHp = 80,
 		gnomeLife = 18,
 		upgrades = {
-			{ cost = 175, damage = 13, gnomeHp = 105 },
+			{ cost = 175, damage = 10, gnomeHp = 105 },
 			{ cost = 250, reach = 22, gnomeLife = 22 },
-			{ cost = 375, damage = 17, gnomeHp = 140 },
+			{ cost = 375, damage = 14, gnomeHp = 140 },
 		},
 	},
 	-- Enemies stop to hit it and archers aim at it until it breaks.
@@ -2067,7 +2067,7 @@ Config.DEFENSES = {
 		surfaces = { "Wall" },
 		kind = "Trap",
 		element = "Physical",
-		cost = 210, -- 140 until 0.9.44.2 (2x2: its line is 8 studs wide, so it hits about twice as many; x1.5 cost)
+		cost = 140, -- 210 in 0.9.44.2-0.9.53 (x1.5 for its 8-stud line); the M9 balance pass found it the weakest damage trap per coin
 		size = 2,
 		height = 1.5,
 		reach = 12,
@@ -2083,9 +2083,9 @@ Config.DEFENSES = {
 		shot = "Chakram",
 		returns = true,
 		upgrades = {
-			{ cost = 150, damage = 22 },
-			{ cost = 225, cooldown = 3, reach = 15 },
-			{ cost = 345, damage = 30 },
+			{ cost = 100, damage = 22 },
+			{ cost = 150, cooldown = 3, reach = 15 },
+			{ cost = 230, damage = 30 },
 		},
 	},
 	-- Support: auras (AuraService). Heals players standing near it; the best Flower in reach counts, no revive.
@@ -2265,14 +2265,14 @@ Config.WALL_TOP_FAMILIES = table.freeze({ "Sentry", "Ricochet", "Support" } :: {
 -- Balance pass, user 2026-11-16: players regen on their own, so it often had little to heal).
 Config.SUPPORT = table.freeze({ crystalFalloff = 0.5, bountyElite = 3, bountyWaveCap = 12, flowerDefenses = 1.5 })
 -- Summons: `tick` seconds per step, `playerCap` gnomes out per player (from their own Huts; 8 for the team until
--- 0.8.17.2, when a few Huts could keep the rest from ever sending theirs), `contractWait` seconds to pick before
+-- 0.8.17.2, when a few Huts could keep the rest from ever sending theirs; 16 a player until the M9 balance pass), `contractWait` seconds to pick before
 -- `defaultContract`, gnome `speed` and `gnomeRadius`, `spawnGap` studs from the Hut's side, `jinxedAfter` how much
 -- further a Jinxer looks for an enemy without its status. A boss stands for a Lure `bossHold` seconds, then ignores
 -- Lures for `bossGap`. Every blow on a gnome loses `block` damage (at least `blockFloor` gets through), so the
 -- small, quick hitters (Goblins) barely scratch them while Ogres still crush them (user 2026-11-09).
 Config.SUMMON = table.freeze({
 	tick = 0.25,
-	playerCap = 16,
+	playerCap = 8,
 	contractWait = 12,
 	defaultContract = "Brawlers" :: Types.ContractId,
 	contractIds = table.freeze({ "Brawlers", "Slingshot", "Jinxer" }) :: { string },

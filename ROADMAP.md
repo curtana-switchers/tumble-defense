@@ -57,8 +57,10 @@ The UI restyle first (the brown look has waited long enough, user 2026-11-15), t
 Test tools and fixes first (user 2026-11-15 notes), so the content work after them is easier to test:
 
 Content picks (user 2026-11-15: the recommended set of [docs/content-evaluation.md](docs/content-evaluation.md); ids refer to it):
-- [ ] Full balance pass (user 2026-11-16; after the review, since content changed a lot after 0.9.44): every map's difficulty by stage, each trap's and weapon's strength for its price, enemy and boss health and damage, coin flow in a run, Cog rewards against M8's prices, solo against a full party. May split by area. A short review of any real code it adds. Folds in what 0.9.44.0-0.9.44.3 left (MCP drives only one player): the Gnome Hut at stages 7-10, whether it's still a sure win, solo and at full capacity (user 2026-11-15: 6 players all on Gnome Huts, each of the three contracts alone and mixed, for strength; lag is the M10 Performance pass): needs a Studio multi-client test or the 🎮 playtest; Tinker's Keep's difficulty against Millbrook's (its stage 1 asks about 11% more per coin and its lane is about half as long, 147-189 studs against 314) in a live stage 1-3 run; and whether coins pile up in a real run with 2x2 traps (0.9.44.2 changed nothing there: judge at the playtest).
-- [ ] 🎮 User playtest of M9, then tag. Include each boss's telegraphs and poses, never checked live.
+- [ ] Balance pass, part 2: enemy and boss health and damage, by stage and party size.
+- [ ] Balance pass, part 3: run flow: every map's difficulty by stage, coin flow in a run, solo against a full party. Folds in what 0.9.44.0-0.9.44.3 left: Tinker's Keep's difficulty against Millbrook's (its stage 1 asks about 11% more per coin and its lane is about half as long, 147-189 studs against 314).
+- [ ] Balance pass, part 4: Cog rewards against M8's prices (tests/Economy.luau). A short review of any real code the 4 parts add.
+- [ ] 🎮 User playtest of M9, then tag. Include each boss's telegraphs and poses, never checked live. From the balance pass (MCP drives only one player): the Gnome Hut at stages 7-10 and at full capacity (6 players all on Gnome Huts, each of the three contracts alone and mixed; lag is the M10 Performance pass); Tinker's Keep against Millbrook in a live stage 1-3 run; whether coins pile up in a real run with 2x2 traps.
 
 ## M10: Basic release (planned 2026-11-15)
 The look, controls and performance on top of M9's settled gameplay, then the switch to a public build, with the real Robux products last.

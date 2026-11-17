@@ -15,6 +15,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local TtkRules = {}
@@ -220,9 +221,9 @@ local function run(
 	}
 end
 
--- Defense `id` at tier 0 striking a `kind` wearing `pieces` (DefenseService.strike).
-function TtkRules.defense(id: Types.DefenseId, kind: Types.EnemyKind, pieces: { Types.ArmorId }): Result
-	local stats = Config.DEFENSES[id]
+-- Defense `id` at `tier` (0 when nil) striking a `kind` wearing `pieces` (DefenseService.strike).
+function TtkRules.defense(id: Types.DefenseId, kind: Types.EnemyKind, pieces: { Types.ArmorId }, tier: number?): Result
+	local stats = UpgradeRules.stats(id, tier or 0) :: Types.DefenseStats
 	local enemy = newEnemy(kind, pieces)
 	local multiplier = if enemy.large then 1 else stats.smallDamage or 1
 	local statuses: { Types.StatusId } = table.clone(

@@ -176,6 +176,39 @@ The target: stages 1-6 rise about x1.17 a stage on skill alone (stage 5 sits low
 
 Steps run x1.09-1.20; what's left is each map's own content (the two maps of a group bring their leans in differently). Threads: `Config.THREAD_STEPS` 60/80/100% (were 50/75/100%, 0.9.34.0): a run of 11-21 picks over 21 slots fills few slots twice, so most stepped Commons sit at step I; at 50% the number Commons lost half their pull in such runs.
 
+## Value per coin (0.9.54.0, M9 balance pass part 1)
+`tests/DefenseValue.luau` (MCP, Server, in a playtest): kill-rate DPS (toughness / (time to kill + one cooldown)) against a mix of Goblin, Orc, Orc Full and Ogre, at tier 0 and tier III, per 100 coins. A model on top (scratch, not kept) weighed each by its zone: a lone Orc walking past (time in reach) and a packed wave (enemies in its zone, or its volley, chain or bounces).
+
+| Defense | Cost | T0 DPS | T0 /100c | Full | T3 DPS | T3 /100c |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spike Tiles | 105 | 17.7 | 16.9 | 495 | 42.7 | 8.6 |
+| Hot Coals | 140 | 17.9 | 12.8 | 615 | 27.9 | 4.5 |
+| Thornwheel | 130 | 11.2 | 8.6 | 570 | 26.0 | 4.6 |
+| Battering Ram | 125 | 10.1 | 8.1 | 565 | 27.1 | 4.8 |
+| Dragon Head | 140 | 10.9 | 7.8 | 615 | 17.3 | 2.8 |
+| Icicle Tiles | 135 | 10.0 | 7.4 | 625 | 23.0 | 3.7 |
+| Lava Cauldron | 175 | 12.5 | 7.2 | 695 | 16.7 | 2.4 |
+| Ballista | 260 | 17.9 | 6.9 | 940 | 38.3 | 4.1 |
+| Stone Crusher | 175 | 10.4 | 5.9 | 695 | 18.6 | 2.7 |
+| Chakram Launcher (now 140) | 140 | 7.6 | 5.4 | 620 | 16.7 | 2.7 |
+| Sun Prism | 240 | 11.7 | 4.9 | 885 | 26.5 | 3.0 |
+| Swinging Log | 190 | 9.2 | 4.9 | 740 | 14.9 | 2.0 |
+| Snare | 120 | 4.7 | 3.9 | 510 | 11.5 | 2.3 |
+| Boulder Cannon | 240 | 9.3 | 3.9 | 885 | 20.5 | 2.3 |
+| Arrow Tower | 130 | 4.9 | 3.7 | 545 | 10.4 | 1.9 |
+| Lightning Spire | 200 | 7.4 | 3.7 | 775 | 16.7 | 2.2 |
+| Thorn Hedge | 80 | 2.9 | 3.7 | 460 | 6.8 | 1.5 |
+| Spring Pad | 100 | 3.6 | 3.7 | 500 | 12.7 | 2.5 |
+| Iron Claw | 170 | 5.4 | 3.2 | 720 | 12.6 | 1.8 |
+| Wisp Orb | 170 | 5.3 | 3.1 | 655 | 10.9 | 1.7 |
+
+Status and hold traps (Storm Cloud, Tar Pit, Bramble Bed, Lodestone Rune, Jinx Sigil, Frost and Rust Gargoyles) sit at 0.4-1.3 by design. Towers rank low on one target but cover 30-60 studs of lane; the Arrow Tower's volley, the Spire's chain and the ricochets' bounces multiply theirs in a packed wave.
+
+- **Gnome Hut**: the outlier. Its Brawlers chase anything in its 18-22 stud reach and hold it, so the lane walk never runs out: about 4x the next trap per coin against a lone walker, and 16 gnomes a player let 8 Huts stack. Decided 2026-11-17: `Config.SUMMON.playerCap` 8 (was 16; six Brawler Huts live: 8 gnomes at most), gnome hits 8 / 10 / 14 (were 10 / 13 / 17), cost kept at 250. Live (one dummy at a time, noisy for gnomes): before, Orc 5.2 s, Orc Shield and Helmet 10.5, Ogre ~40; after, Goblin 2.3, Archer 7.0, Orc Helmet 6.2-19, Ogre ~26, near Spike Tiles (Orc ~11, Ogre ~28) and behind the Ballista (Orc 3.5).
+- **Chakram Launcher**: the weakest damage trap per coin after 0.9.44.2's x1.5 (3.6 at 210): back to 140, upgrades 100 / 150 / 230.
+- **Upgrades**: tier III costs about 4.3x the base for about 2.3x the damage, half a new trap's value per coin. Kept (user 2026-11-17): upgrades stay the coin sink once good spots run out.
+- **Weapons** (kill-rate against the same mix, a one-hit kill waiting one attack interval): 33-56, Maul 55.6 and Longbow 43.4 on top, Flail 33.5; Jinx Book and Hook Crossbow utility. No change.
+
 ## Mending on big enemies (0.6.25.0)
 Mending heals 6% of max HP a second to every enemy near its carrier (same-kind auras don't stack). Bosses and Minis heal at (1 - ccResist) of that, and no enemy heals more than `Config.AURA_HEAL_CAP` (25) HP a second times the HP scale it spawned with (stage, wave, team; not Elite or Mini sizes). Stage 10, wave 20, HP/s healed now (before):
 
