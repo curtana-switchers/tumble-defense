@@ -27,6 +27,7 @@ local LobbyLife = require(script.Parent.LobbyLife)
 local LobbyPlay = require(script.Parent.LobbyPlay)
 local LobbyVip = require(script.Parent.LobbyVip)
 local LobbyWalls = require(script.Parent.LobbyWalls)
+local LobbyWorks = require(script.Parent.LobbyWorks)
 
 local LobbyMap = {}
 
@@ -935,6 +936,20 @@ local function hub()
 	board.CanCollide, board.CanQuery, board.CanTouch, board.CastShadow = false, false, false, false
 	board:AddTag("LeaderboardBoard")
 	LobbyPlay.build(model)
+	-- The machinery: the gear train round the dome and the steam pipes (the Steampunk lobby).
+	local angles = {}
+	for _, spec in SPOKES do
+		table.insert(angles, spec.angle)
+	end
+	LobbyWorks.build(model, {
+		rim = RIM,
+		half = HALF,
+		wall = WALL,
+		pillar = PILLAR,
+		height = HUB_HEIGHT,
+		angles = angles,
+		ring = ring,
+	})
 	LobbyClutter.build(model)
 	LobbyLife.build(model)
 	if Config.EMOTES_ON then

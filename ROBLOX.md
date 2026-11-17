@@ -31,7 +31,7 @@
 ## Folder layout
 Two places, one repo: `lobby.project.json` and `match.project.json` (see DESIGN.md, Players).
 ```
-src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use, the weapon's client side (WeaponController, CameraController, WeaponAnimator, TouchControls, Effects, Sounds, Detail)
+src/shared/        -> ReplicatedStorage.Shared    both places: Types, Config, Remotes, pure logic, Version, client UI both use, the weapon's client side (WeaponController, CameraController, WeaponAnimator, TouchControls, Effects, Sounds, Detail), components both places bind (Spinner: each place's `Components/Spinner.luau` returns it)
 src/server/        -> ServerScriptService.Common  both places, server-only: RemoteService, Teleport, Marketplace, Profiles, Seen, FormLevels, AccountLevel, Titles, Achievements, DailyGoals, TumblePass, Unlocks, TutorialFlag, LifetimeStats, Leaderboards, AdService, Offers, Analytics, WeaponService (its targets passed in: Hooks), WeaponReadout
 vendor/            -> third-party code, mapped by the project files (ProfileStore -> Common.ProfileStore); not checked, never edited
 src/lobby/server/  -> ServerScriptService         lobby Main.server.luau, Components/, Services/
@@ -86,7 +86,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 | `LobbyBanner` | lobby part | An archway banner's cloth (LobbyWalls): the client draws its `Icon` (an Icons kind) on its front (-Z) |
 | `LobbySweeper` | lobby model | A hub goblin, a sweeper (with a `Broom`) or a wanderer (LobbyLife, SweeperRules): the client walks it along its arc by server time and plays the match-style knocks GoblinService starts (GoblinKnock) |
 | `EmoteNpc` | lobby model | An emote NPC (LobbyEmoters, EmoteNpcRules): an R15 rig the client poses through its `Seed`'s emote playlist; a tap opens the Shop at its emote. `Title`: a Config.TITLES id shown over it |
-| `Spinner` | map model | Turned on clients round its PrimaryPart's `SpinAxis` at `SpinRate` rad/s (MapKit.spinner: gears, propellers), near the camera and not in low detail |
+| `Spinner` | model or part, both places | Turned on clients (`Shared.Spinner`) round its hub's `SpinAxis` at `SpinRate` rad/s by the clock, so meshing gears stay in step: a model's PrimaryPart (MapKit.spinner: gears, propellers) or the part itself (the lobby's gears, LobbyWorks). Still past `SpinReach` studs from the camera (default 400) and in low detail |
 | `AmbientSound` | lobby part | Plays its `Sound` (Config.SOUNDS) at itself every `GapMin`-`GapMax` s while the camera is within `Reach` |
 
 ## Naming

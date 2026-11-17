@@ -35,6 +35,12 @@ local CLIMB = {
 	perchWidth = 9,
 	rail = 1.1,
 	ceiling = 24,
+	-- The gantry the rods hang from (0.10.2.0: the gear train turns between it and the ceiling, LobbyWorks): its
+	-- cross bars' middle height and the two girders' distance either side of the slot's middle, from the dome's
+	-- edge into the rim wall.
+	hang = 22.3,
+	girder = 6.2,
+	girderSpan = { 35.6, 65.2 },
 }
 LobbyPlay.CLIMB = CLIMB
 
@@ -71,6 +77,7 @@ type Look = { color: Color3, material: Enum.Material }
 local WOOD: Look = { color = Color3.fromHex("6E4A2E"), material = Enum.Material.Wood }
 local PLANK_LOOK: Look = { color = Color3.fromHex("C9955A"), material = Enum.Material.WoodPlanks }
 local BRASS: Look = { color = Color3.fromHex("CE9C42"), material = Enum.Material.Metal }
+local IRON: Look = { color = Color3.fromHex("3A3A40"), material = Enum.Material.Metal }
 local STONE: Look = { color = Color3.fromHex("7D7A74"), material = Enum.Material.Slate }
 local ASH: Look = { color = Color3.fromHex("3A3330"), material = Enum.Material.Sand }
 local STEP_LOOK: Look = { color = Color3.fromHex("948F86"), material = Enum.Material.Slate }
@@ -99,15 +106,44 @@ local function frameAt(degrees: number): (number, number, number) -> CFrame
 end
 
 -- The dome climb (0.5.4.2). Crates stand on the floor, each turned a little (no two stacked sides share a plane);
--- planks and the perch hang from the ceiling on brass rods that run into it. The perch's rail is a bar between its
--- corner rods on every side but the one the last plank comes from.
+-- planks and the perch hang on brass rods from an iron gantry under the gear train: each rod ends inside a cross bar
+-- between two girders, which run from hangers at the dome's edge into the rim wall. The perch's rail is a bar
+-- between its corner rods on every side but the one the last plank comes from.
 local function domeClimb(parent: Instance, at: (number, number, number) -> CFrame)
 	local climb = Instance.new("Model")
 	climb.Name = "DomeClimb"
 	local C = CLIMB
+	local barred: { [number]: boolean } = {}
 	local function rod(side: number, out: number, bottom: number, thick: number)
-		local top = C.ceiling + 0.3
+		local top = C.hang
 		part(climb, "ClimbRod", at(side, (bottom + top) / 2, out), Vector3.new(thick, top - bottom, thick), BRASS)
+		if not barred[out] then
+			barred[out] = true
+			-- Its cross bar: thinner than the girders it runs into, thicker than the rod.
+			local bar = part(climb, "GantryBar", at(0, C.hang, out), Vector3.new(2 * C.girder, 0.5, 0.5), IRON)
+			bar.CanCollide = false
+		end
+	end
+	local spanFrom, spanTo = C.girderSpan[1], C.girderSpan[2]
+	for _, side in { -C.girder, C.girder } do
+		local girder = part(
+			climb,
+			"GantryGirder",
+			at(side, C.hang, (spanFrom + spanTo) / 2),
+			Vector3.new(0.6, 0.7, spanTo - spanFrom),
+			IRON
+		)
+		girder.CanCollide = false
+		-- A hanger from the ceiling holds its end by the dome.
+		local low, high = C.hang, C.ceiling + 0.2
+		local hanger = part(
+			climb,
+			"GantryHanger",
+			at(side, (low + high) / 2, spanFrom + 0.25),
+			Vector3.new(0.3, high - low, 0.3),
+			IRON
+		)
+		hanger.CanCollide = false
 	end
 	for level, spec in C.steps do
 		local top = level * C.rise
