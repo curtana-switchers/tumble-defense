@@ -34,6 +34,7 @@ local LobbyGuide = require(script.Parent.LobbyGuide)
 local LobbyHud = require(script.Parent.LobbyHud)
 local UnlockAsk = require(script.Parent.UnlockAsk)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
+local FpsReadout = require(ReplicatedStorage.Shared.FpsReadout)
 local LowLighting = require(ReplicatedStorage.Shared.LowLighting)
 local Music = require(ReplicatedStorage.Shared.Music)
 local PartyCard = require(script.Parent.PartyCard)
@@ -55,6 +56,7 @@ local WeaponAnimator = require(ReplicatedStorage.Shared.WeaponAnimator)
 
 -- Low detail: no sun shadows.
 LowLighting.start()
+FpsReadout.start()
 LoadoutMenu.start({
 	swapCost = function()
 		return 0

@@ -45,6 +45,7 @@ local Elevator = require(ReplicatedStorage.Shared.Elevator)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local UiSounds = require(ReplicatedStorage.Shared.UiSounds)
+local FpsReadout = require(ReplicatedStorage.Shared.FpsReadout)
 local LowLighting = require(ReplicatedStorage.Shared.LowLighting)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -134,6 +135,7 @@ workspace:GetAttributeChangedSignal(VariantRules.ATTR.weather):Connect(updateMus
 local arenas = workspace:WaitForChild("Arenas")
 -- Low detail: no sun shadows.
 LowLighting.start()
+FpsReadout.start()
 local function decorate(arena: Instance)
 	if arena:IsA("Model") then
 		task.defer(function()

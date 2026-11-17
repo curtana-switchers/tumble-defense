@@ -1,12 +1,14 @@
 --!strict
 -- Client only, used by both places: the gear button in the top right bar (Ui.topRight) and the SETTINGS menu it
--- opens (phone-first): one row per setting (SettingsRules.LIST; keyboard-only ones hidden on touch screens),
+-- opens (phone-first): one row per setting (SettingsRules.LIST; keyboard-only ones hidden on touch screens, test
+-- ones outside test builds),
 -- each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is short. The
 -- build's version sits in the menu's top left. In a test build, testers get the TEST BUILD tools at the bottom
 -- (TestPanel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
@@ -111,6 +113,7 @@ function SettingsMenu.start()
 		local shown = 0
 		for _, row in rows do
 			row.frame.Visible = not (row.setting.keyboard and touch)
+				and not (row.setting.test and not Config.TEST_BUILD)
 			if row.frame.Visible then
 				row.frame.Position = UDim2.fromOffset(EDGE, EDGE + shown * ROW)
 				shown += 1

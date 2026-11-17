@@ -6,11 +6,11 @@
 -- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar), and
 -- flashes red with a "-N" pop when a player's down costs score (MatchRules.ATTR.ScoreLost). The
--- left column also holds the current map's name, the run's kind under it (Casual or Competitive, MatchRules.ATTR.RunKind:
--- its icon and word; hold the icon for why) and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
+-- left column also holds the current map's name after the run's kind's icon (Casual or Competitive,
+-- MatchRules.ATTR.RunKind; hold the icon for why) and the player's HP (`healthSpot`, WeaponController). Under the top bar, a small prompt
 -- stack: the Ready button (with the ready count, key F) and beside it the AUTO check (Auto Ready, MatchRules.ATTR.AutoReady:
--- readies you shortly into each build phase, its seconds left after AUTO; not in the tutorial); on touch screens
--- the big Ready touch control with the check over it instead, not while placing; the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
+-- readies you shortly into each build phase, its seconds left after AUTO; not in the tutorial), on touch screens too
+-- (2026-11-16: off the right side, where the thumb looks around); the surrender vote's tally and time left with Yes/No (keys Y and N), a warning in
 -- the build phase when the coming wave brings a boss (BossNext), and in combat the boss's name and HP bar while
 -- one is out, and while the team's Overclock has time left (OfferRules) its combat time left and buyer (paused
 -- outside combat). The shop opens below all that (`bottom`); other menus stay under the top bar (Ui.setTopReserve).
@@ -32,7 +32,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
-local BuildController = require(script.Parent.BuildController)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local CodexMenu = require(ReplicatedStorage.Shared.CodexMenu)
@@ -55,7 +54,6 @@ local PerksView = require(script.Parent.PerksView)
 local StatsView = require(script.Parent.StatsView)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
-local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -92,7 +90,6 @@ local TOP_HEIGHT = Ui.TOUCH
 local TOP_MIN = 300
 -- The AUTO check's width beside the Ready button, and over the round touch Ready button (screen pixels).
 local AUTO_WIDTH = 120
-local TOUCH_AUTO_WIDTH = 104
 local TOP_MAX = 440
 local WAVE_WIDTH = 78
 local TIMER_WIDTH = 92
@@ -229,8 +226,12 @@ function MatchHud.start()
 	side.AutomaticSize = Enum.AutomaticSize.Y
 	side.Parent = gui
 	local sideScale = Ui.scaled(side)
-	local purse = Ui.panel(side, "Purse")
+	-- Bare outlined text on the world, no panel (user 2026-11-16).
+	local purse = Instance.new("Frame")
+	purse.Name = "Purse"
+	purse.BackgroundTransparency = 1
 	purse.Size = UDim2.fromOffset(PURSE_WIDTH, TOP_HEIGHT)
+	purse.Parent = side
 	Icons.make(purse, "Coin", 22).Position = UDim2.fromOffset(Ui.PAD + 11, 16)
 	local coinsLabel = Ui.label(purse, "Amount", nil, "Title")
 	coinsLabel.Position = UDim2.fromOffset(Ui.PAD + 26, 2)
@@ -267,33 +268,23 @@ function MatchHud.start()
 	leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	leftLayout.Padding = UDim.new(0, Ui.GAP)
 	leftLayout.Parent = left
-	local mapLabel = Ui.label(left, "Map", nil, "Small")
-	mapLabel.Size = UDim2.new(1, 20, 0, 18)
-	mapLabel.TextXAlignment = Enum.TextXAlignment.Left
-	mapLabel.TextWrapped = false
-	mapLabel.TextColor3 = COLOR.Brass
-	mapLabel.LayoutOrder = -1
+	-- The map's name after the run's kind's icon, on one line (user 2026-11-16; no icon off a Survival run), gold on
+	-- a Competitive run.
+	local mapTag = Icons.tag(left, "Map", "Small")
+	mapTag.frame.LayoutOrder = -1
 	local function showMap()
 		local map = if inRange then nil else MapRules.get(state:GetAttribute(ATTR.Map))
-		mapLabel.Visible = map ~= nil
-		mapLabel.Text = if map then map.title else ""
+		local kind = state:GetAttribute(ATTR.RunKind)
+		local info = if type(kind) == "string" and not inRange then MatchRules.KINDS[kind] else nil
+		mapTag.frame.Visible = map ~= nil
+		if map then
+			mapTag.set(if info then info.icon :: any else nil, map.title)
+			mapTag.label.TextColor3 = if kind == "Competitive" then COLOR.Coin else COLOR.Brass
+		end
 	end
 	showMap()
 	state:GetAttributeChangedSignal(ATTR.Map):Connect(showMap)
-	-- The run's kind under the map (none off a Survival run).
-	local kindTag = Icons.tag(left, "RunKind", "Small")
-	kindTag.frame.LayoutOrder = 0
-	local function showKind()
-		local kind = state:GetAttribute(ATTR.RunKind)
-		local info = if type(kind) == "string" and not inRange then MatchRules.KINDS[kind] else nil
-		kindTag.frame.Visible = info ~= nil
-		if info then
-			kindTag.set(info.icon :: any, kind :: string)
-			kindTag.label.TextColor3 = if kind == "Competitive" then COLOR.Coin else COLOR.Cream
-		end
-	end
-	showKind()
-	state:GetAttributeChangedSignal(ATTR.RunKind):Connect(showKind)
+	state:GetAttributeChangedSignal(ATTR.RunKind):Connect(showMap)
 	local health = Instance.new("Frame")
 	health.Name = "Health"
 	health.BackgroundTransparency = 1
@@ -673,13 +664,6 @@ function MatchHud.start()
 		surrender:FireServer(yes)
 	end
 	readyButton.Activated:Connect(toggleReady)
-	local touchReady = TouchControls.add("Ready", "UpperSecond")
-	touchReady.Activated:Connect(toggleReady)
-	-- Over the round Ready button, a little left of centre (clear of the Emote button up to its right).
-	local touchAuto = Ui.check(touchReady, "AutoReady", "AUTO", "Small")
-	touchAuto.button.AnchorPoint = Vector2.new(0.5, 1)
-	touchAuto.button.Position = UDim2.new(0.5, -8, 0, -Ui.GAP)
-	touchAuto.button.Size = UDim2.fromOffset(TOUCH_AUTO_WIDTH, Ui.TOUCH)
 	-- Shown ticked at once; the server's attribute settles it.
 	local autoPending: boolean? = nil
 	-- What the checks show now (set only on a change).
@@ -693,7 +677,6 @@ function MatchHud.start()
 		autoPending = nil
 	end)
 	autoCheck.button.Activated:Connect(toggleAuto)
-	touchAuto.button.Activated:Connect(toggleAuto)
 	surrenderButton.Activated:Connect(pressSurrender)
 	leaveButton.Activated:Connect(pressLeave)
 	perksButton.Activated:Connect(function()
@@ -900,7 +883,6 @@ function MatchHud.start()
 		if not gui.Enabled then
 			setMenu(false)
 		end
-		touchReady.Visible = gui.Enabled and phase == "Build" and not inRange and not BuildController.isPlacing()
 		if not gui.Enabled then
 			return
 		end
@@ -1017,7 +999,7 @@ function MatchHud.start()
 
 		local ready = player:GetAttribute(ATTR.Ready) == true
 		-- Not in the Perk phase: the wave readies up in its build phase only.
-		readyButton.Visible = phase == "Build" and not inRange and not Ui.touchOnly()
+		readyButton.Visible = phase == "Build" and not inRange
 		readyRow.Visible = readyButton.Visible
 		local readyWord = if ready then "UNREADY" else "READY"
 		local readyCount = `{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
@@ -1034,18 +1016,13 @@ function MatchHud.start()
 		if autoOn ~= shownAuto then
 			shownAuto = autoOn
 			autoCheck.set(autoOn)
-			touchAuto.set(autoOn)
 		end
-		for _, check in { autoCheck, touchAuto } do
-			check.button.Visible = not tutorial
-			check.button.Text = autoText
-		end
+		autoCheck.button.Visible = not tutorial
+		autoCheck.button.Text = autoText
 		-- Greyed out while the tutorial locks it.
 		local readyLive = TutorialRules.isLive(player:GetAttributes(), "Ready")
 		local readyColor = if not readyLive then COLOR.Off elseif ready then COLOR.Bad else COLOR.Good
 		Ui.paint(readyButton, readyColor, readyLive)
-		touchReady.Text = `{readyWord}\n{readyCount}`
-		Ui.paint(touchReady, readyColor, readyLive)
 
 		local fade = math.clamp((clock - bannerAt) / BANNER_TIME, 0, 1) ^ 3
 		banner.Visible = fade < 1

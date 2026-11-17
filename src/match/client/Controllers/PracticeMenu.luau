@@ -1,10 +1,11 @@
 --!strict
 -- The Practice Yard's lane menu (PracticeRules; phone-first), opened from the prompt this client puts on its own
 -- lane's post (its PracticeReset button; no one else sees it), as the shop stall's prompt is made (ShopStall).
--- Two tabs (user 2026-11-13: test counters to warded, armored and other packs). PRESETS: Config.PRACTICE.presets, one
--- tap each (a name and what it sends). BUILD: the enemy (None first, user 2026-11-15: nothing walks the lane and your
--- traps stay; then six tiles), then rows for how many at once (with an Elite
--- toggle), the armor set and the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
+-- Wide and short, to fit a phone sideways (2026-11-16: it ran off the screen). Two tabs (user 2026-11-13: test
+-- counters to warded, armored and other packs), with the check box and Reset lane right of them. PRESETS:
+-- Config.PRACTICE.presets, one tap each (a name and what it sends). BUILD: a row of enemies (None first, user
+-- 2026-11-15: nothing walks the lane and your traps stay), then how many at once (with an Elite toggle) beside the
+-- armor set, then the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
 -- over with it; what the lane sends now is lit. Pack sizes and presets that would put the server over
 -- Config.PRACTICE.maxEnemies are greyed out. Enemies your Codex hasn't found show as ??? (and presets of them), and
 -- can't be picked (the first kind always can). Under both tabs: an "Only you hit it" check box (off: anyone may hit
@@ -31,27 +32,31 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local COLOR = Ui.COLOR
 local MENU = "PracticeMenu"
 local PRACTICE = Config.PRACTICE
-local WIDTH = 520
+local WIDTH = 720
 local TAB_WIDTH = 140
 local COLUMNS = 3
--- Build: the None tile and the enemy tiles, KIND_COLUMNS a row, then a row each for the pack (and Elite), the armor
--- and the aura, a lead cell on the left.
-local KIND_COLUMNS = 4
+-- The header row right of the tabs: the check box, then Reset lane, clear of the close button.
+local CHECK_WIDTH = 196
+local RESET_WIDTH = 150
+local RESET_X = WIDTH - Ui.PAD - Ui.TOUCH - Ui.GAP - RESET_WIDTH
+local CHECK_X = RESET_X - Ui.GAP - CHECK_WIDTH
+-- Build: the None tile and the enemy tiles in a row, then the pack (and Elite) beside the armor, then the aura, each
+-- after a lead cell.
 local KINDS: { string } = { PracticeRules.NONE }
 table.move(PRACTICE.kinds, 1, #PRACTICE.kinds, 2, KINDS)
-local TILE = 88
-local NAME = 24
-local NONE_ICON = 48
-local LEAD = 64
-local KINDS_ROWS = math.ceil(#KINDS / KIND_COLUMNS)
-local ROWS_Y = Ui.TAB_HEADER + KINDS_ROWS * (TILE + Ui.GAP)
-local BUILD_END = ROWS_Y + 3 * (Ui.TOUCH + Ui.GAP)
+local TILE = 80
+local NAME = 22
+local NONE_ICON = 40
+local LEAD = 40
+local ROWS_Y = Ui.TAB_HEADER + TILE + Ui.GAP
+-- Where the pack's chips end and the armor's begin (armor names are longer: Helmet).
+local PACK_END = Ui.PAD + 300
+local BUILD_END = ROWS_Y + 2 * (Ui.TOUCH + Ui.GAP)
 -- Presets: a grid of buttons, each a name over what it sends.
 local PRESET = 64
 local PRESET_ROWS = math.ceil(#PRACTICE.presets / COLUMNS)
 local PRESETS_END = Ui.TAB_HEADER + PRESET_ROWS * (PRESET + Ui.GAP)
-local RESET_Y = math.max(BUILD_END, PRESETS_END) + Ui.PAD
-local HEIGHT = RESET_Y + Ui.TOUCH + Ui.PAD
+local HEIGHT = math.max(BUILD_END, PRESETS_END) - Ui.GAP + Ui.PAD
 -- The prompt's reach, and the menu closes once you are REACH from the post.
 local PROMPT_DISTANCE = 10
 local REACH = 16
@@ -150,14 +155,7 @@ function PracticeMenu.start()
 	for i, kind in KINDS do
 		local none = kind == PracticeRules.NONE
 		local button = Ui.button(pages.BUILD, if none then "None" else kind, "")
-		Ui.placeInRow(
-			button,
-			WIDTH,
-			(i - 1) % KIND_COLUMNS + 1,
-			KIND_COLUMNS,
-			Ui.TAB_HEADER + math.floor((i - 1) / KIND_COLUMNS) * (TILE + Ui.GAP),
-			TILE
-		)
+		Ui.placeInRow(button, WIDTH, i, #KINDS, Ui.TAB_HEADER, TILE)
 		local view: GuiObject
 		if none then
 			view = Icons.make(button, "None", NONE_ICON)
@@ -183,18 +181,25 @@ function PracticeMenu.start()
 		lock.Position = UDim2.new(0.5, 0, 0.5, -NAME / 2)
 		tiles[kind] = { button = button, name = name, lock = lock, view = view }
 	end
-	-- A row of chips at `y` after a lead cell (an icon, or a word where there is none).
-	local function row(y: number, lead: string, icon: Icons.Kind?, count: number): (number) -> TextButton
+	-- A row of chips at `y` from `from` to `to` after a lead cell (an icon, or a word where there is none).
+	local function row(
+		y: number,
+		lead: string,
+		icon: Icons.Kind?,
+		count: number,
+		from: number,
+		to: number
+	): (number) -> TextButton
 		if icon then
 			local frame = Icons.make(pages.BUILD, icon, 32)
-			frame.Position = UDim2.fromOffset(Ui.PAD + LEAD / 2, y + Ui.TOUCH / 2)
+			frame.Position = UDim2.fromOffset(from + LEAD / 2, y + Ui.TOUCH / 2)
 		else
 			local word = Ui.label(pages.BUILD, `Lead{lead}`, lead, "Small")
-			word.Position = UDim2.fromOffset(Ui.PAD, y)
+			word.Position = UDim2.fromOffset(from, y)
 			word.Size = UDim2.fromOffset(LEAD, Ui.TOUCH)
 		end
-		local left = Ui.PAD + LEAD + Ui.GAP
-		local width = (WIDTH - Ui.PAD - left - (count - 1) * Ui.GAP) / count
+		local left = from + LEAD + Ui.GAP
+		local width = (to - left - (count - 1) * Ui.GAP) / count
 		return function(at: number): TextButton
 			local chip = Ui.button(pages.BUILD, `{lead}{at}`, "", "Small")
 			chip.Position = UDim2.fromOffset(left + (at - 1) * (width + Ui.GAP), y)
@@ -202,7 +207,7 @@ function PracticeMenu.start()
 			return chip
 		end
 	end
-	local packChip = row(ROWS_Y, "Pack", nil, #PRACTICE.packs + 1)
+	local packChip = row(ROWS_Y, "Pack", nil, #PRACTICE.packs + 1, Ui.PAD, PACK_END)
 	local packButtons: { [number]: TextButton } = {}
 	for i, size in PRACTICE.packs do
 		local chip = packChip(i)
@@ -213,14 +218,14 @@ function PracticeMenu.start()
 	eliteButton.Text = ""
 	local eliteIcon = Icons.make(eliteButton, "Elite", 28)
 	eliteIcon.Position = UDim2.fromScale(0.5, 0.5)
-	local armorChip = row(ROWS_Y + Ui.TOUCH + Ui.GAP, "Armor", "Armor", #PRACTICE.armor)
+	local armorChip = row(ROWS_Y, "Armor", "Armor", #PRACTICE.armor, PACK_END + Ui.GAP, WIDTH - Ui.PAD)
 	local armorButtons: { TextButton } = {}
 	for i, set in PRACTICE.armor do
 		local chip = armorChip(i)
 		chip.Text = set.label
 		armorButtons[i] = chip
 	end
-	local auraChip = row(ROWS_Y + 2 * (Ui.TOUCH + Ui.GAP), "Aura", "Aura", #PRACTICE.auras)
+	local auraChip = row(ROWS_Y + Ui.TOUCH + Ui.GAP, "Aura", "Aura", #PRACTICE.auras, Ui.PAD, WIDTH - Ui.PAD)
 	local auraButtons: { [string]: TextButton } = {}
 	for i, aura in PRACTICE.auras do
 		local chip = auraChip(i)
@@ -228,13 +233,15 @@ function PracticeMenu.start()
 		auraButtons[aura] = chip
 	end
 
-	-- The bottom row, both tabs: a check box for whether only you may hit the lane's enemies (user 2026-11-13), and
-	-- Reset lane.
+	-- Right of the tabs, both tabs: a check box for whether only you may hit the lane's enemies (user 2026-11-13),
+	-- and Reset lane.
 	local privateCheck = Ui.check(menu, "Private", "Only you hit it", "Body")
 	local privateButton = privateCheck.button
-	Ui.placeInRow(privateButton, WIDTH, 1, 2, RESET_Y, Ui.TOUCH)
+	privateButton.Position = UDim2.fromOffset(CHECK_X, Ui.TAB_Y)
+	privateButton.Size = UDim2.fromOffset(CHECK_WIDTH, Ui.TOUCH)
 	local resetButton = Ui.button(menu, "Reset", "Reset lane", "Body")
-	Ui.placeInRow(resetButton, WIDTH, 2, 2, RESET_Y, Ui.TOUCH)
+	resetButton.Position = UDim2.fromOffset(RESET_X, Ui.TAB_Y)
+	resetButton.Size = UDim2.fromOffset(RESET_WIDTH, Ui.TOUCH)
 	Ui.paint(resetButton, COLOR.Bad)
 	gui.Parent = player:WaitForChild("PlayerGui")
 

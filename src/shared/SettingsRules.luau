@@ -12,6 +12,8 @@ export type Setting = {
 	default: string,
 	-- Only matters with a keyboard (hidden on touch-only screens).
 	keyboard: boolean?,
+	-- Test builds only (Config.TEST_BUILD; hidden in a release build).
+	test: boolean?,
 }
 
 local ON_OFF = { "On", "Off" }
@@ -30,6 +32,8 @@ SettingsRules.LIST = table.freeze({
 	{ id = "KeyHints", text = "Key hints", options = ON_OFF, default = "On", keyboard = true },
 	-- TipRules.SETTING.
 	{ id = "Tips", text = "Game tips", options = ON_OFF, default = "On" },
+	-- FpsReadout (user 2026-11-16: testers report phone performance with it).
+	{ id = "Fps", text = "FPS readout", options = { "Off", "On" }, default = "Off", test = true },
 } :: { Setting })
 
 -- Each UI Scale option's multiplier.

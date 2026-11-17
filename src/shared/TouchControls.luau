@@ -3,10 +3,16 @@
 -- Roblox's own jump button (movement stays Roblox's thumbstick and jump, the camera its drag):
 --   UpperSecond  UpperMain   UpperJump
 --   Second       Main  (jump)
+-- Compact (`setCompact`, for a trap bar too wide for the bottom row; phones, 2026-11-16) clears the bottom row's
+-- left column: Second goes above Main, UpperMain above that.
+--                UpperMain
+--   UpperSecond  Second      UpperJump
+--                Main  (jump)
 -- Each controller adds its own buttons to a slot (`add`) and shows, labels and handles them; buttons sharing a
 -- slot are never visible at once (Main: Attack or Place; Second: Turn or Aim; UpperSecond: Ready or Cancel;
--- UpperJump: Line; UpperMain: Emote). A button can move to another slot (`setSlot`); `leftEdge` says where they start, for panels
--- along the bottom to stay left of them. A pad (`addPad`) is a button that doesn't take the touch: holding it reports
+-- UpperJump: Line; UpperMain: Emote). A button can move to another slot (`setSlot`); `leftEdge` says where the
+-- bottom row starts and `upperEdge` the rows over it, for panels along the bottom to stay left of them (`edges`: the
+-- bottom row's start either way). A pad (`addPad`) is a button that doesn't take the touch: holding it reports
 -- `held`, and the same finger still turns the camera. `onTap` reports taps on the world (not on buttons). All of
 -- them hide while a menu is open (`setHidden`); menus have their own Close button.
 local Players = game:GetService("Players")
@@ -46,6 +52,7 @@ local padTouches: { [InputObject]: Pad } = {}
 local tapListeners: { (Vector2) -> () } = {}
 local touchLayout = false
 local hidden = false
+local compact = false
 
 local function inside(object: GuiObject, position: Vector2): boolean
 	local radius = object.AbsoluteSize.X / 2
@@ -61,8 +68,9 @@ local function releasePads()
 end
 
 -- Each slot's centre in `screen`, next to the jump button (or where Roblox would put it), and the big and small
--- buttons' sizes.
-local function geometry(screen: ScreenGui): ({ [Slot]: Vector2 }, number, number)
+-- buttons' sizes; `packed` for the compact layout.
+type Centers = { Main: Vector2, Second: Vector2, UpperSecond: Vector2, UpperJump: Vector2, UpperMain: Vector2 }
+local function geometry(screen: ScreenGui, packed: boolean): (Centers, number, number)
 	local origin, size = screen.AbsolutePosition, screen.AbsoluteSize
 	local touchGui = Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
 	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
@@ -76,22 +84,26 @@ local function geometry(screen: ScreenGui): ({ [Slot]: Vector2 }, number, number
 	local bottom = math.min(jumpAt.Y + jumpSize, size.Y - BOTTOM_PAD)
 	local mainX = jumpAt.X - gap - main / 2
 	local secondX = mainX - main / 2 - gap - small / 2
-	local centers: { [Slot]: Vector2 } = {
+	local centers: Centers = {
 		Main = Vector2.new(mainX, bottom - main / 2),
 		Second = Vector2.new(secondX, bottom - small / 2),
 		UpperSecond = Vector2.new(secondX, bottom - small - gap - small / 2),
 		UpperJump = Vector2.new(jumpAt.X + jumpSize / 2, jumpAt.Y - gap - small / 2),
 		UpperMain = Vector2.new(mainX, bottom - main - gap - small / 2),
 	}
+	if packed then
+		centers.Second = centers.UpperMain
+		centers.UpperMain = centers.UpperMain - Vector2.new(0, small + gap)
+	end
 	return centers, main, small
 end
 
 -- Places every item in its slot.
 local function layout(screen: ScreenGui)
-	local centers, main, small = geometry(screen)
+	local centers, main, small = geometry(screen, compact)
 	for _, item in items do
 		local across = if item.slot == "Main" then main else small
-		local center = centers[item.slot]
+		local center: Vector2 = (centers :: any)[item.slot]
 		item.object.Position = UDim2.fromOffset(center.X, center.Y)
 		item.object.Size = UDim2.fromOffset(across, across)
 	end
@@ -169,12 +181,61 @@ local function round(object: GuiObject, slot: Slot)
 	table.insert(items, { object = object, slot = slot })
 end
 
--- The x in screen pixels (in the safe area) where the touch controls' leftmost column starts.
-function TouchControls.leftEdge(): number
+-- The x in screen pixels (in the safe area) where the bottom row starts: in the usual layout (Second's column) and
+-- in the compact one (Main's).
+function TouchControls.edges(): (number, number)
 	local made = screen()
-	local centers, _, small = geometry(made)
-	local second: Slot = "Second"
-	return centers[second].X - small / 2
+	local centers, main, small = geometry(made, false)
+	return centers.Second.X - small / 2, centers.Main.X - main / 2
+end
+
+-- The bottom row's start now (`edges`).
+function TouchControls.leftEdge(): number
+	local usual, packed = TouchControls.edges()
+	return if compact then packed else usual
+end
+
+-- The x in screen pixels (in the safe area) where the buttons in the rows over the bottom one start, counting what
+-- hangs off them (MatchHud's Auto Ready over Ready).
+function TouchControls.upperEdge(): number
+	local made = screen()
+	local centers, _, small = geometry(made, compact)
+	local edge = centers.UpperSecond.X - small / 2
+	local origin = made.AbsolutePosition.X
+	for _, item in items do
+		if item.slot ~= "Main" and not (item.slot == "Second" and not compact) and item.object.Visible then
+			edge = math.min(edge, item.object.AbsolutePosition.X - origin)
+			for _, child in item.object:GetChildren() do
+				if child:IsA("GuiObject") and child.Visible then
+					edge = math.min(edge, child.AbsolutePosition.X - origin)
+				end
+			end
+		end
+	end
+	return edge
+end
+
+-- The x in screen pixels (in the safe area) where Roblox's thumbstick zone ends (a touch left of it moves), or nil
+-- when there's none; the bar stays right of it.
+function TouchControls.stickRight(): number?
+	local made = screen()
+	local touchGui = Players.LocalPlayer.PlayerGui:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	if not frame then
+		return nil
+	end
+	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame" } do
+		local stick = frame:FindFirstChild(name)
+		if stick and stick:IsA("GuiObject") and stick.Visible and stick.AbsoluteSize.X > 0 then
+			return stick.AbsolutePosition.X + stick.AbsoluteSize.X - made.AbsolutePosition.X
+		end
+	end
+	return nil
+end
+
+-- The compact layout (see the top) on or off.
+function TouchControls.setCompact(on: boolean)
+	compact = on
 end
 
 -- Hides every touch control (while a menu covers the screen) or shows them again on touch screens.

@@ -67,7 +67,8 @@ local function iconOf(reward: TumblePassRules.Reward): Icons.Kind
 	return "Cog"
 end
 
--- What `reward` gives besides Cogs, in words ("" for Cogs only).
+-- What `reward` gives besides Cogs, in words ("" for Cogs only): the first, then "+N" for the rest (2026-11-16: two
+-- names don't fit a card on a phone).
 local function itemsOf(reward: TumblePassRules.Reward): string
 	local words = {}
 	for _, id in reward.cosmetics do
@@ -77,7 +78,10 @@ local function itemsOf(reward: TumblePassRules.Reward): string
 	if reward.title then
 		table.insert(words, `{Config.TITLES[reward.title]} title`)
 	end
-	return table.concat(words, " · ")
+	if #words > 1 then
+		return `{words[1]} +{#words - 1}`
+	end
+	return words[1] or ""
 end
 
 -- Builds the menu (hidden) in `gui`.
