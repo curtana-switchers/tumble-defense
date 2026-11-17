@@ -232,7 +232,8 @@ local function fences(parent: Instance, plan: MapPlan.Plan)
 	fenceRun(f, x0, z0 + 4, x0 + 4, z1 - 4, FENCE, sideGap)
 	fenceRun(f, x1 - 4, z0 + 4, x1, z1 - 4, FENCE, sideGap)
 	-- Unseen walls from the fence's top up to FENCE_BLOCK, so no player jumps or gets knocked out of the map (user
-	-- 2026-11-10). They only collide: camera, build and hit rays pass through.
+	-- 2026-11-10). They only collide: camera, build and hit rays pass through. An approved exception to "no invisible
+	-- walls" (ROBLOX.md, Maps; user 2026-11-16).
 	for _, s in
 		{
 			{ x0, z1 - 4, x1, z1 },
