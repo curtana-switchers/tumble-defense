@@ -33,6 +33,8 @@ local SLIDE = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 Elevator.DEPTH = DEEP + 2 * T
 Elevator.HALF_WIDTH = IN_HALF + T
 Elevator.HEIGHT = TALL + T
+-- The top of the door head's trim over the doorway (a sign above the door goes between it and HEIGHT).
+Elevator.DOOR_TOP = DOOR_TALL + 0.6
 
 -- Builds a cabin into `parent` at `base`: its origin on the floor's top in the middle of the front face, looking
 -- into the cabin. Returns the pad (tag it for its teleport).

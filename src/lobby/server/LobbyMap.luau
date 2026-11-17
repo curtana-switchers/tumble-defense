@@ -14,7 +14,6 @@
 -- on a floor only touch it.
 local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Elevator = require(ReplicatedStorage.Shared.Elevator)
@@ -90,7 +89,7 @@ type Spoke = {
 	title: string,
 	icon: string?,
 	note: string?,
-	fill: "Range" | "Vip" | "Style" | "Practice" | "Challenges" | "Closed" | "Map",
+	fill: "Vip" | "Style" | "Practice" | "Challenges" | "Closed" | "Map",
 	-- The banner over its archway (LobbyWalls): cloth colour and icon (an Icons kind).
 	banner: { color: string, icon: string },
 }
@@ -147,13 +146,15 @@ local SPOKES: { Spoke } = {
 		banner = { color = "C8783A", icon = "Trophy" },
 	},
 	{ name = "Vip", angle = 225, title = "VIP LOUNGE", fill = "Vip", banner = { color = "C9A23A", icon = "Star" } },
+	-- Closed, free for later (user 2026-11-17: the Test Levels spoke until then; the Testing Range's pad left the
+	-- lobby, Studio reaches the range with Match.rbxl's TestRange switch).
 	{
-		name = "Range",
+		name = "Spare",
 		angle = 270,
-		title = "TEST LEVELS",
-		icon = "Trap",
-		fill = "Range",
-		banner = { color = "8A5AD7", icon = "Trap" },
+		title = "COMING SOON",
+		icon = "Lock",
+		fill = "Closed",
+		banner = { color = "6E7078", icon = "Lock" },
 	},
 	{
 		name = "Map1",
@@ -171,27 +172,9 @@ local model: Model
 -- The map spokes' banner, sign icon and colour, the same on all three (user 2026-11-06).
 local MAP_BANNER = { color = "3C5A8C", icon = "Map" }
 
--- Whether the Test Levels spoke shows the Testing Range's pad: for development (user 2026-11-13: new players found it
--- confusing), only in Studio and in a test build's private servers.
-local function rangeShown(): boolean
-	return RunService:IsStudio() or Config.TEST_BUILD and game.PrivateServerOwnerId ~= 0
-end
-
 -- Spoke `spec` as built: a map spoke ("Map1" to "Map3") opens with its pad slots (user 2026-11-06: all three,
--- empty slots locked), titled with its map group (EASY MAPS, MapRules.spokeGroup) under the map banner. The Test
--- Levels spoke with nothing to hold (no Range pad here, no test map) is closed.
+-- empty slots locked), titled with its map group (EASY MAPS, MapRules.spokeGroup) under the map banner.
 local function opened(spec: Spoke): Spoke
-	if spec.fill == "Range" and not rangeShown() and #MapRules.inSpoke("Range") == 0 then
-		return {
-			name = spec.name,
-			angle = spec.angle,
-			title = spec.title,
-			icon = "Lock",
-			note = "Coming soon",
-			fill = "Closed",
-			banner = { color = "6E7078", icon = "Lock" },
-		}
-	end
 	local group = MapRules.spokeGroup(spec.name)
 	if not group then
 		return spec
@@ -583,18 +566,29 @@ local function shutter(parent: Instance, frame: CFrame, floorTop: number, out: n
 	)
 end
 
--- The VIP lounge (0.8.16.0): the VIP pad in the left bay and the DJ booth facing it from the right (where the
--- front seats were), the VIP chest on the carpet before the Core statue, a seat either side behind it.
+-- The VIP lounge (0.8.16.0; layout user 2026-11-15: everything out of the way): the VIP pad against the left wall
+-- by its near window (a map pad slot's spot and signs), the DJ booth's back against the right wall between its
+-- windows, facing the pad, a seat either side by the far windows, the VIP chest in the far right corner beside the
+-- Core statue.
 local function vipLounge(parent: Instance, frame: CFrame)
-	queuePad(parent, frame, "Vip", Color3.fromRGB(226, 184, 74), -BAY, 82)
+	queuePad(parent, frame, "Vip", Color3.fromRGB(226, 184, 74), -SLOT_SIDE, WINDOW_OUT[1], nil, true)
+	-- The booth's deck reaches 1.4 behind its middle: 0.3 clear of the wall's inner face. Its speaker towers (5.3
+	-- each way along the wall) clear the near window's edge and the seat.
+	local wallFace = HALF - WALL / 2
 	LobbyVip.djBooth(
 		parent,
-		CFrame.lookAlong(at(frame, BAY + 1, SPOKE_FLOOR - 0.05, 82).Position, frame:VectorToWorldSpace(-Vector3.xAxis)),
+		CFrame.lookAlong(
+			at(frame, wallFace - 1.7, SPOKE_FLOOR - 0.05, 88.5).Position,
+			frame:VectorToWorldSpace(-Vector3.xAxis)
+		),
 		HEIGHT
 	)
 	LobbyVip.chest(
 		parent,
-		CFrame.lookAlong(at(frame, 0, SPOKE_FLOOR + 0.1, 95).Position, frame:VectorToWorldSpace(Vector3.zAxis)),
+		CFrame.lookAlong(
+			at(frame, wallFace - 4.5, SPOKE_FLOOR + 0.1, 110.5).Position,
+			frame:VectorToWorldSpace(Vector3.new(-0.5, 0, 1))
+		),
 		"Vip"
 	)
 	part(
@@ -605,7 +599,7 @@ local function vipLounge(parent: Instance, frame: CFrame)
 		CARPET
 	)
 	for _, side in { -1, 1 } do
-		for _, out in { 98 } do
+		for _, out in { 101 } do
 			-- Seats face the carpet; their backs stand off the wall (inside face at HALF - 1).
 			local seatFrame = at(frame, side * (HALF - 3.5), 0, out) * CFrame.Angles(0, side * math.pi / 2, 0)
 			local seat =
@@ -647,7 +641,8 @@ end
 
 -- The Practice Yard's elevator (DESIGN: Practice Yard; user 2026-11-13, in place of a stairwell): a cabin against
 -- the spoke's end wall (Elevator), its pad flush with the floor (PracticePad: PracticeDoor sends whoever touches it
--- to a Practice Yard server), the sign over it on the end wall and a lantern either side.
+-- to a Practice Yard server), the sign on the cabin's front just over its door (user 2026-11-15: on the end wall
+-- above the cabin it was too high to read) and a lantern either side.
 local ELEVATOR_STYLE: Elevator.Style = {
 	wall = WALL_LOOK,
 	trim = BRASS,
@@ -662,8 +657,10 @@ local function practiceElevator(parent: Instance, frame: CFrame, back: number)
 	signBoard(
 		parent,
 		"PracticeSign",
-		at(frame, 0, SPOKE_FLOOR + Elevator.HEIGHT + 2.5, back - 0.3) * CFrame.Angles(0, math.pi, 0),
-		Vector3.new(8, 2.6, 0.4),
+		-- Between the door head and the roof, its back 0.05 off the cabin's front face.
+		at(frame, 0, SPOKE_FLOOR + (Elevator.DOOR_TOP + Elevator.HEIGHT) / 2, back - Elevator.DEPTH - 0.25)
+			* CFrame.Angles(0, math.pi, 0),
+		Vector3.new(11, 2.6, 0.4),
 		"PRACTICE YARD",
 		"Trap",
 		"Step in to go"
@@ -777,16 +774,7 @@ local function spoke(spec: Spoke)
 		sign:SetAttribute("Note", spec.note)
 	end
 
-	if spec.fill == "Range" then
-		-- The test levels: the Testing Range in the left bay (rangeShown), a test map (MapRules "Range", none since
-		-- Tinker's Keep became an easy map in 0.9.42.0) in the right.
-		if rangeShown() then
-			queuePad(wing, frame, "Range", Color3.fromRGB(138, 90, 215), -BAY)
-		end
-		for _, info in MapRules.inSpoke("Range") do
-			queuePad(wing, frame, "Survival", Color3.fromHex(info.color), BAY, nil, info.id)
-		end
-	elseif spec.fill == "Map" then
+	if spec.fill == "Map" then
 		-- An open map spoke: its group's maps' pads in its slots, in unlock order, the rest locked.
 		local maps = MapRules.inSpoke(spec.name)
 		for slot = 1, Config.MAP_PADS do

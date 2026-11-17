@@ -40,18 +40,10 @@ function MapRules.spokeGroup(spoke: string): Types.MapGroup?
 end
 
 -- The maps whose pads stand in lobby spoke `spoke`, in slot order: a map spoke holds its group's maps
--- (MapRules.spokeGroup), up to MAP_PADS in campaign order (its slots past them are empty); "Range" holds the test
--- maps.
+-- (MapRules.spokeGroup), up to MAP_PADS in campaign order (its slots past them are empty). Test maps have no pad
+-- (the Test Levels spoke closed in 0.10.1.0).
 function MapRules.inSpoke(spoke: string): { Types.MapInfo }
 	local found = {}
-	if spoke == "Range" then
-		for _, info in Config.SURVIVAL_MAPS do
-			if info.test then
-				table.insert(found, info)
-			end
-		end
-		return found
-	end
 	local group = MapRules.spokeGroup(spoke)
 	for _, info in MapRules.campaign() do
 		if #found < Config.MAP_PADS and info.group == group then
