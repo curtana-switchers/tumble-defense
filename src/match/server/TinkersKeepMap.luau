@@ -6,10 +6,10 @@
 -- sends the lane the long way: down the Ledge along the island's west edge (the drop beside it is the pit: enemies
 -- fall into the clouds), through the Ledge gate, east through the roofed Hall (the kill box: ceiling and wall grids,
 -- boss-sized) and north into the mouth. The Core yard holds the Core, the shop and the players' spawn; the Tinker's
--- workshop and garden (players only) are north of it, through a gap in the yard's wall. The walls round the Fork and
--- the Core yard's north side are 3 cells high (0.9.42.0, were 1), so 2x2 wall traps fit them (rows 1-2) beside
--- floor traps; the yard's east and south edges are a railing on a ledge (0.9.49.0, user 2026-11-16: the walls hid
--- the view), which knocked enemies bounce off and players can hop.
+-- workshop and garden (players only) are north of it, through a gate in the yard's railing. The walls round the Fork
+-- are 3 cells high (0.9.42.0, were 1), so 2x2 wall traps fit them (rows 1-2) beside floor traps; the yard's edges are
+-- a railing on a ledge (0.9.49.0 east and south, 0.9.49.1 north; user 2026-11-16: the walls hid the view), which
+-- knocked enemies bounce off and players can hop.
 -- No invisible walls (ROBLOX.md, Maps; user 2026-11-16): players may jump off any edge (PlayerService downs a fall),
 -- and every edge enemies walk has a Tumble Pit past it, so knocks carry them off into the clouds.
 -- Look (0.9.49.0): craggy rock under a ragged rim, strata and grassy overhangs on the cliffs, propellers on brass
@@ -117,7 +117,7 @@ local ROWS = {
 	"kkkkkbbbbggggggggggggLqqqqwwwwwwqqqq", -- 4
 	"kkkkk....ggggggggggggLqqqqwwwwwwqqqq", -- 5
 	"~~~~~~~~~gggg####dddd####qqqqqqqqqqq", -- 6
-	"~~~~~~~~~gggg####dddd####LLLqqLLLLLL", -- 7
+	"~~~~~~~~~gggg####dddd####fffqqffffff", -- 7
 	"~~~~~~~~~gggg####dddd####yyyyyyyyyyf", -- 8
 	"~~~~~~~~~gggg####dddd####yyyyyyyyyyf", -- 9
 	"~~~~~~~~~gggg####dddd####yyyyyyyyyyf", -- 10
@@ -168,8 +168,7 @@ local CLIFF_FACES: { CliffFace } = {
 	{ along = "X", v = -24, out = 1, u0 = -4, u1 = 12, lip = true }, -- over the mouth
 	{ along = "Z", v = 12, out = 1, u0 = -32, u1 = -24, lip = true }, -- by the Hall's exit
 	{ along = "Z", v = 12, out = -1, u0 = -8, u1 = 32, lip = true }, -- east cliff over the gorge
-	{ along = "Z", v = 28, out = 1, u0 = -8, u1 = 24, lip = true }, -- east cliff over the yard
-	{ along = "Z", v = 28, out = 1, u0 = 28, u1 = 32, lip = true }, -- east cliff over the garden
+	{ along = "Z", v = 28, out = 1, u0 = -8, u1 = 32, lip = true }, -- east cliff over the yard and garden
 	{ along = "X", v = 32, out = 1, u0 = 16, u1 = 28, lip = true }, -- east cliff over the garden
 	{ along = "X", v = -8, out = -1, u0 = 12, u1 = 28, lip = true }, -- east cliff over the yard
 }
@@ -978,8 +977,6 @@ local function dressWalls(parent: Instance)
 		{
 			{ 9, 0, 21, 0, 0, 1 },
 			{ 21, 1, 21, 5, 1, 0 },
-			{ 25, 7, 27, 7, 0, 1 },
-			{ 30, 7, 35, 7, 0, 1 },
 		}
 	do
 		local x0, z0, x1, z1 = rect(run[1], run[2], run[3], run[4])
@@ -1002,7 +999,7 @@ local function dressWalls(parent: Instance)
 		ball(f, "PipeEnd", a, Vector3.one * 0.9, MapKit.IRON)
 		ball(f, "PipeEnd", b, Vector3.one * 0.9, MapKit.IRON)
 	end
-	for _, cell in { { 12, 0 }, { 18, 0 }, { 26, 7 }, { 34, 7 } } do
+	for _, cell in { { 12, 0 }, { 18, 0 } } do
 		local x, z = middle(cell[1], cell[2])
 		lanternPost(parent, x, LOW_WALL + 1, z, 2)
 	end
@@ -1126,12 +1123,13 @@ local function dressCliffTops(parent: Instance, rng: Random)
 	end
 end
 
--- The railing round the yard's east and south edges: stone posts with a brass top rail and an iron mid rail, all
--- solid (players can hop it; knocked enemies bounce off the ledge's edge right behind it), standing in the ledge
--- clear of the yard's cells (FlowField closes cells a solid part overlaps). Lanterns on four posts.
+-- The railing round the yard's east, south and north edges: stone posts with a brass top rail and an iron mid rail,
+-- all solid (players can hop it; knocked enemies bounce off the ledge's edge right behind it), standing in the ledge
+-- clear of the yard's cells (FlowField closes cells a solid part overlaps). The north side leaves the garden's gate
+-- open (cols 28-29), a lantern on each gate post; lanterns on four more posts.
 local function dressFence(parent: Instance)
 	local f = folder(parent, "YardFence")
-	local x, z = WEST + 35 * CELL + 0.8, NORTH - 27 * CELL - 0.8
+	local x, z, n = WEST + 35 * CELL + 0.8, NORTH - 27 * CELL - 0.8, NORTH - 8 * CELL + 0.8
 	local function line(a: Vector3, b: Vector3, lamps: { number }, last: boolean)
 		local steps = math.round((b - a).Magnitude / 4)
 		for k = 0, if last then steps else steps - 1 do
@@ -1149,9 +1147,12 @@ local function dressFence(parent: Instance)
 			r.CanCollide = true
 		end
 	end
-	-- East: from the north wall's face to the corner; south: from the Hall's east wall to the corner.
-	line(Vector3.new(x, 0, NORTH - 8 * CELL - 0.6), Vector3.new(x, 0, z), { 5, 13 }, true)
+	-- East: corner to corner; south: from the Hall's east wall to the corner; north: from the east cliff to the
+	-- gate, and from the gate to the corner.
+	line(Vector3.new(x, 0, n), Vector3.new(x, 0, z), { 5, 13 }, true)
 	line(Vector3.new(WEST + 26 * CELL + 0.6, 0, z), Vector3.new(x, 0, z), { 2, 7 }, false)
+	line(Vector3.new(WEST + 25 * CELL + 0.6, 0, n), Vector3.new(WEST + 28 * CELL - 0.6, 0, n), { 3 }, true)
+	line(Vector3.new(WEST + 30 * CELL + 0.6, 0, n), Vector3.new(x, 0, n), { 0 }, false)
 end
 
 local function build(model: Model)
