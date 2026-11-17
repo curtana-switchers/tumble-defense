@@ -231,7 +231,7 @@ function RouteService.start(arena: Instance)
 	-- A spawn off the walk grid or walled in is a map bug: without routes no enemy could spawn. The first routes are
 	-- worked out at once, so they're there before any enemy.
 	assert(rebuild(), `[RouteService] {arena.Name}: some EnemySpawn has no way to the Core`)
-	MapService.addPortals(arena, airRoutes)
+	MapService.addPortals(arena, airRoutes, grid)
 
 	if RunService:IsStudio() then
 		local debugCost = Instance.new("BindableEvent")

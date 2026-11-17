@@ -86,33 +86,83 @@ local function reach(map: Instance, from: Vector3, way: Vector3, limit: number):
 	return limit
 end
 
+local AXES = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
+-- How many cells past which a portal counts as backed onto a wall, and how many open cells it needs in front.
+local WALL_CELLS = 2
+local FRONT_CELLS = 2
+-- Studs along a route its heading is taken at: routes cut corners, so the first point can lie off the lane's way.
+local HEADING_AT = 12
+
+-- Open walk cells in a row from `from`'s cell along `way` (a unit axis), up to 40.
+local function openRun(grid: FlowField.Grid, from: Vector3, way: Vector3): number
+	local count = 0
+	for k = 1, 40 do
+		local i = FlowField.cellAt(grid, from + way * grid.cell * k)
+		if not (i and grid.open[i]) then
+			break
+		end
+		count += 1
+	end
+	return count
+end
+
+-- The flat point `distance` studs along `points`.
+local function pointAlong(points: { Vector3 }, distance: number): Vector3
+	local left = distance
+	for k = 2, #points do
+		local flat = Vector3.new(points[k].X - points[k - 1].X, 0, points[k].Z - points[k - 1].Z)
+		if flat.Magnitude >= left then
+			return Vector3.new(points[k - 1].X, 0, points[k - 1].Z) + flat.Unit * left
+		end
+		left -= flat.Magnitude
+	end
+	local last = points[#points]
+	return Vector3.new(last.X, 0, last.Z)
+end
+
+-- The axis portal `index` at ground point `at` faces (user 2026-11-16: some faced a wall). With a wall close behind it
+-- on some axis (open lane ahead), only such axes count; of those, the one nearest the way its routes head.
+local function portalWay(grid: FlowField.Grid, routes: { FlowField.Route }, index: number, at: Vector3): Vector3?
+	local heading = Vector3.zero
+	for _, route in routes do
+		if route.spawn == index then
+			local offset = pointAlong(route.points, HEADING_AT) - Vector3.new(at.X, 0, at.Z)
+			if offset.Magnitude > 0 then
+				heading += offset.Unit
+			end
+		end
+	end
+	if heading.Magnitude == 0 then
+		return nil
+	end
+	local from = at + Vector3.new(0, 1, 0)
+	local function backed(way: Vector3): boolean
+		return openRun(grid, from, -way) <= WALL_CELLS and openRun(grid, from, way) >= FRONT_CELLS
+	end
+	local walled = false
+	for _, way in AXES do
+		walled = walled or backed(way)
+	end
+	local best: Vector3?, bestScore = nil, -math.huge
+	for _, way in AXES do
+		if (not walled or backed(way)) and heading:Dot(way) > bestScore then
+			best, bestScore = way, heading:Dot(way)
+		end
+	end
+	return best
+end
+
 -- An EnemyPortal marker (PortalRules) for every EnemySpawn but the Practice Yard's still dummies (Still) and any marked
--- NoPortal: PortalRules.BACK behind its ground point, facing the way its first route leaves (`routes`, FlowField; the
--- nearest axis), as
--- tall and wide as the space there allows. Clients draw it (Components.EnemyPortal).
-function MapService.addPortals(map: Instance, routes: { FlowField.Route })
+-- NoPortal: PortalRules.BACK behind its ground point, facing along a map axis (portalWay: backed onto the nearest wall,
+-- toward where `routes` head; FlowField, `grid` the walk grid), as tall and wide as the space there allows. Clients draw
+-- it (Components.EnemyPortal).
+function MapService.addPortals(map: Instance, routes: { FlowField.Route }, grid: FlowField.Grid)
 	for index, marker in MapService.getSpawnMarkers(map) do
 		if marker:GetAttribute("Still") or marker:GetAttribute("NoPortal") then
 			continue
 		end
 		local at = ground(marker)
-		local way: Vector3? = nil
-		for _, route in routes do
-			if route.spawn ~= index then
-				continue
-			end
-			for _, point in route.points do
-				local flat = Vector3.new(point.X - at.X, 0, point.Z - at.Z)
-				-- Along the nearest axis: gates face along the map's grid and a route may bend away at once.
-				if flat.Magnitude >= 4 then
-					way = if math.abs(flat.X) >= math.abs(flat.Z)
-						then Vector3.new(math.sign(flat.X), 0, 0)
-						else Vector3.new(0, 0, math.sign(flat.Z))
-					break
-				end
-			end
-			break
-		end
+		local way = portalWay(grid, routes, index, at)
 		if not way then
 			continue
 		end
