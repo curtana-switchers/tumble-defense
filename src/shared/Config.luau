@@ -8,6 +8,8 @@ local Config = {}
 Config.REMOTE_RATE_LIMIT_DEFAULT = { perSecond = 5, burst = 10 } :: Types.RateLimit
 Config.REMOTE_RATE_LIMITS = {
 	RequestTestTool = { perSecond = 2, burst = 4 },
+	-- About one a minute, 3 at once (BugReportRules caps them a day too).
+	RequestBugReport = { perSecond = 1 / 60, burst = 3 },
 	RequestSetReady = { perSecond = 2, burst = 4 },
 	RequestSetAutoReady = { perSecond = 2, burst = 4 },
 	RequestEquipWeapon = { perSecond = 2, burst = 4 },

@@ -4,10 +4,11 @@
 -- ones outside test builds),
 -- each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is short. The
 -- build's version sits in the menu's top left. In a test build, testers get the TEST BUILD tools at the bottom
--- (TestPanel).
+-- (TestPanel). Under the settings, Report a bug swaps the list for the report view (BugReportView).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BugReportView = require(ReplicatedStorage.Shared.BugReportView)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
@@ -33,6 +34,16 @@ local ORDER = 16
 local SettingsMenu = {}
 
 local menu: Frame? = nil
+local report: BugReportView.View? = nil
+local listFrame: ScrollingFrame? = nil
+
+-- Back to the settings list from the report view.
+local function showList()
+	if report and listFrame then
+		report.setOpen(false)
+		listFrame.Visible = true
+	end
+end
 
 -- Shows or hides the menu.
 function SettingsMenu.setOpen(open: boolean)
@@ -41,6 +52,9 @@ function SettingsMenu.setOpen(open: boolean)
 			Sounds.menu(open)
 		end
 		menu.Visible = open
+		if not open then
+			showList()
+		end
 	end
 end
 
@@ -67,6 +81,7 @@ function SettingsMenu.start()
 	version.TextColor3 = COLOR.Brass
 
 	local list = Ui.scroller(panel, "List")
+	listFrame = list
 	list.Position = UDim2.fromOffset(Ui.PAD - EDGE, LIST_Y - EDGE)
 
 	type Row = { frame: Frame, setting: SettingsRules.Setting }
@@ -102,6 +117,18 @@ function SettingsMenu.start()
 		table.insert(rows, { frame = frame, setting = setting })
 	end
 
+	-- Report a bug: a full-width button under the settings.
+	local reportButton = Ui.button(list, "ReportBug", "Report a bug", "Body")
+	reportButton.Size = UDim2.new(1, -Ui.PAD - EDGE, 0, Ui.TOUCH)
+	Ui.paint(reportButton, COLOR.Blue)
+	local view = BugReportView.build(panel, WIDTH, showList)
+	view.frame.Position = UDim2.fromOffset(0, LIST_Y)
+	report = view
+	reportButton.Activated:Connect(function()
+		list.Visible = false
+		view.setOpen(true)
+	end)
+
 	local height = LoadoutMenu.SIZE.Y
 	local layout: () -> ()
 	local tests = TestPanel.section(list, function()
@@ -119,6 +146,8 @@ function SettingsMenu.start()
 				shown += 1
 			end
 		end
+		reportButton.Position = UDim2.fromOffset(EDGE, EDGE + shown * ROW)
+		shown += 1
 		local full = shown * ROW - Ui.GAP + 2 * EDGE
 		if tests.Visible then
 			tests.Position = UDim2.fromOffset(EDGE, full - EDGE)
@@ -126,6 +155,7 @@ function SettingsMenu.start()
 		end
 		list.Size = UDim2.fromOffset(WIDTH - Ui.PAD, math.max(ROW, height - (LIST_Y - EDGE) - Ui.PAD))
 		list.CanvasSize = UDim2.fromOffset(0, full)
+		view.setHeight(math.max(3 * ROW, height - LIST_Y - Ui.PAD))
 	end
 	Ui.onLayout(layout)
 	-- Over the HUD at the shop's size, over a backdrop.

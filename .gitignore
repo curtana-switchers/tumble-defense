@@ -18,3 +18,6 @@ screenshot references/
 # Music sources and the stems made from them (large; Roblox holds the uploads, docs/music.md lists them)
 assets/ai music/
 assets/music/
+
+# Open Cloud API key for scripts/bug-reports.ps1
+scripts/.opencloud-key

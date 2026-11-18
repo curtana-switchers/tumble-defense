@@ -151,6 +151,9 @@ Remotes.NAMES = table.freeze({
 	"RequestEmote",
 	-- (settingId, option) Lobby or match: change one of your settings (SettingsRules.valid); saved in the profile.
 	"RequestSetSetting",
+	-- (kind, text, input, screenWidth, screenHeight, clientErrors) Either place: a Settings bug report
+	-- (BugReportRules; Common.BugReports). The server answers on the same remote: (true) or (false, reason).
+	"RequestBugReport",
 	-- () Match: the server answers on the same remote with the match stats (StatsRules.Snapshot).
 	"RequestStats",
 	-- () The server answers on the same remote with the player's saved stats (LeaderboardRules.Saved): lifetime
