@@ -1,5 +1,5 @@
 --!strict
--- Client only, both places: the emote wheel (phone-first). [H] or the round Emote touch button (TouchControls
+-- Client only, both places: the emote wheel (phone-first). The Emotes key (Keys.luau) or the round Emote touch button (TouchControls
 -- slot UpperMain) opens a ring of every emote (Config.EMOTES, the Emote icon over each name) around a Close button
 -- in the middle of the screen; tapping beside the wheel closes it too. An owned one plays it (RequestEmote) and
 -- closes the wheel; one not owned is dimmed under a lock and goes to `onLocked` (the lobby opens the Shop on its
@@ -7,7 +7,7 @@
 -- placing, the end screen) or the player is down. While open it counts as a menu for the camera
 -- (CameraController.setMenuOpen "Emotes": the cursor is free). The emote stops when the player attacks or jumps
 -- out of a looping one (WeaponAnimator); the player's own client then tells the server (""). Roblox's own emotes menu is turned
--- off (its catalog emotes would fight these poses). With a keyboard, "[H] Emotes" shows while the wheel can open
+-- off (its catalog emotes would fight these poses). With a keyboard, "[.] Emotes" shows while the wheel can open
 -- (`keyHint`). With Config.EMOTES_ON off, `start` only turns Roblox's emotes menu off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +20,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local EmoteMoves = require(ReplicatedStorage.Shared.EmoteMoves)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TouchControls = require(ReplicatedStorage.Shared.TouchControls)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -43,14 +44,14 @@ export type Options = {
 	blocked: () -> boolean,
 	-- Called with a CosmeticId not owned that was tapped (the lobby opens the Shop); nil toasts instead.
 	onLocked: ((id: string) -> ())?,
-	-- True draws the keyboard hint ("[H] Emotes", `keyHint`) in the bottom right corner (the lobby); the match lists
+	-- True draws the keyboard hint ("[.] Emotes", `keyHint`) in the bottom right corner (the lobby); the match lists
 	-- it with its other keys instead (MatchHud).
 	drawKeyHint: boolean?,
 }
 
 local EmoteWheel = {}
 
-EmoteWheel.KEY = Enum.KeyCode.H
+EmoteWheel.KEY = Keys.code("Emotes")
 
 local open = false
 local started = false
@@ -60,9 +61,9 @@ function EmoteWheel.isOpen(): boolean
 	return open
 end
 
--- "[H] Emotes" while the wheel can open with a keyboard (key hints on), else nil.
+-- "[.] Emotes" while the wheel can open with a keyboard (key hints on), else nil.
 function EmoteWheel.keyHint(): string?
-	local key = Ui.key(EmoteWheel.KEY.Name)
+	local key = Ui.key(Keys.labelOf(EmoteWheel.KEY))
 	return if usable and key ~= "" then `{key}Emotes` else nil
 end
 

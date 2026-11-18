@@ -15,6 +15,7 @@ local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local EmoteWheel = require(ReplicatedStorage.Shared.EmoteWheel)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TitleLook = require(ReplicatedStorage.Shared.TitleLook)
@@ -270,7 +271,7 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 			local owned = CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
 			local slot = CosmeticRules.slotOf(id)
 			if cosmetic.emote and table.find(owned, id) then
-				Ui.toast(Ui.hint(`{cosmetic.name} · On your emote wheel · [{EmoteWheel.KEY.Name}] opens it`))
+				Ui.toast(Ui.hint(`{cosmetic.name} · On your emote wheel · [{Keys.labelOf(EmoteWheel.KEY)}] opens it`))
 				return
 			elseif not slot and not cosmetic.emote then
 				return

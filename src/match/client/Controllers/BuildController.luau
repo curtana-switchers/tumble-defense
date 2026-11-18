@@ -57,6 +57,7 @@
 -- over it on tall ones. Roblox's player list is off (Tab shows the match stats).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
@@ -73,6 +74,7 @@ local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local LoadoutSwap = require(ReplicatedStorage.Shared.LoadoutSwap)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
@@ -133,29 +135,23 @@ local RAY_LENGTH = 300
 local TICK_GAP = 0.05
 -- Seconds a placed defense's parts may take to arrive before its place sound is skipped.
 local PLACE_SOUND_WAIT = 1
-local MENU_KEY = Enum.KeyCode.C
-local ROTATE_KEY = Enum.KeyCode.R
-local CANCEL_KEY = Enum.KeyCode.Q
-local SELL_KEY = Enum.KeyCode.X
-local UPGRADE_KEY = Enum.KeyCode.T
+-- Keys (Keys.luau): the build menu, turn (Shift turns back), drop, sell, upgrade.
+local MENU_KEY = Keys.code("Build")
+local ROTATE_KEY = Keys.code("Turn")
+local CANCEL_KEY = Keys.code("Cancel")
+local SELL_KEY = Keys.code("Sell")
+local UPGRADE_KEY = Keys.code("Upgrade")
 -- The same key: it turns while a defense is picked and repairs otherwise.
-local REPAIR_KEY = ROTATE_KEY
+local REPAIR_KEY = Keys.code("Repair")
 -- One per defense that is always in the loadout, in menu order.
-local ALWAYS_KEYS = { Enum.KeyCode.G }
-local NUMBER_KEYS = {
-	Enum.KeyCode.One,
-	Enum.KeyCode.Two,
-	Enum.KeyCode.Three,
-	Enum.KeyCode.Four,
-	Enum.KeyCode.Five,
-	Enum.KeyCode.Six,
-}
+local ALWAYS_KEYS = { Keys.code("Barricade") }
+local NUMBER_KEYS = Keys.SLOTS
 assert(#NUMBER_KEYS >= Config.LOADOUT_SLOTS, "BuildController needs a number key per loadout slot")
--- One per tray slot (ShopRules.trayAttr), after the trap slots' keys (shown as their numbers).
-local TRAY_KEYS = { Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine, Enum.KeyCode.Zero }
+-- One per tray slot (ShopRules.trayAttr), after the trap slots' keys.
+local TRAY_KEYS = Keys.TRAY
 assert(#TRAY_KEYS >= Config.TRAY_SLOTS, "BuildController needs a key per tray slot")
--- Deploys and folds the tray (B for bag; the lobby's B is its Shop).
-local TRAY_TOGGLE_KEY = Enum.KeyCode.B
+-- Deploys and folds the tray.
+local TRAY_TOGGLE_KEY = Keys.code("Tray")
 local TRAY_WIDTH = 2 * Ui.PAD + Config.TRAY_SLOTS * SLOT + (Config.TRAY_SLOTS - 1) * SLOT_GAP
 local TOGGLE_WIDTH = 2 * Ui.PAD + SLOT
 -- The least the bar shrinks to on a phone too small for it beside the touch controls (its tiles stay over 44 points).
@@ -1387,7 +1383,7 @@ function BuildController.start()
 				table.insert(rows, { icon = "Repair", text = "free", color = COLOR.Health })
 			end
 			cardNext.set(rows)
-			upgradeWords.Text = `{Ui.key(UPGRADE_KEY.Name)}Upgrade`
+			upgradeWords.Text = `{Ui.key(Keys.labelOf(UPGRADE_KEY))}Upgrade`
 			upgradePrice.set("Coin", tostring(nextTier.cost))
 		else
 			cardNext.set({ { text = if upgradable then "Fully upgraded" else "No upgrades" } })
@@ -1403,7 +1399,7 @@ function BuildController.start()
 		local mayRepair = hp < maxHp and not repairing
 		repairWords.Text = if repairing
 			then "Repairing…"
-			elseif mayRepair then `{Ui.key(REPAIR_KEY.Name)}Repair`
+			elseif mayRepair then `{Ui.key(Keys.labelOf(REPAIR_KEY))}Repair`
 			else "Not damaged"
 		repairPrice.set("Coin", tostring(repairCost))
 		repairPrice.frame.Visible = mayRepair
@@ -1416,8 +1412,8 @@ function BuildController.start()
 		local owner = if own then nil else Players:GetPlayerByUserId(defense:GetAttribute(ATTR.Owner) :: number)
 		sellWords.Text = if owner
 			then `{owner.DisplayName}'s`
-			elseif fresh then `{Ui.key(SELL_KEY.Name)}Sell (full)`
-			else `{Ui.key(SELL_KEY.Name)}Sell`
+			elseif fresh then `{Ui.key(Keys.labelOf(SELL_KEY))}Sell (full)`
+			else `{Ui.key(Keys.labelOf(SELL_KEY))}Sell`
 		local shares, rest =
 			BuildRules.refundShares(refund, spent, BuildRules.decodePaid(defense:GetAttribute(ATTR.Paid)))
 		-- Yours of a sale: all but teammates' shares if you sell it, your share if a teammate does.
@@ -1967,10 +1963,10 @@ function BuildController.start()
 		laneTiles.Parent = if selected then workspace else nil
 		local hint = if Ui.touchOnly()
 			then "Pick a defense · tap one you placed to manage it"
-			elseif
-				cursor
-			then `Click a placed trap to manage · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
-			else `Pick a defense · [1-{Config.LOADOUT_SLOTS}] · [{MENU_KEY.Name}] loadout`
+			elseif cursor then `Click a placed trap to manage · [1-{Config.LOADOUT_SLOTS}] · [{Keys.labelOf(
+				MENU_KEY
+			)}] loadout`
+			else `Pick a defense · [1-{Config.LOADOUT_SLOTS}] · [{Keys.labelOf(MENU_KEY)}] loadout`
 		if selected then
 			hint = updatePreview(selected, ray, character, if root and root:IsA("BasePart") then root else nil)
 			zoneShown = zonePart.Parent ~= nil
@@ -1991,8 +1987,10 @@ function BuildController.start()
 				if hovered then
 					local sweep = if player:GetAttribute(ATTR.HoldManage) == true then " · hold to sweep" else ""
 					hint = if mine(hovered)
-						then `[{UPGRADE_KEY.Name}] upgrade · [{REPAIR_KEY.Name}] repair · [{SELL_KEY.Name}] sell{sweep}`
-						else `[{UPGRADE_KEY.Name}] upgrade · [{REPAIR_KEY.Name}] repair{sweep}`
+						then `[{Keys.labelOf(UPGRADE_KEY)}] upgrade · [{Keys.labelOf(REPAIR_KEY)}] repair · [{Keys.labelOf(
+							SELL_KEY
+						)}] sell{sweep}`
+						else `[{Keys.labelOf(UPGRADE_KEY)}] upgrade · [{Keys.labelOf(REPAIR_KEY)}] repair{sweep}`
 					showCard(hovered, coins)
 					local zone = DefenseRules.readZone(hovered:GetAttributes())
 					if zone then
@@ -2020,6 +2018,12 @@ function BuildController.start()
 		local covered = CameraController.isAnyMenuOpen()
 		panel.Visible = building and (stacked or not managing) and not covered
 		card.Visible = managing and not covered
+		-- Upgrade and the prompts (the shop stall, the Practice lanes) share E: while a card is up on a keyboard, E
+		-- upgrades and the prompts step aside.
+		local promptsOn = not card.Visible or Ui.touchOnly()
+		if ProximityPromptService.Enabled ~= promptsOn then
+			ProximityPromptService.Enabled = promptsOn
+		end
 		hintLabel.Visible = building and not managing and not covered
 		-- A new good deploys the tray.
 		local tray = ShopRules.readTray(player:GetAttributes())
@@ -2146,7 +2150,7 @@ function BuildController.start()
 		Ui.paint(placeButton, if fits then COLOR.Good else COLOR.Off, fits)
 		-- In the coins lesson, short of coins still counts (the tutorial's hint shows where to try it).
 		fitsNow = fits or (target ~= nil and target.problem == PROBLEM_TEXT.TooPoor and shortStep())
-		local keys = Ui.key(MENU_KEY.Name) ~= ""
+		local keys = Ui.key(Keys.labelOf(MENU_KEY)) ~= ""
 		local weapon = player:GetAttribute(WeaponRules.ATTR.Weapon)
 		kitTile.set(if typeof(weapon) == "string" then weapon else nil, {
 			rimmed = menuOpen or ShopMenu.isOpen(),
@@ -2154,7 +2158,7 @@ function BuildController.start()
 		})
 		local kitOpen = menuOpen or ShopMenu.loadoutOpen()
 		loadoutTile.set(nil, {
-			key = if keys then MENU_KEY.Name else nil,
+			key = if keys then Keys.labelOf(MENU_KEY) else nil,
 			rimmed = kitOpen,
 			level = false,
 			empty = "",
@@ -2187,8 +2191,8 @@ function BuildController.start()
 			tile.set(id, {
 				key = if not keys
 					then nil
-					elseif index <= Config.LOADOUT_SLOTS then tostring(index)
-					else ALWAYS_KEYS[index - Config.LOADOUT_SLOTS].Name,
+					elseif index <= Config.LOADOUT_SLOTS then Keys.labelOf(NUMBER_KEYS[index])
+					else Keys.labelOf(ALWAYS_KEYS[index - Config.LOADOUT_SLOTS]),
 				price = if stats then { icon = "Coin", text = tostring(cost) } else nil,
 				mark = if gifts > 0 then `×{gifts}` else nil,
 				faded = stats ~= nil and coins < cost,
@@ -2207,13 +2211,13 @@ function BuildController.start()
 		end
 		for slot, tile in trayTiles do
 			tile.set(tray[slot], {
-				key = if keys then tostring((Config.LOADOUT_SLOTS + slot) % 10) else nil,
+				key = if keys then Keys.labelOf(TRAY_KEYS[slot]) else nil,
 				level = false,
 				empty = "",
 			})
 		end
 		toggleTile.set(nil, {
-			key = if keys then TRAY_TOGGLE_KEY.Name else nil,
+			key = if keys then Keys.labelOf(TRAY_TOGGLE_KEY) else nil,
 			mark = if held > 0 then `×{held}` else "",
 			rimmed = trayOpen,
 			level = false,

@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -24,7 +25,7 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local ATTR = MatchRules.ATTR
 local COLOR = Ui.COLOR
-local KEY = Enum.KeyCode.Tab
+local KEY = Keys.code("Stats")
 local MENU = "Stats"
 -- The body starts so its summary row sits at the X's bottom and its table under it.
 local BODY_Y = Ui.PAD + Ui.TOUCH - 26

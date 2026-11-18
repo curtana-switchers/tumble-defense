@@ -4,11 +4,12 @@
 -- Daily, Pass, Stats, Loadout) with red badges (BadgeRules; Rewards: the claims waiting, RewardsPanel), Cogs and the build's version under it, then the XP boosts running (the XP
 -- Boost's and the Playtime Boost's minutes left, a watched ad's doubled next run: BoostRules.ATTR, PlaytimeRules.ATTR) and, while Roblox has a rewarded ad for the
 -- player (AdAvailability) and no doubled run waits, a button watching one (RequestAdXpRun), and the account level and XP bar
--- along the bottom, with the cursor hint (CameraController.cursorHint) over it. Track opens the reward track menu ([R], phone-first): a sideways row of picture tiles, one per
+-- along the bottom, with the cursor hint (CameraController.cursorHint) over it. With a keyboard, number keys 1-9 open the
+-- tiles' menus in tile order (Keys.TILES), each tile showing its number. Track opens the reward track menu (phone-first): a sideways row of picture tiles, one per
 -- track level with what it pays (a cog, a title's medal, or a cosmetic's palette), the reached ones green and ticked,
 -- the next one rimmed and tagged, opening scrolled to it; the header shows the level and XP. The others open
--- achievements and titles ([K], AchievementMenu), cosmetics ([J], CosmeticMenu), the Shop ([B], ShopMenu), daily goals ([G], DailyMenu), the Tumble Pass ([M], TumblePassMenu), stats ([L], StatsMenu) and the
--- loadout menu ([U], LoadoutMenu: Cog unlocks and today's deals too since 0.8.3.0, its badge counting the locked forms
+-- achievements and titles (AchievementMenu), cosmetics (CosmeticMenu), the Shop (ShopMenu), daily goals (DailyMenu), the Tumble Pass (TumblePassMenu), stats (StatsMenu) and the
+-- loadout menu (LoadoutMenu: Cog unlocks and today's deals too since 0.8.3.0, its badge counting the locked forms
 -- affordable now); kiosks in the lobby open them too (`open`). Each menu covers the screen behind it (Ui.backdrop), the tiles and the top right bar
 -- included. Opening a badged tile tells the server (RequestMarkSeen), which clears its badge.
 -- Reads the player attributes AccountRules.ATTR, BadgeRules.ATTR, UnlockRules.ATTR, AchievementRules.ATTR and
@@ -34,6 +35,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DailyMenu = require(script.Parent.DailyMenu)
 local DailyRules = require(ReplicatedStorage.Shared.DailyRules)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local RewardsPanel = require(script.Parent.RewardsPanel)
@@ -47,14 +49,6 @@ local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Version = require(ReplicatedStorage.Shared.Version)
 
 local COLOR = Ui.COLOR
-local KEY = Enum.KeyCode.R
-local LOADOUT_KEY = Enum.KeyCode.U
-local ACHIEVEMENT_KEY = Enum.KeyCode.K
-local COSMETIC_KEY = Enum.KeyCode.J
-local SHOP_KEY = Enum.KeyCode.B
-local DAILY_KEY = Enum.KeyCode.G
-local STATS_KEY = Enum.KeyCode.L
-local PASS_KEY = Enum.KeyCode.M
 -- The tile grid: COLUMNS across, each tile TILE square.
 local TILE = 72
 local COLUMNS = 5
@@ -532,16 +526,11 @@ function LobbyHud.start()
 			setOpen(nil)
 		end)
 	end
-	local keys: { [Enum.KeyCode]: string } = {
-		[KEY] = "Track",
-		[LOADOUT_KEY] = "Loadout",
-		[ACHIEVEMENT_KEY] = "Achievements",
-		[COSMETIC_KEY] = "Cosmetics",
-		[SHOP_KEY] = "Shop",
-		[DAILY_KEY] = "Daily",
-		[PASS_KEY] = "Pass",
-		[STATS_KEY] = "Stats",
-	}
+	-- Number keys in tile order (Keys.TILES), shown on each tile with a keyboard.
+	local keys: { [Enum.KeyCode]: string } = {}
+	for index, entry in TILES do
+		keys[Keys.TILES[index]] = entry.name
+	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		local which = keys[input.KeyCode]
 		if not processed and which then
@@ -557,6 +546,10 @@ function LobbyHud.start()
 			setOpen(nil)
 		end
 		Ui.highlight(tiles.Loadout.button, LoadoutMenu.isOpen())
+		local keyboard = Ui.key("1") ~= ""
+		for index, entry in TILES do
+			tiles[entry.name].setKey(if keyboard then Keys.labelOf(Keys.TILES[index]) else nil)
+		end
 		tiles.Rewards.setBadge(rewards.badge())
 		local left = number(player:GetAttribute(BoostRules.ATTR.XpBoostUntil)) - workspace:GetServerTimeNow()
 		local adRun = player:GetAttribute(BoostRules.ATTR.AdXpRun) == true

@@ -22,6 +22,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -437,7 +438,7 @@ function PracticeMenu.start()
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "LanePrompt"
 	prompt.ActionText = "Lane menu"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.KeyboardKeyCode = Keys.code("Interact")
 	prompt.HoldDuration = 0
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = PROMPT_DISTANCE

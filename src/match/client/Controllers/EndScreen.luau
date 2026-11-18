@@ -30,6 +30,7 @@ local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
@@ -53,8 +54,9 @@ local UiJuice = require(ReplicatedStorage.Shared.UiJuice)
 local ATTR = MatchRules.ATTR
 local BOOSTS = { "XpBoost", "PartyXpBoost" }
 local COLOR = Ui.COLOR
-local BUY_KEY = Enum.KeyCode.Y
-local DECLINE_KEY = Enum.KeyCode.N
+-- The free path's key (stock or Cogs) and Decline's; Robux buttons are clicked only, as Roblox games do.
+local BUY_KEY = Keys.code("Buy")
+local DECLINE_KEY = Keys.code("Decline")
 local WIDTH = 720
 -- Each column's width; the left one's lines: title, detail, score, then the highlights.
 local COLUMN = (WIDTH - 2 * Ui.PAD - Ui.GAP) / 2
@@ -79,7 +81,6 @@ local DECLINE_WIDTH = 170
 local FREE_WIDTH = 250
 local ROBUX_WIDTH = 230
 local DECLINE_SMALL_WIDTH = 150
-local ROBUX_KEY = Enum.KeyCode.R
 local STATS_WIDTH = 180
 -- The Keep It pop-up: its width, the form's tile, the stats row, and its Cog and Robux buttons.
 local KEEP_WIDTH = 420
@@ -529,15 +530,8 @@ function EndScreen.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
-		elseif input.KeyCode == BUY_KEY then
-			-- The first button's key: the free path when shown, else Robux.
-			if freePath() then
-				chooseFree()
-			else
-				choose(true)
-			end
-		elseif input.KeyCode == ROBUX_KEY and freePath() then
-			choose(true)
+		elseif input.KeyCode == BUY_KEY and freePath() then
+			chooseFree()
 		elseif input.KeyCode == DECLINE_KEY then
 			choose(false)
 		end
@@ -581,7 +575,7 @@ function EndScreen.start()
 		nextButton.Text = if sending then `Starting stage {sending}…` else `Try stage {nextStage}`
 		Ui.paint(nextButton, if leads and not sending then COLOR.Good else COLOR.Off, leads and not sending)
 		statsButton.Visible = not offer
-		statsButton.Text = `{Ui.key(StatsView.KEY.Name)}Stats`
+		statsButton.Text = `{Ui.key(Keys.label("Stats"))}Stats`
 		Ui.highlight(statsButton, StatsView.isOpen())
 		for _, tag in highlightTags do
 			tag.frame.Visible = not offer and tag.label.Text ~= ""
@@ -661,13 +655,13 @@ function EndScreen.start()
 			if from then
 				local cogs = CosmeticRules.formatCount(StockRules.cogPrice("SecondChance") :: number)
 				freeButton.Text = if from == "Stock"
-					then `{Ui.key(BUY_KEY.Name)}Use one · {stocked} left`
-					else `{Ui.key(BUY_KEY.Name)}{cogs} Cogs`
-				buyButton.Text = `{Ui.key(ROBUX_KEY.Name)}{price}`
+					then `{Ui.key(Keys.labelOf(BUY_KEY))}Use one · {stocked} left`
+					else `{Ui.key(Keys.labelOf(BUY_KEY))}{cogs} Cogs`
+				buyButton.Text = price
 			else
-				buyButton.Text = `{Ui.key(BUY_KEY.Name)}Second Chance · {price}`
+				buyButton.Text = `Second Chance · {price}`
 			end
-			declineButton.Text = if declined then "Declined" else `{Ui.key(DECLINE_KEY.Name)}Decline`
+			declineButton.Text = if declined then "Declined" else `{Ui.key(Keys.labelOf(DECLINE_KEY))}Decline`
 			Ui.paint(declineButton, if declined then COLOR.Off else COLOR.Bad, not declined)
 			local players = 0
 			for _, other in Players:GetPlayers() do

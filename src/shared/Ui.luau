@@ -179,6 +179,8 @@ local CHECK_BOX = 30
 -- A tile's label height and badge size, in panel pixels.
 local TILE_LABEL = 22
 local TILE_BADGE = 24
+-- A tile's key pill (`Ui.tile` setKey), as tall as the build bar's (FormTile).
+local TILE_KEY = 17
 
 -- The smallest button height in phone-first panels, in panel pixels: TOUCH_TARGET on screen at MIN_SCALE.
 Ui.TOUCH = math.ceil(TOUCH_TARGET / MIN_SCALE)
@@ -1270,6 +1272,8 @@ export type Tile = {
 	label: TextLabel,
 	-- Shows the red badge with `count` in it (true: a "!"; 0, false or nil: hidden).
 	setBadge: (count: (number | boolean)?) -> (),
+	-- Shows the brass key pill with `key` in it in the top left corner (nil: hidden), as the build bar's tiles do.
+	setKey: (key: string?) -> (),
 }
 
 -- A picture tile button (phone-first): a picture over a one-word label `text`, with a red badge in its top right
@@ -1312,7 +1316,32 @@ function Ui.tile(parent: Instance, name: string, text: string): Tile
 		badge.Visible = shown
 		badge.Text = if type(count) == "number" then (if count > 99 then "99+" else tostring(count)) else "!"
 	end
-	return { button = button, picture = picture, label = label, setBadge = setBadge }
+	local keyPill = Ui.label(button, "Key", "", "Small")
+	-- Just inside the corner, clear of a left neighbour's badge (it overhangs its tile's top right).
+	keyPill.Position = UDim2.fromOffset(2, 2)
+	keyPill.Size = UDim2.fromOffset(TILE_KEY, TILE_KEY)
+	keyPill.AutomaticSize = Enum.AutomaticSize.X
+	keyPill.TextWrapped = false
+	keyPill.TextTruncate = Enum.TextTruncate.None
+	Ui.fill(keyPill, COLOR.Brass)
+	keyPill.TextColor3 = COLOR.Ink
+	keyPill.TextStrokeTransparency = 1
+	keyPill.ZIndex = 5
+	keyPill.Visible = false
+	addCorner(keyPill, UDim.new(0.5, 0))
+	local keyPad = Instance.new("UIPadding")
+	keyPad.PaddingLeft = UDim.new(0, 5)
+	keyPad.PaddingRight = UDim.new(0, 5)
+	keyPad.Parent = keyPill
+	local function setKey(key: string?)
+		if keyPill.Visible ~= (key ~= nil) then
+			keyPill.Visible = key ~= nil
+		end
+		if key and keyPill.Text ~= key then
+			keyPill.Text = key
+		end
+	end
+	return { button = button, picture = picture, label = label, setBadge = setBadge, setKey = setKey }
 end
 
 -- A toast's pill: `count` counts its toasts, so an old one's fade-out leaves a newer one alone; `fades` is the

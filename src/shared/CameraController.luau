@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -38,11 +39,11 @@ local KICK_SIDEWAYS = 0.4
 -- The most kick that can pile up, in degrees.
 local KICK_MAX = 8
 -- Toggles the free cursor.
-local FREE_KEY = Enum.KeyCode.LeftControl
+local FREE_KEY = Keys.code("FreeCursor")
 -- A LocalPlayer attribute (boolean) that never locks the cursor, so automated Studio tests leave the mouse free.
 local FREE_TEST = "MouseFreeTest"
 -- Toggles the inspect camera (Studio only), and the LocalPlayer attribute (boolean) that tells the weapon code.
-local INSPECT_KEY = Enum.KeyCode.F2
+local INSPECT_KEY = Keys.code("Inspect")
 local INSPECT_ATTR = "InspectCamera"
 -- The sphere swept to the shifted camera, in studs (keeps the near plane off walls), and the most hits skipped.
 local CLEAR_RADIUS = 0.6

@@ -33,6 +33,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
@@ -149,15 +150,20 @@ local GLYPHS: { [string]: GlyphSpec } = {
 	Jump = { keys = { "Space" }, button = "JumpButton" },
 	Attack = { mouse = "Left", button = "Attack" },
 	-- The step form's slot: its key and tile (filled in at show time).
-	Place = { keys = { "1" }, button = "Slot1", screen = BUILD_SCREEN, confirm = true },
-	Barricade = { keys = { "G" }, button = `Slot{Config.LOADOUT_SLOTS + 1}`, screen = BUILD_SCREEN, confirm = true },
-	Ready = { keys = { "F" }, button = "Ready" },
-	Upgrade = { keys = { "T" }, button = "Upgrade" },
-	Sell = { keys = { "X" }, button = "Sell" },
-	Repair = { keys = { "R" }, button = "Repair" },
-	Shop = { keys = { "E" }, menu = true },
-	Loadout = { keys = { "C" }, menu = true },
-	Goods = { keys = { "7" }, button = "Tray1" },
+	Place = { keys = { Keys.labelOf(Keys.SLOTS[1]) }, button = "Slot1", screen = BUILD_SCREEN, confirm = true },
+	Barricade = {
+		keys = { Keys.label("Barricade") },
+		button = `Slot{Config.LOADOUT_SLOTS + 1}`,
+		screen = BUILD_SCREEN,
+		confirm = true,
+	},
+	Ready = { keys = { Keys.label("Ready") }, button = "Ready" },
+	Upgrade = { keys = { Keys.label("Upgrade") }, button = "Upgrade" },
+	Sell = { keys = { Keys.label("Sell") }, button = "Sell" },
+	Repair = { keys = { Keys.label("Repair") }, button = "Repair" },
+	Shop = { keys = { Keys.label("Interact") }, menu = true },
+	Loadout = { keys = { Keys.label("Build") }, menu = true },
+	Goods = { keys = { Keys.labelOf(Keys.TRAY[1]) }, button = "Tray1" },
 	Perk = { mouse = "Left", menu = true },
 }
 

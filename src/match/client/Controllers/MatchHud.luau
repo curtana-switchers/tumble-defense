@@ -18,11 +18,12 @@
 -- (AccountRules.ATTR.RunXp, LevelRules.ATTR.RunXp, ProgressService) under it. The build phase's last Config.BUILD_ALL_READY_COUNTDOWN seconds
 -- count down in big text over it: "Match starting in 3..." before wave 1, "Wave N starting in 3..." later (user
 -- 2026-11-07).
--- The Menu button in the top right bar opens the match menu: Perks (key Z, PerksView), Stats (key Tab held,
--- StatsView), the Codex (CodexMenu: what every icon means), Surrender (key P), which asks in the confirm box before it
--- starts a vote (RequestSurrender), and Leave match (no key), which asks once and goes back to the lobby (RequestLeave).
--- With a keyboard (and the Key hints setting on) the same three are listed with their keys in the bottom right
--- corner, as text, so every key shows on screen, with the emote wheel's (EmoteWheel.keyHint) above Surrender.
+-- The Menu button in the top right bar opens the match menu: Perks (PerksView), Stats (held, StatsView), the Codex
+-- (CodexMenu: what every icon means), Surrender, which asks in the confirm box before it starts a vote
+-- (RequestSurrender), and Leave match, which asks once and goes back to the lobby (RequestLeave). Keys are in
+-- Keys.luau; Surrender and Leave have none (a stray press shouldn't start a vote). With a keyboard (and the Key hints
+-- setting on) Perks, Stats and the emote wheel (EmoteWheel.keyHint) are listed with their keys in the bottom right
+-- corner, as text, so every key shows on screen.
 -- Hidden once the match ends (EndScreen takes over). Reads the attributes MatchService sets (MatchRules.ATTR).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -43,6 +44,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local IconInfo = require(ReplicatedStorage.Shared.IconInfo)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LevelRules = require(ReplicatedStorage.Shared.LevelRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
@@ -85,10 +87,9 @@ local LANE_POP = 0.5
 local BOSS_SCAN = 0.5
 -- Seconds the Auto Ready check shows its tapped value before falling back to the server's.
 local AUTO_PENDING_MAX = 1.5
-local READY_KEY = Enum.KeyCode.F
-local SURRENDER_KEY = Enum.KeyCode.P
-local YES_KEY = Enum.KeyCode.Y
-local NO_KEY = Enum.KeyCode.N
+local READY_KEY = Keys.code("Ready")
+local YES_KEY = Keys.code("VoteYes")
+local NO_KEY = Keys.code("VoteNo")
 -- In panel pixels: the top bar's height and width range, its wave and timer columns, the purse's width.
 local TOP_HEIGHT = Ui.TOUCH
 local TOP_MIN = 300
@@ -549,18 +550,18 @@ function MatchHud.start()
 	})
 	menuGui.Parent = player:WaitForChild("PlayerGui")
 
-	-- With a keyboard: the same three in the bottom right corner as text, each with its key (no Perks line in the
-	-- Sandbox).
+	-- With a keyboard: Perks, Stats and Emotes in the bottom right corner as text, each with its key (no Perks line
+	-- in the Sandbox).
 	local keys = Instance.new("Frame")
 	keys.Name = "Keys"
 	keys.BackgroundTransparency = 1
 	keys.AnchorPoint = Vector2.one
 	keys.Position = UDim2.new(1, -Ui.MARGIN, 1, -Ui.MARGIN)
-	keys.Size = UDim2.fromOffset(KEYS_WIDTH, 4 * KEYS_LINE)
+	keys.Size = UDim2.fromOffset(KEYS_WIDTH, 3 * KEYS_LINE)
 	keys.Parent = gui
 	Ui.scaled(keys)
 	local keyLines: { TextLabel } = {}
-	for index, name in { "Perks", "Stats", "Emotes", "Surrender" } do
+	for index, name in { "Perks", "Stats", "Emotes" } do
 		local line = Ui.label(keys, name)
 		line.Visible = not (inRange and name == "Perks")
 		line.Position = UDim2.fromOffset(0, (index - 1) * KEYS_LINE)
@@ -568,7 +569,7 @@ function MatchHud.start()
 		line.TextXAlignment = Enum.TextXAlignment.Right
 		keyLines[index] = line
 	end
-	local perksKey, statsKey, emotesKey, surrenderKey = keyLines[1], keyLines[2], keyLines[3], keyLines[4]
+	local perksKey, statsKey, emotesKey = keyLines[1], keyLines[2], keyLines[3]
 	local menuButton = Ui.button(Ui.topRight(), "Menu")
 	menuButton.Size = UDim2.fromOffset(Ui.TOUCH, Ui.TOUCH)
 	menuButton.LayoutOrder = 0
@@ -727,8 +728,6 @@ function MatchHud.start()
 		end
 		if input.KeyCode == READY_KEY and readyButton.Visible then
 			toggleReady()
-		elseif input.KeyCode == SURRENDER_KEY and not votePanel.Visible and not ConfirmBox.isOpen() then
-			pressSurrender()
 		elseif input.KeyCode == YES_KEY and yesButton.Visible and votePanel.Visible then
 			castVote(true)
 		elseif input.KeyCode == NO_KEY and noButton.Visible and votePanel.Visible then
@@ -1034,7 +1033,7 @@ function MatchHud.start()
 		readyRow.Visible = readyButton.Visible
 		local readyWord = if ready then "UNREADY" else "READY"
 		local readyCount = `{number(state, ATTR.ReadyCount)}/{number(state, ATTR.PlayerCount)}`
-		readyButton.Text = `{Ui.key(READY_KEY.Name)}{readyWord} {readyCount}`
+		readyButton.Text = `{Ui.key(Keys.labelOf(READY_KEY))}{readyWord} {readyCount}`
 		-- Auto Ready: hidden in the tutorial (its steps lock Ready); the seconds until it readies you after AUTO.
 		local tutorial = player:GetAttribute(TutorialRules.ATTR.Step) ~= nil
 		local autoOn = if autoPending ~= nil then autoPending else player:GetAttribute(ATTR.AutoReady) == true
@@ -1076,24 +1075,23 @@ function MatchHud.start()
 			yesButton.Visible, noButton.Visible = not proposer, not proposer
 			votePanel.Size =
 				UDim2.fromOffset(if proposer then VOTE_TEXT + 2 * Ui.PAD else VOTE_WIDTH, Ui.TOUCH + 2 * Ui.PAD)
-			yesButton.Text = `{Ui.key(YES_KEY.Name)}YES`
-			noButton.Text = `{Ui.key(NO_KEY.Name)}NO`
+			yesButton.Text = `{Ui.key(Keys.labelOf(YES_KEY))}YES`
+			noButton.Text = `{Ui.key(Keys.labelOf(NO_KEY))}NO`
 			Ui.paint(yesButton, if vote == true then COLOR.Bad else nil)
 			Ui.paint(noButton, if vote == false then COLOR.Blue else nil)
 		end
 
 		-- The keyboard corner hides while a menu covers the screen.
-		keys.Visible = Ui.key(SURRENDER_KEY.Name) ~= "" and not CameraController.isAnyMenuOpen()
+		keys.Visible = Ui.key(Keys.label("Stats")) ~= "" and not CameraController.isAnyMenuOpen()
 		if menuGui.Enabled or keys.Visible then
-			local perksText = `{Ui.key(PerksView.KEY.Name)}Perks · {PerksView.count()}`
-			local statsText = `{Ui.key(StatsView.KEY.Name)}Stats`
+			local perksText = `{Ui.key(Keys.label("Perks"))}Perks · {PerksView.count()}`
+			local statsText = `{Ui.key(Keys.label("Stats"))}Stats`
 			local wait = MatchRules.secondsLeft(number(state, ATTR.SurrenderReadyAt), time)
-			local key = Ui.key(SURRENDER_KEY.Name)
 			local word = if inRange then "Leave" else "Surrender"
 			local surrenderText = if voting
 				then "Vote under way"
-				elseif wait > 0 then `{key}{word} {MatchRules.formatTime(wait)}`
-				else `{key}{word}`
+				elseif wait > 0 then `{word} {MatchRules.formatTime(wait)}`
+				else word
 			local usable = not voting and wait == 0
 			perksButton.Text, perksKey.Text = perksText, perksText
 			statsButton.Text, statsKey.Text = statsText, statsText
@@ -1110,11 +1108,9 @@ function MatchHud.start()
 					slot -= 1
 				end
 			end
-			surrenderButton.Text, surrenderKey.Text = surrenderText, surrenderText
+			surrenderButton.Text = surrenderText
 			Ui.paint(surrenderButton, if usable then COLOR.Bad else COLOR.Off, usable)
 			surrenderButton.AutoButtonColor = usable
-			surrenderKey.TextColor3 = if usable then COLOR.Warn else COLOR.Cream
-			surrenderKey.TextTransparency = if usable then 0 else 0.45
 		end
 	end)
 end

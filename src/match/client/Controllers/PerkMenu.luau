@@ -33,6 +33,7 @@ local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -48,8 +49,9 @@ local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
-local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three }
-local REOPEN_KEY = Enum.KeyCode.V
+local KEYS = Keys.CARDS
+-- The Perks key (PerksView's) shows and hides the cards while they wait.
+local REOPEN_KEY = Keys.code("Perks")
 -- The bottom bar's size, in panel pixels.
 local BAR_SIZE = Vector2.new(360, Ui.TOUCH + 2 * Ui.PAD)
 local BAR_BUTTON = 120
@@ -484,7 +486,7 @@ function PerkMenu.start()
 			then `Picked {dealtName(chosenCard, set)} · {time}`
 			elseif done then `Picked · {time}`
 			else "Pick a thread"
-		reopen.Text = `{Ui.key(REOPEN_KEY.Name)}{if done then "Change" else "Pick"}`
+		reopen.Text = `{Ui.key(Keys.labelOf(REOPEN_KEY))}{if done then "Change" else "Pick"}`
 		if shut then
 			return
 		end
@@ -518,7 +520,7 @@ function PerkMenu.start()
 				view.face,
 				card,
 				{ set = set, weapon = weapon, dares = dares },
-				Ui.key(tostring(index)),
+				Ui.key(Keys.labelOf(KEYS[index])),
 				onBack
 			)
 			PerkCard.fit(view.face)

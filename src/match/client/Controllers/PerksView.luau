@@ -17,6 +17,7 @@ local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local PerkMenu = require(script.Parent.PerkMenu)
@@ -30,7 +31,8 @@ local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 local ATTR = MatchRules.ATTR
 local PERK = PerkRules.ATTR
 local COLOR = Ui.COLOR
-local KEY = Enum.KeyCode.Z
+-- Held; while perk cards wait it's PerkMenu's (shows and hides them) instead.
+local KEY = Keys.code("Perks")
 local MENU = "Perks"
 -- Where the list starts, under the header row with the X.
 local LIST_Y = Ui.PAD + Ui.TOUCH + Ui.GAP
@@ -313,7 +315,13 @@ function PerksView.start()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		-- No perks in the Sandbox.
-		if not processed and input.KeyCode == KEY and inPlay() and state:GetAttribute(ATTR.Range) ~= true then
+		if
+			not processed
+			and input.KeyCode == KEY
+			and inPlay()
+			and state:GetAttribute(ATTR.Range) ~= true
+			and state:GetAttribute(ATTR.Phase) ~= "Perk"
+		then
 			held = true
 			update()
 		end

@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Keys = require(ReplicatedStorage.Shared.Keys)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Shopkeeper = require(ReplicatedStorage.Shared.Shopkeeper)
 local ShopMenu = require(script.Parent.Parent.Controllers.ShopMenu)
@@ -286,7 +287,7 @@ return function(instance: Instance): Types.Cleanup
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Shop"
 	prompt.ObjectText = "Shop stall"
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.KeyboardKeyCode = Keys.code("Interact")
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
 	prompt.Enabled = false
