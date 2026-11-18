@@ -4,8 +4,8 @@
 -- earned, every Champion skin their forms' kills have, every achievement's they've earned, every cosmetic of a
 -- pass they own and the free emotes (none of those saved, so they follow the stars, kills, achievements and passes).
 -- Each equip slot holds one: "Confetti", "Core", "Title" (a title effect, drawn on whichever title is worn), or a
--- form's id for its skins. Emotes have no slot: every owned one is on the emote wheel. Some are sold for Cogs on the
--- Shop's Cog Shelf (`cogs`, SHELF; Common.CogShelf). The server (Common.Cosmetics) mirrors them in the player attributes ATTR.Owned and ATTR.Equipped.
+-- form's id for its skins. Emotes have no slot: every owned one is on the emote wheel. While the Shop's Cog Shelf is
+-- on (Config.COG_SHELF.on, hidden since 0.10.19.0) some are sold for Cogs there (`cogs`, SHELF; Common.CogShelf). The server (Common.Cosmetics) mirrors them in the player attributes ATTR.Owned and ATTR.Equipped.
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Types)
 
@@ -279,17 +279,20 @@ end
 CosmeticRules.TITLE_LOOKS = table.freeze(looks)
 CosmeticRules.PRODUCTS = table.freeze(products)
 
--- The Cog Shelf (Config.COG_SHELF), in its order: the title effects (Robux ones too, sold by their product), then
--- each sold theme's Confetti, then its Core skin.
+-- The Shop's shelf tab (Config.COG_SHELF), in its order: the title effects (Robux ones sold by their product, the
+-- reward track's shown with their level), then while the Cog Shelf is on each sold theme's Confetti, then its Core.
 local shelf: { string } = table.clone(looks)
-for _, kind in { "Confetti", "Core" } do
-	for _, themeId in themes do
-		table.insert(shelf, themeId .. kind)
+if Config.COG_SHELF.on then
+	for _, kind in { "Confetti", "Core" } do
+		for _, themeId in themes do
+			table.insert(shelf, themeId .. kind)
+		end
 	end
 end
 for _, id in shelf do
 	local cosmetic = Config.COSMETICS[id]
-	assert(cosmetic and (cosmetic.cogs or cosmetic.product), `CosmeticRules: shelf item {id} has no price`)
+	local earned = CosmeticRules.source(id) == "track"
+	assert(cosmetic and (cosmetic.cogs or cosmetic.product or earned), `CosmeticRules: shelf item {id} has no price`)
 end
 CosmeticRules.SHELF = table.freeze(shelf)
 -- The shelf's Cog-priced ones (RequestBuyShelf).

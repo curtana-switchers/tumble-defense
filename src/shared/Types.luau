@@ -1582,7 +1582,7 @@ export type Cosmetic = {
 	box: number?,
 	-- A weapon skin's own sounds (Config.SOUNDS keys, "" = silent) in place of the weapon's (WeaponSounds).
 	sounds: { start: string?, strike: string?, hit: string? }?,
-	-- Its price in Cogs on the Shop's Cog Shelf (Common.CogShelf; saved once bought).
+	-- Its price in Cogs on the Shop's Cog Shelf (Common.CogShelf; saved once bought; nil while the shelf is hidden).
 	cogs: number?,
 	-- A title effect's look (kind TitleLook).
 	look: TitleStyle?,

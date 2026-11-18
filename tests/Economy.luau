@@ -4,7 +4,8 @@
 -- everything, account levels 10 and 30, the first stage 10 clear and every stage, from the real rules and Config, and
 -- where the Cogs come from and how many by a run. Below level 10 every finished run is one level (AccountRules.gain).
 -- The Cog Shelf (0.9.36.0, Config.COG_SHELF and TITLE_LOOKS) is priced from its last table: the Cogs a run earns
--- once everything is bought, and how many such runs each shelf item costs. 0.9.44.3: the Challenges' first-win
+-- once everything is bought, and how many such runs each shelf item costs; while the shelf is hidden (0.10.19.0)
+-- that table shows how many stock goods (StockRules) such a run buys instead. 0.9.44.3: the Challenges' first-win
 -- bonuses (Config.CHALLENGE.bonus: a player of 2+ runs a day plays the Daily as one of them, 3+ the Weekly once a
 -- week, won at the win rate, the Weekly at half of it) and the daily box's Cogs (one free roll a day, its expected
 -- Cogs) count too.
@@ -22,6 +23,7 @@ local Config = require(Shared.Config)
 local DailyRules = require(Shared.DailyRules)
 local EmblemRules = require(Shared.EmblemRules)
 local LevelRules = require(Shared.LevelRules)
+local StockRules = require(Shared.StockRules)
 local UnlockRules = require(Shared.UnlockRules)
 local WaveRules = require(Shared.WaveRules)
 local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
@@ -429,49 +431,95 @@ for _, players in { 1, 2, 4, 6 } do
 	table.insert(out, table.concat(row, " | ") .. " |")
 end
 
--- The Cog Shelf: Cogs a run once everything is bought, and how many such runs its items cost.
-local shelfTotal, confetti, core, looks = 0, Config.COG_SHELF.confetti, Config.COG_SHELF.core, {}
-for _, id in CosmeticRules.COG_ITEMS do
-	local price = Config.COSMETICS[id].cogs :: number
-	shelfTotal += price
-	if Config.COSMETICS[id].kind == "TitleLook" then
-		table.insert(looks, price)
-	end
-end
-table.sort(looks)
-table.insert(out, "")
-table.insert(
-	out,
-	`Cog Shelf ({#CosmeticRules.COG_ITEMS} items, {shelfTotal} Cogs in all; Confetti {confetti}, Core {core}, title effects {looks[1]}-{looks[#looks]}): runs once everything is bought`
-)
-table.insert(
-	out,
-	"| Runs a day | Buys | Everything at run | Cogs saved then | Cogs a run after | Cheapest title effect | Confetti | Core | Whole shelf (days) |"
-)
-table.insert(out, "|---|---|---|---|---|---|---|---|---|")
-for _, entry in sources do
+-- The late Cog sink, once everything is bought: the Cog Shelf while it's on (Config.COG_SHELF.on; how many such
+-- runs its items cost), else the stock (StockRules; how many goods such a run buys).
+local function lateRate(entry): number?
 	local at = entry.atEverything
-	if not at then
-		table.insert(out, `| {entry.scenario.perDay} | {entry.scenario.buys} | - | - | - | - | - | - | - |`)
-		continue
+	return if at then (entry.earned - at.earned) / math.max(1, entry.runs - entry.everything) else nil
+end
+table.insert(out, "")
+if Config.COG_SHELF.on then
+	local shelfTotal, confetti, core, looks = 0, Config.COG_SHELF.confetti, Config.COG_SHELF.core, {}
+	for _, id in CosmeticRules.COG_ITEMS do
+		local price = Config.COSMETICS[id].cogs :: number
+		shelfTotal += price
+		if Config.COSMETICS[id].kind == "TitleLook" then
+			table.insert(looks, price)
+		end
 	end
-	local rate = (entry.earned - at.earned) / math.max(1, entry.runs - entry.everything)
-	local whole = math.max(0, shelfTotal - at.cogs) / rate
+	table.sort(looks)
 	table.insert(
 		out,
-		string.format(
-			"| %d | %s | %d | %d | %.0f | %.1f | %.1f | %.1f | %.0f (%.0f) |",
-			entry.scenario.perDay,
-			entry.scenario.buys,
-			entry.everything,
-			at.cogs,
-			rate,
-			looks[1] / rate,
-			confetti / rate,
-			core / rate,
-			whole,
-			whole / entry.scenario.perDay
-		)
+		`Cog Shelf ({#CosmeticRules.COG_ITEMS} items, {shelfTotal} Cogs in all; Confetti {confetti}, Core {core}, title effects {looks[1] or "-"}-{looks[#looks] or "-"}): runs once everything is bought`
 	)
+	table.insert(
+		out,
+		"| Runs a day | Buys | Everything at run | Cogs saved then | Cogs a run after | Cheapest title effect | Confetti | Core | Whole shelf (days) |"
+	)
+	table.insert(out, "|---|---|---|---|---|---|---|---|---|")
+	for _, entry in sources do
+		local at, rate = entry.atEverything, lateRate(entry)
+		if not at or not rate then
+			table.insert(out, `| {entry.scenario.perDay} | {entry.scenario.buys} | - | - | - | - | - | - | - |`)
+			continue
+		end
+		local whole = math.max(0, shelfTotal - at.cogs) / rate
+		table.insert(
+			out,
+			string.format(
+				"| %d | %s | %d | %d | %.0f | %s | %.1f | %.1f | %.0f (%.0f) |",
+				entry.scenario.perDay,
+				entry.scenario.buys,
+				entry.everything,
+				at.cogs,
+				rate,
+				if looks[1] then string.format("%.1f", looks[1] / rate) else "-",
+				confetti / rate,
+				core / rate,
+				whole,
+				whole / entry.scenario.perDay
+			)
+		)
+	end
+else
+	local cheap, dear, sum = math.huge, 0, 0
+	for _, id in StockRules.STOCKABLE do
+		local price = StockRules.cogPrice(id) :: number
+		cheap, dear, sum = math.min(cheap, price), math.max(dear, price), sum + price
+	end
+	local mean = sum / #StockRules.STOCKABLE
+	table.insert(
+		out,
+		`Cog Shelf hidden (Config.COG_SHELF.on false): the stock is the late sink ({#StockRules.STOCKABLE} goods, {cheap}-{dear} Cogs, {string.format(
+			"%.0f",
+			mean
+		)} on average): goods a run buys once everything is bought`
+	)
+	table.insert(
+		out,
+		"| Runs a day | Buys | Everything at run | Cogs saved then | Cogs a run after | Goods a run (average) | Cheapest a run | Dearest a run |"
+	)
+	table.insert(out, "|---|---|---|---|---|---|---|---|")
+	for _, entry in sources do
+		local at, rate = entry.atEverything, lateRate(entry)
+		if not at or not rate then
+			table.insert(out, `| {entry.scenario.perDay} | {entry.scenario.buys} | - | - | - | - | - | - |`)
+			continue
+		end
+		table.insert(
+			out,
+			string.format(
+				"| %d | %s | %d | %d | %.0f | %.1f | %.1f | %.1f |",
+				entry.scenario.perDay,
+				entry.scenario.buys,
+				entry.everything,
+				at.cogs,
+				rate,
+				rate / mean,
+				rate / cheap,
+				rate / dear
+			)
+		)
+	end
 end
 return table.concat(out, "\n")

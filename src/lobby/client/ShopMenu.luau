@@ -3,10 +3,11 @@
 -- (CosmeticRules.THEMES, after a status, its icon by its name) as a row of its products (Config.THEME_PRODUCTS:
 -- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
 -- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
--- grid (owned ones ticked) with its own Buy button and Back. Cog Shelf (C1, 2026-11-16): cosmetics for Cogs
--- (CosmeticRules.SHELF) in sections, title effects (TitleLook, drawn on the title you wear; Shimmer and Rainbow for
--- Robux), each theme's Confetti and Core skin, each a picture over its name and a button: its Cog price (asks first,
--- ConfirmBox, then RequestBuyShelf, which wears it), its Robux price (RequestBuyCosmetic), or once owned Wear / Worn
+-- grid (owned ones ticked) with its own Buy button and Back. Shelf tab (CosmeticRules.SHELF) in sections: "Title
+-- Effects" while the Cog Shelf is hidden (Config.COG_SHELF.on, 0.10.19.0), only the title effects (TitleLook, drawn
+-- on the title you wear); as the Cog Shelf (C1, 2026-11-16) each theme's Confetti and Core skin too. Each a picture
+-- over its name and a button: its Robux price (RequestBuyCosmetic), the reward track level that pays it, its Cog
+-- price (asks first, ConfirmBox, then RequestBuyShelf, which wears it), or once owned Wear / Worn
 -- (RequestEquipCosmetic; Worn takes it off). Emotes: every emote (Config.EMOTES) as a card with its
 -- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: the Starter Pack (its button opens the
 -- pick screen, StarterPick; "Owned" once bought, StarterPackRules.ATTR.Bought), VIP and Loadout Presets, each a row
@@ -132,7 +133,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	-- The tabs left to right, as wide as fits left of the X (at most TAB_WIDTH); the Emotes tab only while emotes
 	-- are on (Config.EMOTES_ON), the tabs after it closing up.
 	local themesTab = Ui.button(menu, "Themes", "Themes")
-	local shelfTab = Ui.button(menu, "Shelf", "Cog Shelf")
+	local shelfTab = Ui.button(menu, "Shelf", if Config.COG_SHELF.on then "Cog Shelf" else "Title Effects")
 	local emotesTab = Ui.button(menu, "Emotes", "Emotes")
 	emotesTab.Visible = Config.EMOTES_ON
 	local passesTab = Ui.button(menu, "Passes", "Passes")
@@ -361,9 +362,13 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		local cosmetic = Config.COSMETICS[id]
 		local has = owned()
 		local slot = CosmeticRules.slotOf(id) :: string
+		local source, level = CosmeticRules.source(id)
 		if table.find(has, id) then
 			local worn = CosmeticRules.equippedIn(player:GetAttribute(CosmeticRules.ATTR.Equipped), slot)
 			equipCosmetic:FireServer(slot, if worn == id then "" else id)
+			return
+		elseif source == "track" then
+			Ui.toast(`{cosmetic.name} · reach account level {level} for it`)
 			return
 		elseif cosmetic.product then
 			buy("Product", cosmetic.product, false)
@@ -390,6 +395,13 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	do
 		local top = 0
 		for _, section in SHELF_SECTIONS do
+			local any = false
+			for _, id in CosmeticRules.SHELF do
+				any = any or Config.COSMETICS[id].kind == section.kind
+			end
+			if not any then
+				continue
+			end
 			local heading = Ui.label(shelf, `{section.kind}Title`, section.title, "Small")
 			heading.Position = UDim2.fromOffset(Ui.PAD, top)
 			heading.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, SHELF_HEADING)
@@ -664,6 +676,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 				Ui.paint(card.button, if worn then COLOR.Good else nil)
 			elseif cosmetic.product then
 				paintBuy(card.button, "Product", cosmetic.product, false)
+			elseif CosmeticRules.source(card.id) == "track" then
+				local _, level = CosmeticRules.source(card.id)
+				card.button.Text = `Level {level}`
+				Ui.paint(card.button, COLOR.WoodDark)
 			else
 				card.button.Text = ""
 				Ui.paint(card.button, COLOR.WoodDark)

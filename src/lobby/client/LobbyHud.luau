@@ -351,7 +351,7 @@ function LobbyHud.start()
 		if title then
 			table.insert(words, `{Config.TITLES[title] or title} title`)
 		elseif cosmetic then
-			table.insert(words, cosmetic.name)
+			table.insert(words, if cosmetic.kind == "TitleLook" then `{cosmetic.name} title effect` else cosmetic.name)
 		end
 		local item = Ui.label(tile, "Item", table.concat(words, " · "), "Small")
 		item.Position = UDim2.fromOffset(4, 32 + TRACK_ICON + 2)

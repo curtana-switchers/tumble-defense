@@ -1,5 +1,6 @@
 --!strict
--- The Shop's Cog Shelf (C1, user 2026-11-16; Config.COG_SHELF, Config.TITLE_LOOKS): RequestBuyShelf buys one
+-- The Shop's Cog Shelf (C1, user 2026-11-16; Config.COG_SHELF, Config.TITLE_LOOKS; hidden since 0.10.19.0 while
+-- Config.COG_SHELF.on is false: nothing has a Cog price, so COG_ITEMS is empty): RequestBuyShelf buys one
 -- Cog-priced cosmetic (CosmeticRules.COG_ITEMS) not yet owned for its Cogs (AccountLevel.spendCogs), saves it in
 -- the profile's `cosmetics` and `cogBought` (the release wipe drops it) and wears it at once (Cosmetics.equip). The shelf's Robux title effects go through
 -- RequestBuyCosmetic (Common.Cosmetics). Lobby only: call once, after Profiles.start and Cosmetics.start.

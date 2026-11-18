@@ -4342,24 +4342,26 @@ Config.CHAMPION = table.freeze({
 -- plus the generated mastery, Champion and theme skins ("SilverArrowTower", "ChampionWarHammer",
 -- "FrostSpringPad") and theme confetti and Core skins. The Unarmed fists have no model, so no skins.
 -- The Cog Shelf (C1, user 2026-11-16; Common.CogShelf): the Shop's tab selling cosmetics for Cogs, a lasting Cog sink.
--- Every sold theme's Confetti and Core skin (also sold for Robux, Config.THEME_PRODUCTS) at these prices, set with
--- the economy sim (tests/Economy.luau, 0.9.36.0: once everything is bought a run earns about 140-250 Cogs, so the
--- bottom of the agreed 3,000-8,000 range: a Confetti about 20 such runs, a Core about 33, a week and a half at 3
--- runs a day; the whole shelf about 600 runs); weapon and trap skins stay Robux. Provisional.
-Config.COG_SHELF = table.freeze({ confetti = 3000, core = 5000 })
+-- Hidden since 0.10.19.0 (`on` false; user 2026-11-17: sold cosmetics are Robux only, the stock is Cogs' late sink;
+-- the code stays so it can reopen): the tab shows only the title effects, and nothing has a Cog price. When on, every
+-- sold theme's Confetti and Core skin (also sold for Robux, Config.THEME_PRODUCTS) at these prices, set with the
+-- economy sim (tests/Economy.luau, 0.9.36.0: a Confetti about 20 late runs, a Core about 33); weapon and trap skins
+-- stay Robux. Provisional.
+Config.COG_SHELF = table.freeze({ on = false, confetti = 3000, core = 5000 })
 -- Title effects (user 2026-11-16): how the worn title is drawn over your head (TitleLook), any owned title. Titles
--- stay earned, their look is bought: each is the cosmetic "Title<id>" (kind TitleLook, slot Title), on the Cog
--- Shelf for `cogs`, or for Robux as the product "Title<id>" (`robux`: Config.PRODUCTS). Provisional prices.
+-- stay earned, their look is earned or bought: each is the cosmetic "Title<id>" (kind TitleLook, slot Title). The
+-- four plain colours are account level track rewards (Config.REWARD_TRACK, 2026-11-18), the rest are sold for Robux
+-- as the product "Title<id>" (`robux`: Config.PRODUCTS), in the Shop's Title Effects tab. Prices in PENDING.
 Config.TITLE_LOOKS =
 	table.freeze({
-		{ id = "Crimson", name = "Crimson", cogs = 1500, look = { color = Color3.fromRGB(240, 80, 70) } },
-		{ id = "Sky", name = "Sky", cogs = 1500, look = { color = Color3.fromRGB(120, 195, 255) } },
-		{ id = "Mint", name = "Mint", cogs = 1500, look = { color = Color3.fromRGB(110, 230, 150) } },
-		{ id = "Violet", name = "Violet", cogs = 1500, look = { color = Color3.fromRGB(190, 130, 255) } },
+		{ id = "Crimson", name = "Crimson", look = { color = Color3.fromRGB(240, 80, 70) } },
+		{ id = "Sky", name = "Sky", look = { color = Color3.fromRGB(120, 195, 255) } },
+		{ id = "Mint", name = "Mint", look = { color = Color3.fromRGB(110, 230, 150) } },
+		{ id = "Violet", name = "Violet", look = { color = Color3.fromRGB(190, 130, 255) } },
 		{
 			id = "Sunset",
 			name = "Sunset",
-			cogs = 3000,
+			robux = true,
 			look = {
 				gradient = { Color3.fromRGB(255, 205, 70), Color3.fromRGB(255, 120, 60), Color3.fromRGB(240, 80, 160) },
 			},
@@ -4367,19 +4369,19 @@ Config.TITLE_LOOKS =
 		{
 			id = "Lagoon",
 			name = "Lagoon",
-			cogs = 3000,
+			robux = true,
 			look = { gradient = { Color3.fromRGB(90, 245, 210), Color3.fromRGB(70, 145, 255) } },
 		},
 		{
 			id = "Royal",
 			name = "Royal",
-			cogs = 4000,
+			robux = true,
 			look = { gradient = { Color3.fromRGB(255, 220, 100), Color3.fromRGB(175, 95, 255) } },
 		},
 		{
 			id = "Lantern",
 			name = "Lantern Glow",
-			cogs = 6000,
+			robux = true,
 			look = { color = Color3.fromRGB(255, 248, 225), glow = Color3.fromRGB(255, 160, 50) },
 		},
 		{
@@ -4568,7 +4570,7 @@ Config.COSMETICS = table.freeze((function()
 			kind = "Confetti",
 			theme = themeId,
 			tumblePass = theme.tumblePass,
-			cogs = if theme.tumblePass then nil else Config.COG_SHELF.confetti,
+			cogs = if theme.tumblePass or not Config.COG_SHELF.on then nil else Config.COG_SHELF.confetti,
 			glow = true,
 			particle = theme.particle,
 			colors = theme.confetti,
@@ -4578,7 +4580,7 @@ Config.COSMETICS = table.freeze((function()
 			kind = "CoreSkin",
 			theme = themeId,
 			tumblePass = theme.tumblePass,
-			cogs = if theme.tumblePass then nil else Config.COG_SHELF.core,
+			cogs = if theme.tumblePass or not Config.COG_SHELF.on then nil else Config.COG_SHELF.core,
 			particle = theme.particle,
 			core = theme.core,
 		}
@@ -4588,7 +4590,7 @@ Config.COSMETICS = table.freeze((function()
 		cosmetics[id] = {
 			name = entry.name,
 			kind = "TitleLook",
-			cogs = entry.cogs,
+			cogs = if Config.COG_SHELF.on then entry.cogs else nil,
 			product = if entry.robux then id else nil,
 			look = entry.look,
 		}
@@ -4617,17 +4619,22 @@ Config.COSMETICS = table.freeze((function()
 	return cosmetics
 end)() :: { [string]: Types.Cosmetic })
 -- The account level reward track: what reaching each level pays (Cogs, a TitleId, a CosmeticId). Provisional
--- (2026-11-03, for the user's review): 50 Cogs a level, 150 every 5th, a title or cosmetic every few levels.
+-- (2026-11-03, for the user's review): 50 Cogs a level, 150 every 5th, a title or cosmetic every few levels; the four
+-- plain title effects (Config.TITLE_LOOKS) on 7, 12, 17 and 23 (user 2026-11-18).
 Config.REWARD_TRACK = table.freeze((function()
 	local special: { [number]: { title: string?, cosmetic: string? } } = {
 		[3] = { cosmetic = "BrassConfetti" },
 		[5] = { title = "Apprentice" },
+		[7] = { cosmetic = "TitleCrimson" },
 		[8] = { cosmetic = "CopperCrossbow" },
 		[10] = { title = "Defender" },
+		[12] = { cosmetic = "TitleSky" },
 		[13] = { cosmetic = "MossySpringPad" },
 		[15] = { title = "Tumbler" },
+		[17] = { cosmetic = "TitleMint" },
 		[18] = { cosmetic = "StarConfetti" },
 		[20] = { title = "Veteran" },
+		[23] = { cosmetic = "TitleViolet" },
 		[25] = { cosmetic = "GildedCore" },
 		[28] = { cosmetic = "RunicHammer" },
 		[30] = { title = "Tinker" },
