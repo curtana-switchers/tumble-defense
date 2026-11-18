@@ -5,14 +5,14 @@
 -- (MatchRules.ATTR). Wears the Core skin in CoreSkin (CosmeticRules), its colour, material and particles, else the map's.
 -- Clockwork (M10, the defenders' look): it floats over a riveted iron plinth on the floor below it, where a big
 -- brass-hubbed cog turns the other way to the crystal under a brass spindle reaching up to it, a pinion meshed beside it,
--- and both lurch a tooth ahead on each hit (in low detail through LowMotion, about 10 times a second when near; no plinth where the Core sits too low for one).
+-- and both lurch a tooth ahead on each hit (in low detail through LowMotion, about 10 times a second or less when in view; no plinth where the Core sits too low for one).
 -- When a wave is cleared (WaveClear) the crystal hops and the cogs whirr a whole victory turn.
+-- With Moving parts Off (LowMotion) it holds still: no spin, bob or cogs; hits still flash and swell it.
 -- Local to this client; the server's part stays where the map puts it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
-local Detail = require(ReplicatedStorage.Shared.Detail)
 local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Skins = require(ReplicatedStorage.Shared.Skins)
@@ -274,7 +274,8 @@ return function(instance: Instance): Types.Cleanup
 		local size = fullSize * (1 + HIT_SWELL * hit)
 		-- Half the body diagonal: how far the lowest corner hangs below the centre.
 		local hang = size.Magnitude / 2
-		local bob = BOB_HEIGHT * (1 + math.sin(now * 2 * math.pi / BOB_PERIOD)) / 2
+		local still = LowMotion.mode() == "Off"
+		local bob = if still then 0 else BOB_HEIGHT * (1 + math.sin(now * 2 * math.pi / BOB_PERIOD)) / 2
 		-- Wave clear: 0..1 through the reaction (1 when none is running).
 		local cheer = math.clamp((now - cheerAt) / WaveClear.TIME, 0, 1)
 		if cheer < 1 then
@@ -283,11 +284,11 @@ return function(instance: Instance): Types.Cleanup
 		core.Color = color
 		core.Size = size
 		core.CFrame = CFrame.new(fullCFrame.Position.X, restY + FLOAT_GAP + hang + bob, fullCFrame.Position.Z)
-			* CFrame.Angles(0, now * SPIN_SPEED, 0)
+			* CFrame.Angles(0, if still then 0 else now * SPIN_SPEED, 0)
 			* TILT
 		light.Color = color
 		light.Brightness = LIGHT_BRIGHTNESS + (HIT_BRIGHTNESS - LIGHT_BRIGHTNESS) * hit
-		if not Detail.low() then
+		if LowMotion.mode() == "Full" then
 			turnCogs(now)
 		end
 	end)

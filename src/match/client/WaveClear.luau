@@ -3,12 +3,11 @@
 -- or Build) gnomes cheer (Components/Gnome), Decoy Dummies wobble on their post (DecoyLook) and the Core's cogs whirr
 -- a victory turn (Components/Core). Not when the Core fell this wave (a lost run, the tutorial's scripted loss) nor on
 -- the last wave (Ended: the end screen). `start` gives each its own start time, a little apart so they don't move in
--- lockstep, and none far from the camera. In low detail (Detail) only the first Config.LOW_MOTION_MODELS within
+-- lockstep, and none far from the camera. In low detail only the first Config.LOW_MOTION_REACTIONS within
 -- LOW_MOTION_RANGE of the camera react, and none while the frame rate is low (LowMotion).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Detail = require(ReplicatedStorage.Shared.Detail)
 local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 
@@ -63,8 +62,11 @@ function WaveClear.start(position: Vector3): number?
 	if not camera then
 		return nil
 	end
-	if Detail.low() then
-		if lowStarted >= Config.LOW_MOTION_MODELS or not LowMotion.calm() or not LowMotion.near(position) then
+	local mode = LowMotion.mode()
+	if mode == "Off" then
+		return nil
+	elseif mode == "Low" then
+		if lowStarted >= Config.LOW_MOTION_REACTIONS or not LowMotion.calm() or not LowMotion.near(position) then
 			return nil
 		end
 		lowStarted += 1

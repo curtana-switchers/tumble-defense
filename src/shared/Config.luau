@@ -2418,15 +2418,18 @@ Config.LOW_DETAIL_BURST = 0.5
 -- Low detail keeps at most this many debris chunks (Scatter) in the air; an enemy defeated past it poofs instead of
 -- popping (performance pass, user 2026-11-18; a pop is about 6 chunks).
 Config.LOW_DETAIL_CHUNKS = 30
--- Cheap motion in low detail (LowMotion): cogs, trap idle life and wave-clear reactions on at most LOW_MOTION_MODELS
--- models (the nearest) within LOW_MOTION_RANGE studs of the camera, each moved LOW_MOTION_RATE times a second,
--- staggered over frames; a cog clicks a tooth every LOW_MOTION_CLICK seconds. Nothing moves while the smoothed frame
--- rate is under LOW_MOTION_FPS.
-Config.LOW_MOTION_MODELS = 4
-Config.LOW_MOTION_RANGE = 45
+-- Cheap motion in low detail (LowMotion, user 2026-11-18: every visible moving part moves a little, slowly): cogs,
+-- trap idle life, map and lobby spinners on screen within LOW_MOTION_RANGE studs of the camera (or a spinner's own
+-- reach), each moved at most LOW_MOTION_RATE times a second, all of them together at most LOW_MOTION_STEPS times a
+-- second (spread over frames; with many in view each moves less often); scenery (clouds, leaves, wisps) moved
+-- LOW_MOTION_RATE times a second; wave-clear reactions on the first LOW_MOTION_REACTIONS in range. A cog clicks a
+-- tooth every LOW_MOTION_CLICK seconds. Nothing moves while the smoothed frame rate is under LOW_MOTION_FPS.
+Config.LOW_MOTION_RANGE = 150
 Config.LOW_MOTION_RATE = 10
+Config.LOW_MOTION_STEPS = 240
+Config.LOW_MOTION_REACTIONS = 12
 Config.LOW_MOTION_CLICK = 1.5
-Config.LOW_MOTION_FPS = 30
+Config.LOW_MOTION_FPS = 25
 
 -- Studs an enemy's lane may sit to either side of its route, so crowds spread across the path. Bigger enemies
 -- get less, so their bodies stay within ENEMY_LANE_HALF_WIDTH of the route (maps keep that much clear).

@@ -8,8 +8,8 @@
 -- LocalTransparencyModifier alone (Broken fading, ViewGhost). None of these parts are posed by the fire animations.
 -- Only near the camera and on screen (every frame within Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_MID_ANIM_INTERVAL out
 -- to ENEMY_FAR_ANIM_DISTANCE); back at rest while building, sold, Broken, Dazed or Unmounted. One RenderStepped loop
--- for every trap. In low detail (Detail) the shared LowMotion stepper moves only the nearest few, about 10 times a
--- second: their idle life, and their main cog clicking a tooth round now and then (DefenseModel.idleCog; full detail
+-- for every trap. In low detail the shared LowMotion stepper moves those in view instead, about 10 times a second
+-- or less: their idle life, and their main cog clicking a tooth round now and then (DefenseModel.idleCog; full detail
 -- clicks it per shot instead), so every trap attaches here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,7 +17,6 @@ local RunService = game:GetService("RunService")
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
-local Detail = require(ReplicatedStorage.Shared.Detail)
 local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 
@@ -46,6 +45,8 @@ type Entry = {
 	lastAt: number,
 	connection: RBXScriptConnection,
 	cogs: boolean,
+	-- Low detail: where the main cog was last posed (teeth), so a cog at rest between clicks isn't posed again.
+	teeth: number?,
 }
 
 local function hold(model: Model, top: CFrame, names: { [string]: boolean }): { Held }
@@ -387,6 +388,7 @@ local function fresh(entry: Entry)
 	if entry.dirty then
 		rest(entry)
 		entry.rig = nil
+		entry.teeth = nil
 		entry.dirty = false
 	end
 end
@@ -416,13 +418,24 @@ local function lowStep(entry: Entry, now: number)
 	if entry.cogs then
 		local clicks = t / Config.LOW_MOTION_CLICK
 		local into = math.clamp((clicks % 1) / CLICK_EASE, 0, 1)
-		entry.cogs = DefenseModel.idleCog(entry.model, math.floor(clicks) + 1 - (1 - into) ^ 2)
+		local teeth = math.floor(clicks) + 1 - (1 - into) ^ 2
+		if teeth ~= entry.teeth then
+			entry.teeth = teeth
+			entry.cogs = DefenseModel.idleCog(entry.model, teeth)
+		end
 	end
 end
 
 local function tick()
 	local camera = workspace.CurrentCamera
-	if not camera or Detail.low() then
+	local mode = LowMotion.mode()
+	if mode == "Off" then
+		for entry in entries do
+			rest(entry)
+		end
+		return
+	end
+	if not camera or mode ~= "Full" then
 		return
 	end
 	local eye = camera.CFrame.Position

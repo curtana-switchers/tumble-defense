@@ -5,8 +5,9 @@
 -- birds sit on treetops, a small flock flies over now and then, and leaves drift down from the trees. Arenas also
 -- get a grass field around them (`field`), so their walls stand on something. Every part is see-only (SeeOnly):
 -- it ignores collisions, touches and raycasts (weapons, building, the camera) but fades when it blocks the view in
--- the match. Low detail (Detail): fewer trees, no shadows, no
--- drifting leaves, no perched birds turning, rarer flocks. Placement is seeded by the map's name, so every player
+-- the match. Low detail (Detail): fewer trees, clouds and leaves, no shadows, rarer flocks; the drift, leaves, wisps
+-- and perched birds move about 10 times a second (LowMotion.every), and not at all with Moving parts Off (nor do
+-- flocks set out). Placement is seeded by the map's name, so every player
 -- sees the same trees. Config.SCENERY holds the numbers. The "Spooky" style (a map's `scenery`) grows a deeper,
 -- denser wood of bare dead trees and near-black pines on dark ground, with crows, dead leaves and drifting
 -- will-o'-wisps.
@@ -15,6 +16,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
+local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local SeeOnly = require(ReplicatedStorage.Shared.SeeOnly)
 
 local Scenery = {}
@@ -343,7 +345,7 @@ end
 
 -- The Sky style's clouds and floating rocks round a flying island's footprint (lo, hi) (S.sky): a cloud sea below
 -- (heaped clouds over a flat layer, so the view down ends in white), tall cloud towers far out, a few small clouds
--- drifting past at the island's height (not in low detail) and small floating islets. Returns the drift's per-frame
+-- drifting past at the island's height (fewer in low detail) and small floating islets. Returns the drift's per-frame
 -- step, or nil.
 local function skyScene(
 	folder: Instance,
@@ -447,16 +449,13 @@ local function skyScene(
 
 	-- Drifting clouds: small heaps at the island's height, carried along the wind across a band round it and
 	-- starting again upwind once past it.
-	if low then
-		return nil
-	end
 	type Drifter = { parts: { BasePart }, offsets: { Vector3 }, at: Vector3 }
 	local drifters: { Drifter } = {}
 	local wind = Vector3.new(S.wind.X, 0, S.wind.Y).Unit
 	local side = Vector3.new(-wind.Z, 0, wind.X)
 	local span = half + K.driftReach
 	local middle = Vector3.new(center.X, 0, center.Y)
-	for _ = 1, K.drifters do
+	for _ = 1, if low then math.ceil(K.drifters * S.lowShare) else K.drifters do
 		local along = rng:NextNumber(-span, span)
 		-- Beside the island's width or past it, never through it.
 		local lateral = (half + rng:NextNumber(K.driftGap[1], K.driftGap[2]))
@@ -783,8 +782,8 @@ function Scenery.around(
 		leaf.sway = leafRng:NextNumber(0.6, 1.4)
 		leaf.phase = leafRng:NextNumber(0, 2 * math.pi)
 	end
-	if not low and #leafy > 0 then
-		for _ = 1, S.leaves do
+	if #leafy > 0 then
+		for _ = 1, if low then math.ceil(S.leaves * S.lowShare) else S.leaves do
 			local p = part(
 				folder,
 				"Leaf",
@@ -815,7 +814,7 @@ function Scenery.around(
 	local nextFlock = os.clock() + birdRng:NextNumber(S.flockEvery[1] * 0.3, S.flockEvery[1])
 	local wind = Vector3.new(S.wind.X, 0, S.wind.Y)
 
-	-- Will-o'-wisps (Spooky): pale lights low among the trees, bobbing and drifting a little (still in low detail).
+	-- Will-o'-wisps (Spooky): pale lights low among the trees, bobbing and drifting a little (at LowMotion's pace).
 	type Wisp = { part: BasePart, home: Vector3, phase: number }
 	local wisps: { Wisp } = {}
 	if spooky then
@@ -833,13 +832,14 @@ function Scenery.around(
 		end
 	end
 
+	local motionKey = {}
 	local connection = RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
-		local lowNow = Detail.low()
-		if drift and not lowNow then
-			drift(dt)
+		local step = LowMotion.every(motionKey, dt)
+		if drift and step then
+			drift(step)
 		end
-		if #wisps > 0 and not lowNow then
+		if #wisps > 0 and step then
 			local list, frames = {}, {}
 			for _, w in wisps do
 				local t = now * 0.6 + w.phase
@@ -851,7 +851,7 @@ function Scenery.around(
 			end
 			workspace:BulkMoveTo(list, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
-		if not lowNow then
+		if step then
 			for _, bird in perched do
 				if now >= bird.next then
 					bird.next = now + leafRng:NextNumber(1.5, 6)
@@ -862,7 +862,7 @@ function Scenery.around(
 			if #leaves > 0 then
 				local list, frames = {}, {}
 				for _, leaf in leaves do
-					leaf.t += dt
+					leaf.t += step
 					local fall = leaf.speed * leaf.t
 					local y = leaf.from.Y - fall
 					if y < ground + 0.05 then
@@ -883,7 +883,7 @@ function Scenery.around(
 				workspace:BulkMoveTo(list, frames, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 		end
-		if not flock and now >= nextFlock then
+		if not flock and now >= nextFlock and LowMotion.mode() ~= "Off" then
 			local angle = birdRng:NextNumber(0, 2 * math.pi)
 			local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
 			local side = Vector3.new(-dir.Z, 0, dir.X)
@@ -921,7 +921,7 @@ function Scenery.around(
 				end
 				flock = nil
 				local every = S.flockEvery
-				nextFlock = now + birdRng:NextNumber(every[1], every[2]) * (if lowNow then 2 else 1)
+				nextFlock = now + birdRng:NextNumber(every[1], every[2]) * (if Detail.low() then 2 else 1)
 			else
 				local list, frames = {}, {}
 				for _, bird in f.birds do

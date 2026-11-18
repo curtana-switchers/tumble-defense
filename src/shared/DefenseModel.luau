@@ -14,7 +14,7 @@
 -- angle, `ratchet` clicks it forward a tooth per reload (0 -> 1, never back) with its pawl riding over a tooth.
 -- A cog under a turret is carried by the aim (AimRest) and a pinion meshed with it turns as it swings (poseAim's
 -- AimCog); poseAim's DrawCog clicks round with the reload. Build cogs outside `grow` at the grown scale, so they
--- stay round. In low detail (Detail) cogs keep still; everything turned by the aim still turns.
+-- stay round. Out of full motion (LowMotion) cogs keep still; everything turned by the aim still turns.
 -- Traps without a cog of their own wear a `gearbox` (a riveted plate, a cog and its pawl) whose cog clicks a tooth
 -- each time the look works (workCog, from the client's Defense); a cog on a striking or swinging part turns with
 -- it (SwingAxle, a head's jaw). Cogs only where a mechanism would have one: tiles, pits, plants, clouds and
@@ -186,14 +186,14 @@ local function stretches(part: Part, base: number, tip: number, at: CFrame, coil
 	end
 end
 
--- Whether cogs turn here: on clients out of low detail (Detail, required late: the server builds rest poses only).
-local detail: typeof(require(script.Parent.Detail))? = nil
+-- Whether cogs turn here: on clients in full motion (LowMotion, required late: the server builds rest poses only).
+local motion: typeof(require(script.Parent.LowMotion))? = nil
 local function cogsTurn(): boolean
 	if not RunService:IsClient() then
 		return false
 	end
-	detail = detail or require(script.Parent.Detail)
-	return not (detail :: typeof(require(script.Parent.Detail))).low()
+	motion = motion or require(script.Parent.LowMotion)
+	return (motion :: typeof(require(script.Parent.LowMotion))).mode() == "Full"
 end
 
 -- A cog of `model` at `axle` (world space: its axle along +Y), `teeth` box teeth round pitch circle `radius`,
