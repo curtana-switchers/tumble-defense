@@ -3,7 +3,6 @@
 Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.18.1 approved 2026-11-05; follow-ups are ROADMAP 0.4.18.2-0.4.18.5.
 
 ## Decisions
-- 0.8.16.0 placeholders to review: the Clockwork box cosmetics' look (at M10 Cosmetic review). The DJ booth's library tracks are replaced (0.10.5.0).
 - 0.10.5.0 Layered music defaults (reversible, review at the M10 playtest): songs at 30% volume (`Config.SONG_VOLUME`; the old combat track was 28%), the build phase plays the tune at 45% of that with no beat (`Config.SONG_LEVELS`); the DJ picks are named Lounge 1-5 for the VIP songs (rename them in `Config.DJ` if they have names); the `dragon snake way+` songs wait for a future map. Vip2 and Cathedral Gardens 5 are dropped (0.10.5.1: an upload of each wasn't approved by moderation); re-upload them to bring them back.
 - 0.9.38.0 Challenges defaults (reversible, review at the M9 playtest): the Daily and Weekly pads moved into the reopened Modes spoke, now the CHALLENGES wing (the hub had no room for a second pad beside the Weekly; to undo, put the Weekly back in the hub and the Daily elsewhere); the Daily keeps 2 extra Dares at stages 3-5; the 20 Weeklies (`Config.WEEKLY_CHALLENGES`: names, loadouts, stage 6-8 plus 1-3 Dares) target about a stage 7-9 run on their map at form level 5, so they may be too hard with fixed level 5 forms; only 4 of the 20 had a live run (one per map; all 20 pass the load-time checks), so play a few. The lobby board's category tabs now size by name length (until the Leaderboard tabs task).
 - 0.9.37.0 Death costs score defaults (reversible, review at the M9 playtest): `Config.DOWN_SCORE` = 300 a down (about 5% of a normal 17-wave run's 5,000-9,000 score; the same in a party, whose runs score more); downs in a build phase (a pit fall) cost it too; the Testing Range, Practice Yard and tutorial cost nothing; the "-300" pop shows 3 s.
@@ -23,13 +22,13 @@ Every pass and product, its key, suggested price (Managed Pricing sets the real 
 - `AllWeapons` 999, `AllTraps` 1,499, `AllMaps` 1,499, launch (built 0.10.20.0; prices raised for new buyers as content is added).
 
 **Products**
-- Unlock Everything: `EverythingFull` / `EverythingMid` / `EverythingLow` 4,500 / 3,000 / 1,500, launch (built 0.10.21.0; picked by the share of its 8,189 R$ worth the player owns: under 25% / 55% / the rest; the tier hides while its price isn't under what they're missing). Its launch catalog is the 9 sold themes and 6 title effects (`Config.UNLOCK_EVERYTHING.themes`): trim it to the Cosmetic review's launch themes before launch; frozen after release (later themes sold apart).
+- Unlock Everything: `EverythingFull` / `EverythingMid` / `EverythingLow` 4,500 / 3,000 / 1,500, launch (built 0.10.21.0; picked by the share of its 8,189 R$ worth the player owns: under 25% / 55% / the rest; the tier hides while its price isn't under what they're missing). Its launch catalog is the 9 sold themes and 6 title effects (`Config.UNLOCK_EVERYTHING.themes`): all 9 sell at launch (Cosmetic review 4/4, user 2026-11-18), so nothing to trim; frozen after release (later themes sold apart).
 - `StarterPack` 99, launch (once per player).
 - `UnlockSmall` / `UnlockMedium` / `UnlockLarge` 75 / 100 / 150, launch.
 - In-run helpers, launch (Casual runs only): `BuyIn` Second Chance 49, `CoinPouch` 25, `TeamPouch` 75, `Overclock` 35, `SpeedBoots` 25, `RegenTonic` 25, `AutoRepair` 25, `XpBoost` 49, `PartyXpBoost` 149 (suggested by Claude, not yet reviewed).
 - `SupplySmall` / `SupplyMedium` / `SupplyLarge` 49 / 99 / 199, launch.
 - Title effects 6 x `Title<id>`: Sunset 79, Lagoon 79, Royal 99, Lantern Glow 99, Shimmer 99, Rainbow 149 (suggested by Claude 2026-11-18; 604 R$ for all six), launch. The four plain colours are reward track levels 7, 12, 17, 23.
-- Themes: 3 products per theme, `<Theme>Bundle` 299, `<Theme>Confetti` 49, `<Theme>Weapons` 99 (27 for 9 themes, was 45: Trap Skins and the Core only in the Bundle). Which themes sell at launch: the Cosmetic review.
+- Themes: 3 products per theme, `<Theme>Bundle` 299, `<Theme>Confetti` 49, `<Theme>Weapons` 99 (27 for 9 themes, was 45: Trap Skins and the Core only in the Bundle). All 9 sell at launch (Cosmetic review 4/4, user 2026-11-18; `Config.THEMES_HELD` empty).
 - `AdXpRun`, `AdDailyBox`: ad rewards, never sold; only once Roblox serves ads.
 - Emotes `Emote<id>`: held back (`Config.EMOTES_ON`, After launch).
 

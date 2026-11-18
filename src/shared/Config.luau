@@ -5377,7 +5377,7 @@ Config.DAILY_BOX = table.freeze({
 	banked: number,
 }
 -- Sold themes held back from launch (CosmeticRules.onSale; the Cosmetic review's pick, user 2026-11-17): hidden for
--- After launch and never a daily box Theme roll.
+-- After launch and never a daily box Theme roll. Empty: all 9 sell at launch (user 2026-11-18).
 Config.THEMES_HELD = table.freeze({} :: { string })
 -- The VIP lounge's DJ booth (DjRules, DjService, DjMenu; user 2026-11-11): a VIP picks the lobby's music for everyone
 -- from `tracks` (the first is the lobby's own), at most once every `cooldown` seconds per server. The pick stays until
