@@ -7,8 +7,10 @@
 -- their rest in the body's top frame, so a hop (TrapJuice) carries them, and leaves Transparency and
 -- LocalTransparencyModifier alone (Broken fading, ViewGhost). None of these parts are posed by the fire animations.
 -- Only near the camera and on screen (every frame within Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_MID_ANIM_INTERVAL out
--- to ENEMY_FAR_ANIM_DISTANCE); back at rest while building, sold, Broken, Dazed or Unmounted, and off in low detail
--- (Detail). One RenderStepped loop for every trap.
+-- to ENEMY_FAR_ANIM_DISTANCE); back at rest while building, sold, Broken, Dazed or Unmounted. One RenderStepped loop
+-- for every trap. In low detail (Detail) the shared LowMotion stepper moves only the nearest few, about 10 times a
+-- second: their idle life, and their main cog clicking a tooth round now and then (DefenseModel.idleCog; full detail
+-- clicks it per shot instead), so every trap attaches here.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -16,6 +18,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseModel = require(ReplicatedStorage.Shared.DefenseModel)
 local Detail = require(ReplicatedStorage.Shared.Detail)
+local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 
 local ATTR = BuildRules.ATTR
@@ -26,6 +29,7 @@ local BLACK = Color3.new(0, 0, 0)
 local ON_SCREEN_NEAR = 15 -- studs: always animate this close, even just off screen
 local SMOKE = Color3.fromRGB(225, 222, 215)
 local PUFF_GAP = 0.8 -- seconds between chimney puffs
+local CLICK_EASE = 0.3 -- share of a low-detail click gap the cog's click takes
 
 -- A part with what it is at rest: its frame in the body's top frame, colour and size.
 type Held = { part: BasePart, rest: CFrame, color: Color3, size: Vector3 }
@@ -41,6 +45,7 @@ type Entry = {
 	active: boolean,
 	lastAt: number,
 	connection: RBXScriptConnection,
+	cogs: boolean,
 }
 
 local function hold(model: Model, top: CFrame, names: { [string]: boolean }): { Held }
@@ -364,8 +369,7 @@ local function still(entry: Entry): boolean
 	local instance = entry.instance
 	local now = MatchClock.now()
 	local buildEnd, dazed = instance:GetAttribute(ATTR.BuildEnd), instance:GetAttribute(ATTR.DazedUntil)
-	return Detail.low()
-		or (typeof(buildEnd) == "number" and now < buildEnd)
+	return (typeof(buildEnd) == "number" and now < buildEnd)
 		or instance:GetAttribute(ATTR.SellEnd) ~= nil
 		or instance:GetAttribute(ATTR.Broken) == true
 		or instance:GetAttribute(ATTR.Unmounted) == true
@@ -379,18 +383,54 @@ local function rest(entry: Entry)
 	entry.active = false
 end
 
+local function fresh(entry: Entry)
+	if entry.dirty then
+		rest(entry)
+		entry.rig = nil
+		entry.dirty = false
+	end
+end
+
+local function rigOf(entry: Entry, top: CFrame): Rig?
+	if not entry.rig then
+		local build = RIGS[entry.id]
+		entry.rig = if build then build(entry.model, top) else nil
+	end
+	return entry.rig
+end
+
+-- Low detail (LowMotion): idle life, and the main cog clicking a tooth every Config.LOW_MOTION_CLICK seconds.
+local function lowStep(entry: Entry, now: number)
+	fresh(entry)
+	if not entry.body.Parent or still(entry) then
+		rest(entry)
+		return
+	end
+	local top = topOf(entry.body)
+	local t = now + entry.phase
+	local rig = rigOf(entry, top)
+	if rig then
+		entry.active = true
+		rig.step(top, t)
+	end
+	if entry.cogs then
+		local clicks = t / Config.LOW_MOTION_CLICK
+		local into = math.clamp((clicks % 1) / CLICK_EASE, 0, 1)
+		entry.cogs = DefenseModel.idleCog(entry.model, math.floor(clicks) + 1 - (1 - into) ^ 2)
+	end
+end
+
 local function tick()
 	local camera = workspace.CurrentCamera
-	if not camera then
+	if not camera or Detail.low() then
 		return
 	end
 	local eye = camera.CFrame.Position
 	local clock = os.clock()
 	for entry in entries do
-		if entry.dirty then
-			rest(entry)
-			entry.rig = nil
-			entry.dirty = false
+		fresh(entry)
+		if not RIGS[entry.id] then
+			continue
 		end
 		local position = entry.body.Position
 		local away = (position - eye).Magnitude
@@ -404,10 +444,7 @@ local function tick()
 		end
 		entry.lastAt = clock
 		local top = topOf(entry.body)
-		if not entry.rig then
-			entry.rig = RIGS[entry.id](entry.model, top)
-		end
-		local rig = entry.rig
+		local rig = rigOf(entry, top)
 		if rig then
 			entry.active = true
 			rig.step(top, clock + entry.phase)
@@ -417,9 +454,6 @@ end
 
 -- Starts idle life on a placed defense of look `id` (its Model and Body). Returns its cleanup.
 function TrapIdle.attach(instance: Instance, model: Model, body: BasePart, id: string): () -> ()
-	if not RIGS[id] then
-		return function() end
-	end
 	local entry: Entry
 	entry = {
 		instance = instance,
@@ -438,13 +472,20 @@ function TrapIdle.attach(instance: Instance, model: Model, body: BasePart, id: s
 				entry.dirty = true
 			end
 		end),
+		cogs = true,
 	}
 	entries[entry] = true
+	local stopLow = LowMotion.add(body, function(now)
+		lowStep(entry, now)
+	end, function()
+		rest(entry)
+	end)
 	if not loop then
 		loop = RunService.RenderStepped:Connect(tick)
 	end
 	return function()
 		entry.connection:Disconnect()
+		stopLow()
 		rest(entry)
 		entries[entry] = nil
 		local smoke = model:FindFirstChild("IdleSmoke", true)

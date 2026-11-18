@@ -23,7 +23,7 @@
 -- pitched with the aim like Shoot; the left hand holds the string drawn back with an arrow on it (solved each frame
 -- to reach it, `reachTo`), lets go at each shot, reaches forward for the string, nocks a new arrow and draws again
 -- before the next (WeaponModel.poseBow). Every weapon's clockwork cog clicks round on each strike and spins while a
--- beam burns (`turnCog`; still in low detail). While the player moves, the legs and the root's hops,
+-- beam burns (`turnCog`; about 10 times a second in low detail, LowMotion). While the player moves, the legs and the root's hops,
 -- lunges and spins fade back to Roblox's walk (or StrafeAnimator's sidestep and backpedal); standing still keeps the full-body moves. Emotes (EmoteMoves, from
 -- the player attributes EmoteMoves.ATTR) play over everything instead, the held weapon hidden, for every player
 -- with no weapon too (the lobby); moving leaves the legs to the walk, attacking, going down or jumping out of a loop ends one (`onEmoteEnded` hears the
@@ -33,7 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Detail = require(ReplicatedStorage.Shared.Detail)
+local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local EmoteMoves = require(ReplicatedStorage.Shared.EmoteMoves)
 local Poses = require(ReplicatedStorage.Shared.Poses)
 local StrafeAnimator = require(ReplicatedStorage.Shared.StrafeAnimator)
@@ -535,7 +535,8 @@ local function ease(alpha: number, curve: ("in" | "out")?): number
 end
 
 -- Turns `player`'s weapon cog: a quick click per strike of the attack at `attackAt` (`since` seconds ago), and a
--- steady spin `channel` of full speed while a beam burns. Still in low detail.
+-- steady spin `channel` of full speed while a beam burns. In low detail posed only about 10 times a second and near
+-- the camera (LowMotion.due).
 local function turnCog(
 	player: Player,
 	tool: Instance,
@@ -545,9 +546,6 @@ local function turnCog(
 	channel: number,
 	dt: number
 )
-	if Detail.low() then
-		return
-	end
 	local state = cogTurns[player]
 	if not state then
 		state = { at = attackAt, base = 0, strikes = #link.strikes, angle = math.huge }
@@ -564,7 +562,10 @@ local function turnCog(
 		clicks += ease(math.clamp((since - strike.at) / COG_CLICK_TIME, 0, 1), "out")
 	end
 	local angle = -clicks * COG_CLICK
-	if angle ~= state.angle then
+	local handle = tool:FindFirstChild("Handle")
+	if
+		angle ~= state.angle and (not handle or not handle:IsA("BasePart") or LowMotion.due(player, handle.Position))
+	then
 		state.angle = angle
 		WeaponModel.turnCogs(tool, angle)
 	end

@@ -307,8 +307,8 @@ local function poseCog(model: Model, key: string, angle: number)
 	end
 end
 
--- Turns cog `key` of `model` to `angle` radians about its axle (counterclockwise seen from the axle's tip). Still in
--- low detail and on the server.
+-- Turns cog `key` of `model` to `angle` radians about its axle (counterclockwise seen from the axle's tip). Still on
+-- the server and in low detail (where `idleCog` clicks the main cog instead).
 function DefenseModel.turnCog(model: Model, key: string, angle: number)
 	if cogsTurn() then
 		poseCog(model, key, angle)
@@ -336,7 +336,7 @@ local function makeRatchet(
 	end
 end
 
-local poseRatchet: (model: Model, key: string) -> ()
+local poseRatchet: (model: Model, key: string, extra: number?) -> ()
 
 -- Clicks ratchet cog `key` (makeRatchet) round as a reload runs from `share` 0 to 1: forward only, slow then
 -- snapping onto the next tooth, its pawl riding up the tooth and dropping. A share that falls (a shot) only starts
@@ -364,15 +364,15 @@ function DefenseModel.carryCogs(model: Model, offset: CFrame?)
 	end
 end
 
--- Poses ratchet cog `key` and its pawl as far as it has turned ({key}Turned).
-poseRatchet = function(model: Model, key: string)
+-- Poses ratchet cog `key` and its pawl as far as it has turned ({key}Turned), plus `extra` teeth (idleCog).
+poseRatchet = function(model: Model, key: string, extra: number?)
 	local teeth, click = model:GetAttribute(`{key}Teeth`), model:GetAttribute(`{key}Click`)
 	local top = cogTop(model)
 	if typeof(teeth) ~= "number" or typeof(click) ~= "number" or not top then
 		return
 	end
 	local turned = model:GetAttribute(`{key}Turned`)
-	local teethTurned = (if typeof(turned) == "number" then turned else 0) * click
+	local teethTurned = (if typeof(turned) == "number" then turned else 0) * click + (extra or 0)
 	poseCog(model, key, -teethTurned * 2 * math.pi / teeth)
 	local lift = PAWL_LIFT * math.sin(math.pi * (teethTurned % 1))
 	for _, part in model:GetChildren() do
@@ -383,6 +383,21 @@ poseRatchet = function(model: Model, key: string)
 			end
 		end
 	end
+end
+
+-- Low detail's cheap clockwork (the client's TrapIdle, through LowMotion): poses only `model`'s main ratchet (its
+-- work cog, else its reload ratchet; not a turret's pinion, which turns meshed with its turntable) and its pawl,
+-- `teeth` teeth forward of where it last turned. False when it has none.
+function DefenseModel.idleCog(model: Model, teeth: number): boolean
+	local key = model:GetAttribute("WorkCog")
+	if typeof(key) ~= "string" then
+		key = model:GetAttribute("DrawCog")
+	end
+	if typeof(key) ~= "string" then
+		return false
+	end
+	poseRatchet(model, key, teeth)
+	return true
 end
 
 -- Clicks a look's work cog (`gearbox`) round as its strike or shot runs from `share` 0 to 1 (ratchet).

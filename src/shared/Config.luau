@@ -2400,6 +2400,15 @@ Config.LOW_DETAIL_AFTER = 3
 Config.DETAIL_NUMBERS = 40
 Config.LOW_DETAIL_NUMBERS = 12
 Config.LOW_DETAIL_BURST = 0.5
+-- Cheap motion in low detail (LowMotion): cogs, trap idle life and wave-clear reactions on at most LOW_MOTION_MODELS
+-- models (the nearest) within LOW_MOTION_RANGE studs of the camera, each moved LOW_MOTION_RATE times a second,
+-- staggered over frames; a cog clicks a tooth every LOW_MOTION_CLICK seconds. Nothing moves while the smoothed frame
+-- rate is under LOW_MOTION_FPS.
+Config.LOW_MOTION_MODELS = 4
+Config.LOW_MOTION_RANGE = 45
+Config.LOW_MOTION_RATE = 10
+Config.LOW_MOTION_CLICK = 1.5
+Config.LOW_MOTION_FPS = 30
 
 -- Studs an enemy's lane may sit to either side of its route, so crowds spread across the path. Bigger enemies
 -- get less, so their bodies stay within ENEMY_LANE_HALF_WIDTH of the route (maps keep that much clear).

@@ -3,11 +3,13 @@
 -- or Build) gnomes cheer (Components/Gnome), Decoy Dummies wobble on their post (DecoyLook) and the Core's cogs whirr
 -- a victory turn (Components/Core). Not when the Core fell this wave (a lost run, the tutorial's scripted loss) nor on
 -- the last wave (Ended: the end screen). `start` gives each its own start time, a little apart so they don't move in
--- lockstep, and none far from the camera or in low detail (Detail).
+-- lockstep, and none far from the camera. In low detail (Detail) only the first Config.LOW_MOTION_MODELS within
+-- LOW_MOTION_RANGE of the camera react, and none while the frame rate is low (LowMotion).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
+local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 
 local ATTR = MatchRules.ATTR
@@ -18,6 +20,7 @@ local SPREAD = 0.35 -- seconds of random delay
 
 local cleared = Instance.new("BindableEvent")
 local watching = false
+local lowStarted = 0 -- low-detail reactions started this clear
 
 local function watch()
 	if watching then
@@ -39,6 +42,7 @@ local function watch()
 		if phase == "Combat" then
 			fell = false
 		elseif was == "Combat" and (phase == "Perk" or phase == "Build") and not fell then
+			lowStarted = 0
 			cleared:Fire()
 		end
 	end)
@@ -56,10 +60,15 @@ end
 -- When (os.clock) a reaction at `position` should start, or nil when it shouldn't play here.
 function WaveClear.start(position: Vector3): number?
 	local camera = workspace.CurrentCamera
-	if Detail.low() or not camera then
+	if not camera then
 		return nil
 	end
-	if (camera.CFrame.Position - position).Magnitude > Config.ENEMY_FAR_ANIM_DISTANCE then
+	if Detail.low() then
+		if lowStarted >= Config.LOW_MOTION_MODELS or not LowMotion.calm() or not LowMotion.near(position) then
+			return nil
+		end
+		lowStarted += 1
+	elseif (camera.CFrame.Position - position).Magnitude > Config.ENEMY_FAR_ANIM_DISTANCE then
 		return nil
 	end
 	return os.clock() + math.random() * SPREAD

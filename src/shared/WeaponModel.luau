@@ -8,7 +8,7 @@
 -- Clockwork (M10, as DefenseModel's): every model wears brass trim (bands, `rivets`); only a weapon with a mechanism
 -- wears a `cog` (the crossbows' pump, winch and spool, the bomb's timer; the Sunbeam Staff's rays turn instead), on a
 -- +X face (the side the thumbnails and the over-the-shoulder camera see). WeaponAnimator turns them (`turnCogs`): a
--- click per strike, a steady spin while a beam burns; still in low detail. Blades, hafts and bows have no cog.
+-- click per strike, a steady spin while a beam burns; less often in low detail. Blades, hafts and bows have no cog.
 local Skins = require(script.Parent.Skins)
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -193,7 +193,7 @@ end
 local cogParts: { [Instance]: { BasePart } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Turns every cog of `tool` to `angle` radians on its axle (WeaponAnimator: a click per strike, a channel's steady
--- spin). Client only; still in low detail (the caller's check).
+-- spin). Client only; less often in low detail (the caller's check).
 function WeaponModel.turnCogs(tool: Instance, angle: number)
 	local parts: { BasePart } = cogParts[tool]
 	if not parts then

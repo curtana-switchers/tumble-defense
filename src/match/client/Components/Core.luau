@@ -5,7 +5,7 @@
 -- (MatchRules.ATTR). Wears the Core skin in CoreSkin (CosmeticRules), its colour, material and particles, else the map's.
 -- Clockwork (M10, the defenders' look): it floats over a riveted iron plinth on the floor below it, where a big
 -- brass-hubbed cog turns the other way to the crystal under a brass spindle reaching up to it, a pinion meshed beside it,
--- and both lurch a tooth ahead on each hit (still in low detail; no plinth where the Core sits too low for one).
+-- and both lurch a tooth ahead on each hit (in low detail through LowMotion, about 10 times a second when near; no plinth where the Core sits too low for one).
 -- When a wave is cleared (WaveClear) the crystal hops and the cogs whirr a whole victory turn.
 -- Local to this client; the server's part stays where the map puts it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local Detail = require(ReplicatedStorage.Shared.Detail)
+local LowMotion = require(ReplicatedStorage.Shared.LowMotion)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Skins = require(ReplicatedStorage.Shared.Skins)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -253,6 +254,19 @@ return function(instance: Instance): Types.Cleanup
 		end
 		lastHp = hp
 	end)
+	-- The cogs turn against the crystal and lurch a tooth ahead on each hit; each victory turn eases in and out over
+	-- the reaction, and stays turned.
+	local function turnCogs(now: number)
+		if not clockwork then
+			return
+		end
+		local cheer = math.clamp((now - cheerAt) / WaveClear.TIME, 0, 1)
+		local lurch = 1 - math.clamp((now - hitAt) / LURCH_TIME, 0, 1)
+		local teeth = hits - lurch * lurch
+		local turns = cheers - 1 + cheer * cheer * (3 - 2 * cheer)
+		turnClockwork(clockwork, -now * COG_SPEED - teeth * 2 * math.pi / COG_TEETH - math.max(turns, 0) * 2 * math.pi)
+	end
+	local stopLow = if clockwork then LowMotion.add(core, turnCogs) else nil
 	local render = RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		local hit = 1 - math.clamp((now - hitAt) / HIT_TIME, 0, 1)
@@ -273,16 +287,8 @@ return function(instance: Instance): Types.Cleanup
 			* TILT
 		light.Color = color
 		light.Brightness = LIGHT_BRIGHTNESS + (HIT_BRIGHTNESS - LIGHT_BRIGHTNESS) * hit
-		-- The cogs turn against the crystal and lurch a tooth ahead on each hit.
-		if clockwork and not Detail.low() then
-			local lurch = 1 - math.clamp((now - hitAt) / LURCH_TIME, 0, 1)
-			local teeth = hits - lurch * lurch
-			-- Each victory turn eases in and out over the reaction, and stays turned.
-			local turns = cheers - 1 + cheer * cheer * (3 - 2 * cheer)
-			turnClockwork(
-				clockwork,
-				-now * COG_SPEED - teeth * 2 * math.pi / COG_TEETH - math.max(turns, 0) * 2 * math.pi
-			)
+		if not Detail.low() then
+			turnCogs(now)
 		end
 	end)
 
@@ -291,6 +297,9 @@ return function(instance: Instance): Types.Cleanup
 		hpChanged:Disconnect()
 		skinChanged:Disconnect()
 		render:Disconnect()
+		if stopLow then
+			stopLow()
+		end
 		light:Destroy()
 		if clockwork then
 			clockwork.model:Destroy()
