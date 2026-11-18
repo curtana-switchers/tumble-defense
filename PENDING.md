@@ -23,7 +23,7 @@ Every pass and product, its key, suggested price (Managed Pricing sets the real 
 - `AllWeapons` 999, `AllTraps` 1,499, `AllMaps` 1,499, launch (built 0.10.20.0; prices raised for new buyers as content is added).
 
 **Products**
-- Unlock Everything: three products at falling prices from 4,500 by how much the player owns, launch (Catalog changes).
+- Unlock Everything: `EverythingFull` / `EverythingMid` / `EverythingLow` 4,500 / 3,000 / 1,500, launch (built 0.10.21.0; picked by the share of its 8,189 R$ worth the player owns: under 25% / 55% / the rest; the tier hides while its price isn't under what they're missing). Its launch catalog is the 9 sold themes and 6 title effects (`Config.UNLOCK_EVERYTHING.themes`): trim it to the Cosmetic review's launch themes before launch; frozen after release (later themes sold apart).
 - `StarterPack` 99, launch (once per player).
 - `UnlockSmall` / `UnlockMedium` / `UnlockLarge` 75 / 100 / 150, launch.
 - In-run helpers, launch (Casual runs only): `BuyIn` Second Chance 49, `CoinPouch` 25, `TeamPouch` 75, `Overclock` 35, `SpeedBoots` 25, `RegenTonic` 25, `AutoRepair` 25, `XpBoost` 49, `PartyXpBoost` 149 (suggested by Claude, not yet reviewed).

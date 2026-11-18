@@ -3,7 +3,8 @@
 -- (CosmeticRules.THEMES, after a status, its icon by its name) as a row of its products (Config.THEME_PRODUCTS:
 -- Bundle, Confetti, Core, Weapon Skins, Trap Skins), each a picture over its name and a Robux button
 -- (RequestBuyCosmetic; "Owned" once every cosmetic in it is). Tapping a picture shows what the product gives, as a
--- grid (owned ones ticked) with its own Buy button and Back. Shelf tab (CosmeticRules.SHELF) in sections: "Title
+-- grid (owned ones ticked) with its own Buy button and Back; an Unlock Everything owner (EverythingRules.ATTR) doesn't
+-- see the themes it covers, the rest closing up ("Every theme is yours" when none is left). Shelf tab (CosmeticRules.SHELF) in sections: "Title
 -- Effects" while the Cog Shelf is hidden (Config.COG_SHELF.on, 0.10.19.0), only the title effects (TitleLook, drawn
 -- on the title you wear); as the Cog Shelf (C1, 2026-11-16) each theme's Confetti and Core skin too. Each a picture
 -- over its name and a button: its Robux price (RequestBuyCosmetic), the reward track level that pays it, its Cog
@@ -13,7 +14,8 @@
 -- pick screen, StarterPick; "Owned" once bought, StarterPackRules.ATTR.Bought), VIP and Loadout Presets, each a row
 -- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true), then
 -- the shortcut packs All Weapons, All Traps and All Maps while PackRules.shown offers them (or "Owned"), the rows
--- closing up.
+-- closing up. Unlock Everything first, while EverythingRules.offer offers a tier (its price; RequestBuyEverything) or
+-- "Owned"; its owner doesn't see the passes it covers, and nobody sees the Starter Pack while it has nothing to pick.
 -- Supplies (user 2026-11-14): the saved consumable stock (StockView; tapping a good asks to buy one for its Cogs,
 -- RequestBuyStock), then the supply crates (Config.SUPPLY_CRATES), each a card with its Robux button
 -- (RequestBuyCrate); holding a crate lists what's in it. Prices come from Products (Managed Pricing), looked up while
@@ -29,6 +31,7 @@ local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local CosmeticMenu = require(script.Parent.CosmeticMenu)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local EverythingRules = require(ReplicatedStorage.Shared.EverythingRules)
 local PackRules = require(ReplicatedStorage.Shared.PackRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
@@ -62,8 +65,10 @@ local PASS_ROW = 88
 local BUTTON_WIDTH = 120
 -- The passes the Passes tab sells, in order, after the Starter Pack (a product, STARTER).
 local STARTER = "StarterPack"
+-- Unlock Everything's row (its products, EverythingRules.PRODUCTS), first.
+local EVERYTHING = "Everything"
 local PASSES = { "Vip", "LoadoutPresets", "AllWeapons", "AllTraps", "AllMaps" }
-local PASS_ROWS = { STARTER, "Vip", "LoadoutPresets", "AllWeapons", "AllTraps", "AllMaps" }
+local PASS_ROWS = { EVERYTHING, STARTER, "Vip", "LoadoutPresets", "AllWeapons", "AllTraps", "AllMaps" }
 -- Emote cards to a row.
 local EMOTE_COLUMNS = 4
 -- Supplies: the stock row's height, and a crate card's.
@@ -128,6 +133,16 @@ end
 function ShopMenu.new(gui: ScreenGui): Menu
 	local player = Players.LocalPlayer
 	local buyCosmetic, buyPass = Remotes.get("RequestBuyCosmetic"), Remotes.get("RequestBuyPass")
+	local buyEverything = Remotes.get("RequestBuyEverything")
+	local function hasEverything(): boolean
+		return player:GetAttribute(EverythingRules.ATTR) == true
+	end
+	-- The Unlock Everything product offered now (nil for none).
+	local function everythingOffer(): string?
+		return EverythingRules.offer(EverythingRules.holdings(player:GetAttributes()), function(product)
+			return Products.price("Product", product)
+		end)
+	end
 
 	local menu = Ui.menu(gui, "Shop", "SHOP")
 	Icons.menuIcon(menu, "Shop")
@@ -186,17 +201,23 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	type Card = { key: string, button: TextButton }
 	local cards: { Card } = {}
 	local showDetail: (key: string) -> ()
-	local y = 0
+	-- Each theme's section, in order (laid out by layoutThemes).
+	local themeSections: { { id: string, frame: Frame } } = {}
 	local count = #Config.THEME_PRODUCTS
 	local each = (WIDTH - 2 * Ui.PAD - (count - 1) * Ui.GAP) / count
 	local picture = math.floor(math.min(PICTURE, each - 8))
 	for _, themeId in CosmeticRules.THEMES do
 		local theme = Config.COSMETIC_THEMES[themeId]
-		local icon = Icons.make(themes, (theme.status :: any) :: Icons.Kind, THEME_TITLE - 2)
+		local section = Instance.new("Frame")
+		section.Name = themeId
+		section.BackgroundTransparency = 1
+		section.Parent = themes
+		local y = 0
+		local icon = Icons.make(section, (theme.status :: any) :: Icons.Kind, THEME_TITLE - 2)
 		icon.AnchorPoint = Vector2.new(0, 0)
 		icon.Position = UDim2.fromOffset(Ui.PAD, y + 1)
 		local title = Ui.label(
-			themes,
+			section,
 			`{themeId}Title`,
 			`{string.upper(theme.name)} · after {Config.STATUSES[theme.status].displayName}`,
 			"Heading"
@@ -213,11 +234,11 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			local shown = if shownId then Config.COSMETICS[shownId] else nil
 			local pictureButton: GuiButton
 			if shown and shown.form and shownId then
-				local tile = FormTile.new(themes, `{key}Picture`)
+				local tile = FormTile.new(section, `{key}Picture`)
 				tile.set(shown.form, { skin = shownId, level = false, mark = "" })
 				pictureButton = tile.button
 			elseif shown then
-				local card = CosmeticMenu.card(themes, `{key}Picture`, shown)
+				local card = CosmeticMenu.card(section, `{key}Picture`, shown)
 				card.set(true, false, if part.suffix == "Bundle" then "All" else nil)
 				pictureButton = card.button
 			else
@@ -229,12 +250,12 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			pictureButton.Activated:Connect(function()
 				showDetail(key)
 			end)
-			local name = LoadoutBar.caption(themes, `{key}Name`)
+			local name = LoadoutBar.caption(section, `{key}Name`)
 			name.Text = part.name
 			name.AnchorPoint = Vector2.new(0.5, 0)
 			name.Position = UDim2.fromOffset(middle, y + picture + 2)
 			name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
-			local button = Ui.button(themes, `{key}Buy`, "", "Body")
+			local button = Ui.button(section, `{key}Buy`, "", "Body")
 			button.AnchorPoint = Vector2.new(0.5, 0)
 			button.Position = UDim2.fromOffset(middle, y + picture + 4 + NAME_HEIGHT)
 			button.Size = UDim2.fromOffset(each - 4, Ui.TOUCH)
@@ -245,8 +266,28 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			table.insert(cards, { key = key, button = button })
 		end
 		y += picture + 4 + NAME_HEIGHT + Ui.TOUCH + 2 * Ui.GAP
+		section.Size = UDim2.fromOffset(WIDTH, y)
+		table.insert(themeSections, { id = themeId, frame = section })
 	end
-	themes.CanvasSize = UDim2.fromOffset(0, y)
+	local allOwned = Ui.label(themes, "AllOwned", "Every theme is yours: Unlock Everything", "Body")
+	allOwned.Position = UDim2.fromOffset(Ui.PAD, Ui.GAP)
+	allOwned.Size = UDim2.fromOffset(WIDTH - 2 * Ui.PAD, 40)
+	allOwned.TextColor3 = COLOR.Brass
+	-- Lays the shown theme sections out top to bottom: all but those Unlock Everything covers for its owner.
+	local function layoutThemes()
+		local everything = hasEverything()
+		local top = 0
+		for _, entry in themeSections do
+			entry.frame.Visible = not (everything and EverythingRules.coversTheme(entry.id))
+			if entry.frame.Visible then
+				entry.frame.Position = UDim2.fromOffset(0, top)
+				top += entry.frame.Size.Y.Offset
+			end
+		end
+		allOwned.Visible = top == 0
+		themes.CanvasSize = UDim2.fromOffset(0, if top == 0 then 40 + Ui.GAP else top)
+	end
+	layoutThemes()
 
 	-- The detail view over the Themes list: Back, the product's name, what it does, how much is owned, Buy, and a
 	-- grid of what it gives.
@@ -518,7 +559,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	end
 	for i, key in PASS_ROWS do
 		local top = (i - 1) * (PASS_ROW + Ui.GAP)
-		local name, text = Products.describe(key)
+		local name, text = Products.describe(if key == EVERYTHING then EverythingRules.PRODUCTS[1] else key)
 		local row = Instance.new("Frame")
 		row.Name = key
 		Ui.fill(row, COLOR.WoodDark)
@@ -533,7 +574,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		title.Position = UDim2.fromOffset(Ui.PAD, 4)
 		title.Size = UDim2.new(1, -(3 * Ui.PAD + BUTTON_WIDTH), 0, 22)
 		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.TextColor3 = if key == "Vip" then COLOR.Vip elseif key == STARTER then COLOR.Coin else COLOR.Cream
+		title.TextColor3 = if key == "Vip" or key == EVERYTHING
+			then COLOR.Vip
+			elseif key == STARTER then COLOR.Coin
+			else COLOR.Cream
 		local line = Ui.label(row, "Text", text, "Small")
 		line.Position = UDim2.fromOffset(Ui.PAD, 28)
 		line.Size = UDim2.new(1, -(3 * Ui.PAD + BUTTON_WIDTH), 0, PASS_ROW - 32)
@@ -549,6 +593,14 @@ function ShopMenu.new(gui: ScreenGui): Menu
 				if not starterOwned() then
 					StarterPick.open()
 				end
+			elseif key == EVERYTHING then
+				local offer = everythingOffer()
+				local why = offer and Products.unavailable("Product", offer)
+				if why then
+					Ui.toast(why)
+				elseif offer and not hasEverything() then
+					buyEverything:FireServer()
+				end
 			else
 				buy("Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
 			end
@@ -558,10 +610,17 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	end
 	-- Whether the Passes tab shows row `key`: always, but a shortcut pack only while owned or offered (PackRules.shown).
 	local function passShown(key: string): boolean
-		if not table.find(PackRules.KEYS, key) then
+		local attributes = player:GetAttributes()
+		if key == EVERYTHING then
+			return hasEverything() or everythingOffer() ~= nil
+		elseif key == STARTER then
+			return starterOwned()
+				or StarterPackRules.hasChoices(UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks]))
+		elseif hasEverything() and EverythingRules.covers(key) then
+			return false
+		elseif not table.find(PackRules.KEYS, key) then
 			return true
 		end
-		local attributes = player:GetAttributes()
 		if PackRules.owns(attributes, key) then
 			return true
 		end
@@ -737,6 +796,8 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		for key, button in passButtons do
 			if key == STARTER then
 				paintBuy(button, "Product", key, starterOwned())
+			elseif key == EVERYTHING then
+				paintBuy(button, "Product", everythingOffer() or EverythingRules.PRODUCTS[1], hasEverything())
 			else
 				paintBuy(button, "Pass", key, player:GetAttribute(Products.passAttr(key)) == true)
 			end
@@ -811,6 +872,10 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		player:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(refresh)
+	player:GetAttributeChangedSignal(EverythingRules.ATTR):Connect(function()
+		layoutThemes()
+		refresh()
+	end)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(refresh)
 	player:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(refresh)
 	player:GetAttributeChangedSignal(StockRules.ATTR.Stock):Connect(refresh)

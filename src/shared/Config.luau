@@ -5171,6 +5171,10 @@ Config.PRODUCTS = table.freeze((function()
 		SupplySmall = { id = 0, name = "Small Supply Crate" },
 		SupplyMedium = { id = 0, name = "Supply Crate" },
 		SupplyLarge = { id = 0, name = "Large Supply Crate" },
+		-- Unlock Everything (Config.UNLOCK_EVERYTHING), one product per tier, falling prices.
+		EverythingFull = { id = 0, name = "Unlock Everything" },
+		EverythingMid = { id = 0, name = "Unlock Everything" },
+		EverythingLow = { id = 0, name = "Unlock Everything" },
 	}
 	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
 	local emoteIds: { [string]: number } = {}
@@ -5396,6 +5400,39 @@ Config.PASSES = table.freeze({
 	AllTraps = { id = 0, name = "All Traps" },
 	AllMaps = { id = 0, name = "All Maps" },
 } :: { [string]: Types.Product })
+-- Unlock Everything (user 2026-11-17, profile decided 2026-11-18; EverythingRules, Common.Everything): one purchase
+-- owns everything sold but consumables. The saved `everything` flag counts as owning `passes` (the shortcut packs'
+-- later weapons, traps and maps included); the launch catalog's cosmetics (`themes`' every theme product, `titles`'
+-- title effects; frozen here, so themes added later are sold apart) are granted into the profile. Three products at
+-- falling prices (`tiers`, set on the dashboard, suggested 4,500 / 3,000 / 1,500 R$, never here): the first tier whose
+-- `below` the share the player already owns is under, the share weighed by `worth` (suggested Robux prices, used only
+-- as weights: a theme by its Bundle, a pack or theme by the part of it owned). Hidden while its price isn't under what
+-- the player is missing. Emotes are held back (Config.EMOTES_ON), so not in it. Provisional.
+Config.UNLOCK_EVERYTHING = table.freeze({
+	passes = table.freeze({ "AllWeapons", "AllTraps", "AllMaps", "Vip", "TumblePass", "LoadoutPresets" }),
+	themes = table.freeze({ "Frost", "Ember", "Storm", "Thorn", "Tide", "Tar", "Rust", "Shock", "Scald" }),
+	titles = table.freeze({ "Sunset", "Lagoon", "Royal", "Lantern", "Shimmer", "Rainbow" }),
+	tiers = table.freeze({
+		table.freeze({ key = "EverythingFull", below = 0.25 }),
+		table.freeze({ key = "EverythingMid", below = 0.55 }),
+		table.freeze({ key = "EverythingLow", below = math.huge }),
+	}),
+	worth = table.freeze({
+		AllWeapons = 999,
+		AllTraps = 1499,
+		AllMaps = 1499,
+		Vip = 399,
+		TumblePass = 399,
+		LoadoutPresets = 99,
+		theme = 299,
+		Sunset = 79,
+		Lagoon = 79,
+		Royal = 99,
+		Lantern = 99,
+		Shimmer = 99,
+		Rainbow = 149,
+	} :: { [string]: number }),
+})
 -- Seconds before a failed price lookup (Products) is tried again.
 Config.PRICE_RETRY_TIME = 30
 

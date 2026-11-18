@@ -12,7 +12,9 @@
 -- Game passes are Config.PASSES: `start` looks up what each player owns (cached, shown as their
 -- Products.passAttr attributes), `promptPass` sells one and `onPass` handlers run when it's bought here.
 -- A placeholder id (0) is faked as bought in Studio and refused live; a placeholder pass is owned only
--- after a faked purchase. In Studio, ServerStorage.DebugGrantProduct (BindableEvent: player, key) grants a product
+-- after a faked purchase. A profile with Unlock Everything (`everything`, EverythingRules.PASSES) owns its covered
+-- passes too: `ownsPass` reads the flag, and its pass attributes are set as the profile loads (`grantEverything` on
+-- the purchase, which also runs the passes' handlers). In Studio, ServerStorage.DebugGrantProduct (BindableEvent: player, key) grants a product
 -- as if bought.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -22,6 +24,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Analytics = require(script.Parent.Analytics)
 local Config = require(ReplicatedStorage.Shared.Config)
+local EverythingRules = require(ReplicatedStorage.Shared.EverythingRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -188,6 +191,24 @@ function Marketplace.fakeGrant(player: Player, key: string, source: Source)
 	end)
 end
 
+-- Whether `player`'s loaded profile has Unlock Everything.
+local function hasEverything(player: Player): boolean
+	local data = Profiles.get(player)
+	return data ~= nil and data.everything == true
+end
+
+-- Marks Unlock Everything's passes owned by `player` (already looked up: no handlers, no grant notice).
+local function markEverything(player: Player)
+	local owned = passes[player]
+	if not owned then
+		return
+	end
+	for _, key in EverythingRules.PASSES do
+		owned[key] = true
+		player:SetAttribute(Products.passAttr(key), true)
+	end
+end
+
 local function setOwned(player: Player, key: string)
 	local owned = passes[player]
 	if not owned or owned[key] then
@@ -229,6 +250,9 @@ local function lookUpPasses(player: Player)
 		owned[key] = true
 		player:SetAttribute(Products.passAttr(key), true)
 	end
+	if hasEverything(player) then
+		markEverything(player)
+	end
 	for key, pass in Config.PASSES do
 		if pass.id == 0 then
 			done[key] = true
@@ -269,6 +293,15 @@ function Marketplace.ownsPass(player: Player, key: string): boolean
 	assert(Config.PASSES[key], `Unknown pass {key}`)
 	local owned = passes[player]
 	return owned ~= nil and owned[key] == true
+		or table.find(EverythingRules.PASSES, key) ~= nil and hasEverything(player)
+end
+
+-- Unlock Everything was just bought (Common.Everything, its profile flag already set): `player` owns its passes now,
+-- each pass's handlers running as if bought here.
+function Marketplace.grantEverything(player: Player)
+	for _, key in EverythingRules.PASSES do
+		setOwned(player, key)
+	end
 end
 
 -- Runs `handler` whenever a player buys pass `key` on this server.
@@ -348,6 +381,11 @@ function Marketplace.start()
 	for _, player in Players:GetPlayers() do
 		lookUpPasses(player)
 	end
+	Profiles.onLoaded(function(player, data)
+		if data.everything then
+			markEverything(player)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		passes[player] = nil
 		settled[player] = nil

@@ -129,6 +129,11 @@ DESCRIPTIONS.TumblePass =
 DESCRIPTIONS.AllWeapons = "Every weapon in the game, and any added later, unlocked for good"
 DESCRIPTIONS.AllTraps = "Every trap in the game, and any added later, unlocked for good"
 DESCRIPTIONS.AllMaps = "Every map in the game, and any added later, open for good. Your party plays them with you"
+-- Unlock Everything (EverythingRules): one text for its three tiers.
+for _, key in { "EverythingFull", "EverythingMid", "EverythingLow" } do
+	DESCRIPTIONS[key] =
+		"Every weapon, trap and map, and any added later. VIP, the Tumble Pass, Loadout Presets, and every theme and title effect on sale today. Priced by what you already own"
+end
 
 -- Whether `key` is a pass (Config.PASSES) or a product.
 function Products.kindOf(key: string): Kind

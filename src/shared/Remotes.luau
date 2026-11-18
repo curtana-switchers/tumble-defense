@@ -171,8 +171,11 @@ Remotes.NAMES = table.freeze({
 	-- it; its leader only: Size (`userId` = the new size), Friends (`userId` 1 = friends only, 0 = open), Kick
 	-- `userId`, Start the match or Cancel the party.
 	"RequestParty",
-	-- (pass) Lobby: show the purchase prompt for pass `pass` (Vip, LoadoutPresets).
+	-- (pass) Lobby: show the purchase prompt for pass `pass` (Vip, LoadoutPresets, the shortcut packs).
 	"RequestBuyPass",
+	-- () Lobby: show the purchase prompt for the Unlock Everything product offered now (EverythingRules.offer;
+	-- Common.Everything).
+	"RequestBuyEverything",
 	-- (action, index) Lobby, Loadout Presets pass owners: Save the current loadout as preset `index`, or Load it
 	-- (PresetRules).
 	"RequestPreset",

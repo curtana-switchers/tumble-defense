@@ -85,6 +85,9 @@ export type Data = {
 	-- weapon and trap picked for it ("" for none), set just before its prompt.
 	starterPack: boolean,
 	starterPick: { weapon: string, trap: string },
+	-- Unlock Everything (Common.Everything, EverythingRules; 0.10.21.0): bought, so its covered passes count as owned
+	-- (Marketplace.ownsPass) and its launch cosmetics are in `cosmetics`. Robux-bought: a wipe keeps it.
+	everything: boolean,
 	-- The Tumble Pass (Common.TumblePass, TumblePassRules): its pass XP, the last track tier paid on each track and
 	-- the last tier paid as bonus Cogs past the track's end.
 	tumblePass: { xp: number, freePaid: number, paidPaid: number, bonusPaid: number },
@@ -161,6 +164,7 @@ function ProfileSchema.template(): Data
 		kept = {},
 		starterPack = false,
 		starterPick = { weapon = "", trap = "" },
+		everything = false,
 		tumblePass = { xp = 0, freePaid = 0, paidPaid = 0, bonusPaid = 0 },
 		rewards = RewardRules.empty(),
 		maps = {},
@@ -306,7 +310,7 @@ end
 
 -- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
 -- granted twice and what those receipts bought (Shop cosmetics not in `cogBought`, Keep It forms, an XP Boost's
--- time, the Starter Pack and its title; its forms are in `kept`, its Cogs go) or will buy (Robux unlock picks
+-- time, the Starter Pack and its title; its forms are in `kept`, its Cogs go; Unlock Everything) or will buy (Robux unlock picks
 -- waiting for their receipts), and its settings (they aren't progress).
 function ProfileSchema.wipe(data: Data)
 	local save = data :: { [string]: any }
@@ -320,6 +324,7 @@ function ProfileSchema.wipe(data: Data)
 	end
 	local kept = if type(save.kept) == "table" then save.kept else {}
 	local starter = save.starterPack == true
+	local everything = save.everything == true
 	local picks = save.robuxPicks
 	for key in table.clone(save) do
 		save[key] = nil
@@ -335,6 +340,7 @@ function ProfileSchema.wipe(data: Data)
 	save.kept = table.clone(kept)
 	save.unlocks = table.clone(kept)
 	save.starterPack = starter
+	save.everything = everything
 	if starter then
 		save.titles = { Config.STARTER_PACK.title }
 	end
