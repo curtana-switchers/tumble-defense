@@ -80,6 +80,8 @@ local adRuns: { [number]: true } = {}
 local inboxed: { [number]: true } = {}
 -- Waves each player was in the match to clear, and the account XP and Cogs already banked, by UserId.
 local cleared: { [number]: number } = {}
+-- Players who cleared a wave with Config.PARTY_BONUS.players or more in the match (the party bonus), by UserId.
+local partied: { [number]: true } = {}
 local accountBanked: { [number]: number } = {}
 local cogsBanked: { [number]: number } = {}
 -- Achievement counters already banked, by UserId, then stat.
@@ -177,11 +179,12 @@ end
 local function bankAccount(player: Player, won: boolean): AccountRules.Gain?
 	local userId = player.UserId
 	local waves = cleared[userId] or 0
-	-- VIP boosts the run's own XP and Cogs, not the one-off bonuses.
-	local runXp, runCogs = BoostRules.vipRun(
+	-- VIP and the party bonus boost the run's own XP and Cogs, not the one-off bonuses.
+	local runXp, runCogs = BoostRules.run(
 		AccountRules.xp(waves, won),
 		AccountRules.cogs(waves, won),
-		Marketplace.ownsPass(player, "Vip")
+		Marketplace.ownsPass(player, "Vip"),
+		partied[userId] == true
 	)
 	local xp = runXp + (bonusXp[userId] or 0)
 	local cogs = runCogs + (emblemCogs[userId] or 0)
@@ -317,10 +320,18 @@ function ProgressService.waveCleared(players: { Player })
 	for _, player in players do
 		local waves = (cleared[player.UserId] or 0) + 1
 		cleared[player.UserId] = waves
+		if #players >= Config.PARTY_BONUS.players then
+			partied[player.UserId] = true
+		end
 		if enabled and not tutorial then
 			player:SetAttribute(LevelRules.ATTR.RunXp, formXpSoFar(player))
-			-- What banking would give: VIP's boost included, as the form XP beside it has its own.
-			local xp = BoostRules.vipRun(AccountRules.xp(waves, false), 0, Marketplace.ownsPass(player, "Vip"))
+			-- What banking would give: VIP's boost and the party bonus included, as the form XP beside it has its own.
+			local xp = BoostRules.run(
+				AccountRules.xp(waves, false),
+				0,
+				Marketplace.ownsPass(player, "Vip"),
+				partied[player.UserId] == true
+			)
 			player:SetAttribute(AccountRules.ATTR.RunXp, xp)
 		end
 	end

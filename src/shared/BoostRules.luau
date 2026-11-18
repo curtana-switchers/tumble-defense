@@ -38,12 +38,13 @@ function BoostRules.multiplier(vip: boolean, boosted: boolean, adRun: boolean, p
 		* (if played then Config.PLAYTIME.boost else 1)
 end
 
--- A run's account `xp` and `cogs` for a VIP pass owner (`vip`): times Config.VIP_BOOST, rounded down.
-function BoostRules.vipRun(xp: number, cogs: number, vip: boolean): (number, number)
-	if not vip then
-		return xp, cogs
-	end
-	return math.floor(xp * Config.VIP_BOOST.xp), math.floor(cogs * Config.VIP_BOOST.cogs)
+-- A run's account `xp` and `cogs` for a VIP pass owner (`vip`, times Config.VIP_BOOST) who played it in a party
+-- (`party`, times Config.PARTY_BONUS), rounded down.
+function BoostRules.run(xp: number, cogs: number, vip: boolean, party: boolean): (number, number)
+	local xpTimes = (if vip then Config.VIP_BOOST.xp else 1) * (if party then Config.PARTY_BONUS.xp else 1)
+	local cogsTimes = (if vip then Config.VIP_BOOST.cogs else 1) * (if party then Config.PARTY_BONUS.cogs else 1)
+	-- A hair over, so 100 x 1.05 isn't floored to 104 by the float.
+	return math.floor(xp * xpTimes + 1e-6), math.floor(cogs * cogsTimes + 1e-6)
 end
 
 -- Whether form record `formRecord` was used in its run: placed (a trap), or it hurt or killed something (a weapon).

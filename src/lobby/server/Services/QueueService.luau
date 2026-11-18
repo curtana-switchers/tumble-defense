@@ -373,6 +373,22 @@ local function invite(leader: Player, queue: Queue, entry: Entry, userId: number
 	target:SetAttribute(ATTR.Invite, `{leader.UserId},{expires}`)
 end
 
+-- A friend who joined through a party member's Roblox invite (PartyCard: SocialService, launch data
+-- PartyRules.inviteData) is invited into that member's party on arrival, as a VIP invite is. Returns true when the
+-- invite was sent.
+local function inviteArrival(player: Player): boolean
+	local ok, joinData = pcall(player.GetJoinData, player)
+	local inviterId = PartyRules.inviterOf(if ok and type(joinData) == "table" then joinData.LaunchData else nil)
+	local inviter = inviterId and Players:GetPlayerByUserId(inviterId)
+	local entry, queue = if inviter then findEntry(inviter) else nil, nil
+	local leader = entry and Players:GetPlayerByUserId(PartyRules.leader(entry.party))
+	if not entry or not queue or not leader then
+		return false
+	end
+	invite(leader, queue, entry, player.UserId)
+	return invites[player] ~= nil
+end
+
 -- `player` takes their waiting VIP invite: onto the pad and into the party, if it's still open to them.
 local function accept(player: Player)
 	local waiting = invites[player]
@@ -602,9 +618,19 @@ function QueueService.start()
 		end
 	)
 	-- A player who never played the tutorial (TutorialFlag) goes straight to it; Studio only logs the teleport.
+	-- One who came through a friend's party invite is asked first: the tutorial waits until they answer, and is
+	-- skipped this visit if they joined the party.
 	Profiles.onLoaded(function(player)
+		if inviteArrival(player) then
+			while invites[player] and player.Parent do
+				task.wait(1)
+			end
+			if findEntry(player) then
+				return
+			end
+		end
 		task.wait(Config.TUTORIAL_MATCH.sendDelay)
-		if TutorialFlag.of(player) == TutorialFlag.NEW then
+		if TutorialFlag.of(player) == TutorialFlag.NEW and not findEntry(player) then
 			print(`[QueueService] {player.Name} hasn't played the tutorial; sending them to it`)
 			QueueService.sendTutorial(player)
 		end

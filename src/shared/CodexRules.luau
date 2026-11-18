@@ -247,6 +247,7 @@ for _, family in FAMILIES do
 end
 for _, tab in CodexRules.TABS do
 	assert(Config.TITLES[Config.CODEX.titles[tab]], `Codex {tab} title unknown`)
+	assert(Config.BADGES[tab], `Codex {tab} has no Config.BADGES entry`)
 end
 
 -- The Codex's groups that are found by playing, in order.

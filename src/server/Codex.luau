@@ -1,15 +1,18 @@
 --!strict
 -- Each player's Codex finds (CodexRules) from their profile (Profiles, `codex`): `discover` saves a new find and
--- pays its Cogs (CodexRules.cogs, AccountLevel.grantCogs), and the tab's title once the whole tab is found (Titles).
+-- pays its Cogs (CodexRules.cogs, AccountLevel.grantCogs), and the tab's title once the whole tab is found (Titles)
+-- with its Roblox badge (Badges; also on load for tabs already complete).
 -- The match finds them (CodexService). Mirrored to clients in the player attribute CodexRules.ATTR.Found when the
 -- profile loads and after each find; clients toast new ones (AchievementToasts).
 -- Studio: ServerStorage.DebugCodex (player, key or "all") finds an entry, or every entry.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
 local Analytics = require(script.Parent.Analytics)
+local Badges = require(script.Parent.Badges)
 local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Profiles = require(script.Parent.Profiles)
@@ -38,9 +41,12 @@ function Codex.discover(player: Player, key: string): boolean
 	table.insert(data.codex, key)
 	AccountLevel.grantCogs(player, CodexRules.cogs(key), `Codex:{key}`)
 	local title = Config.CODEX.titles[tab]
-	if CodexRules.complete(data.codex, tab) and not table.find(data.titles, title) then
-		table.insert(data.titles, title)
-		Titles.mirror(player, data)
+	if CodexRules.complete(data.codex, tab) then
+		if not table.find(data.titles, title) then
+			table.insert(data.titles, title)
+			Titles.mirror(player, data)
+		end
+		Badges.awardTab(player, tab)
 	end
 	Analytics.event(player, "Codex", #data.codex, { key })
 	mirror(player, data)
@@ -49,7 +55,15 @@ end
 
 -- Call once, after Profiles.start, AccountLevel.start and Titles.start.
 function Codex.start()
-	Profiles.onLoaded(mirror)
+	Profiles.onLoaded(function(player, data)
+		mirror(player, data)
+		for tab in Config.CODEX.titles do
+			if CodexRules.complete(data.codex, tab) then
+				Badges.awardTab(player, tab)
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(Badges.forget)
 	if RunService:IsStudio() then
 		local debug = Instance.new("BindableEvent")
 		debug.Name = "DebugCodex"

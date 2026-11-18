@@ -130,6 +130,20 @@ function PartyRules.leader(party: Party): number
 	return party.members[1]
 end
 
+-- A Roblox game invite's launch data from party member `userId` (PartyCard), and the inviter's UserId read back
+-- from a joining player's launch data (QueueService; nil when it isn't one).
+function PartyRules.inviteData(userId: number): string
+	return `party:{userId}`
+end
+
+function PartyRules.inviterOf(launchData: unknown): number?
+	if type(launchData) ~= "string" then
+		return nil
+	end
+	local id = tonumber(string.match(launchData, "^party:(%d+)$"))
+	return if id and id > 0 then id else nil
+end
+
 -- Why `userId` can't join `party` (nil: they can). `isFriend` says whether they are the leader's friend.
 function PartyRules.problem(party: Party, userId: number, isFriend: boolean): Problem?
 	if table.find(party.members, userId) then

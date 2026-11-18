@@ -23,8 +23,12 @@
 -- its VIP leader's title is a button opening the picker (every map and the Challenges, two to a row;
 -- the ones closed to them locked), and Invite takes the Friends only switch's place, opening a list of the lobby's
 -- players to invite (RequestParty "Invite"). Only a VIP creates a party there.
+-- In a party that isn't full, a "+" after the headshots invites Roblox friends to the game (SocialService, launch
+-- data PartyRules.inviteData; QueueService offers an arriving friend the party). Hold it for the party bonus
+-- (Config.PARTY_BONUS); reaching its size toasts it once per party.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SocialService = game:GetService("SocialService")
 local CollectionService = game:GetService("CollectionService")
 
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
@@ -75,6 +79,32 @@ local friendWith: { [number]: boolean } = {}
 local function nameOf(userId: number): string
 	local member = Players:GetPlayerByUserId(userId)
 	return if member then member.DisplayName else "Player"
+end
+
+-- The party bonus as "+5% Cogs and XP".
+local function bonusText(): string
+	local cogs = math.floor((Config.PARTY_BONUS.cogs - 1) * 100 + 0.5)
+	local xp = math.floor((Config.PARTY_BONUS.xp - 1) * 100 + 0.5)
+	return if cogs == xp then `+{cogs}% Cogs and XP` else `+{cogs}% Cogs and +{xp}% XP`
+end
+
+-- Opens Roblox's invite prompt for the local player's friends, the launch data naming them (PartyRules.inviteData).
+local function inviteFriends()
+	local player = Players.LocalPlayer
+	task.spawn(function()
+		local ok, can = pcall(SocialService.CanSendGameInviteAsync, SocialService, player)
+		if not ok or not can then
+			Ui.toast("Invites can't be sent from this account right now")
+			return
+		end
+		local options = Instance.new("ExperienceInviteOptions")
+		options.PromptMessage = "Join my party!"
+		options.LaunchData = PartyRules.inviteData(player.UserId)
+		local sent, problem = pcall(SocialService.PromptGameInvite, SocialService, player, options)
+		if not sent then
+			warn(`[PartyCard] invite prompt failed: {problem}`)
+		end
+	end)
 end
 
 -- A round headshot of `userId`, `size` across, loaded in the background.
@@ -284,6 +314,8 @@ function PartyCard.start(hidden: (boolean) -> ())
 	local pad: BasePart? = nil
 	local dismissed = false
 	local shown = false
+	-- The party (its leader) the bonus toast last showed for.
+	local bonusToasted: number? = nil
 	-- Members in your party at the last refresh (0 out of one).
 	local partySize = 0
 	-- Whether the pad is a Survival map's (parties there pick a stage), or a Challenge's (its kind).
@@ -356,6 +388,41 @@ function PartyCard.start(hidden: (boolean) -> ())
 					})
 				end)
 			end
+		end
+		-- The friend invite, in the next empty slot.
+		if #party.members < party.size then
+			local add = Instance.new("ImageButton")
+			add.Name = "InviteFriends"
+			add.Size = UDim2.fromOffset(HEAD, HEAD)
+			add.Position = UDim2.fromOffset(#party.members * (HEAD + Ui.GAP), y)
+			Ui.fill(add, COLOR.Blue)
+			add.AutoButtonColor = true
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.5, 0)
+			corner.Parent = add
+			local stroke = Instance.new("UIStroke")
+			Ui.rim(stroke, COLOR.BrassDark)
+			stroke.Thickness = 2
+			stroke.Parent = add
+			local icon = Icons.make(add, "Player", 26)
+			icon.Position = UDim2.fromScale(0.42, 0.5)
+			local plus = Ui.label(add, "Plus", "+", "Title")
+			plus.AnchorPoint = Vector2.new(1, 0)
+			plus.Position = UDim2.new(1, -2, 0, -4)
+			plus.Size = UDim2.fromOffset(18, 24)
+			add.Parent = body
+			IconTips.hold(add, function(): IconTips.Tip?
+				return {
+					icon = "Player",
+					title = "Invite friends",
+					lines = { { text = `Parties of {Config.PARTY_BONUS.players} or more earn {bonusText()}` } },
+				}
+			end, true)
+			add.Activated:Connect(function()
+				if not IconTips.wasHold() then
+					inviteFriends()
+				end
+			end)
 		end
 		return y + HEAD + Ui.GAP
 	end
@@ -769,6 +836,15 @@ function PartyCard.start(hidden: (boolean) -> ())
 		survival = playing == "Survival"
 		challengeKind = if ChallengeRules.isKind(playing) then playing :: Types.ChallengeKind else nil
 		close.Visible = party == nil
+		-- The party bonus starts: say so once for this party.
+		local bonusOn = party ~= nil and #party.members >= Config.PARTY_BONUS.players
+		local partyKey = if party then PartyRules.leader(party) else nil
+		if bonusOn and bonusToasted ~= partyKey then
+			bonusToasted = partyKey
+			Ui.toast(`Party bonus: {bonusText()}`, COLOR.Good)
+		elseif not party then
+			bonusToasted = nil
+		end
 		-- The run's kind in the header, beside a shorter title (count first, the name cut short if need be).
 		local kind = if party then kindOf(party) else nil
 		kindButton.Visible = kind ~= nil

@@ -1,5 +1,6 @@
 --!strict
--- Lobby: a VIP party invite waiting for the local player (PartyRules.ATTR.Invite, QueueService) asks them with a
+-- Lobby: a party invite waiting for the local player (PartyRules.ATTR.Invite, QueueService: from the VIP pad's
+-- leader, or the party of the friend whose Roblox invite they came through) asks them with a
 -- ConfirmBox: Join takes it (RequestAcceptInvite: the server moves them onto the VIP pad into the party). The box
 -- closes by itself when the invite runs out or is withdrawn.
 local Players = game:GetService("Players")
@@ -57,8 +58,8 @@ function VipInvite.start()
 		Sounds.play("PartyJoin")
 		ConfirmBox.ask({
 			icon = "Player",
-			title = `{leader.DisplayName}'s VIP party`,
-			text = `{leader.DisplayName} invites you to play with them. Join to step onto their pad in the VIP lounge.`,
+			title = `{leader.DisplayName}'s party`,
+			text = `{leader.DisplayName}'s party invites you to play with them. Join to step onto their pad.`,
 			action = "Join",
 			onConfirm = function()
 				asking = nil

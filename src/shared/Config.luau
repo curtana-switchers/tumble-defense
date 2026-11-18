@@ -210,6 +210,19 @@ Config.SURVIVAL_MAX_PLAYERS = 6
 -- Lobby pad parties (PartyRules): seconds a kicked player is kept out of the party that kicked them (a new
 -- party starts with none).
 Config.PARTY = table.freeze({ kickBan = 300 })
+-- The party bonus (growth hooks, user 2026-11-18): a run's own account XP and Cogs (not its one-off bonuses) times
+-- `xp` / `cogs` for a player who cleared a wave with at least `players` in the match (any party, friends or not;
+-- stacks with VIP). BoostRules.run, ProgressService.
+Config.PARTY_BONUS = table.freeze({ players = 2, xp = 1.05, cogs = 1.05 })
+-- Roblox badges (growth hooks, user 2026-11-18): one per whole Codex tab found (Config.CODEX.titles), by tab. The
+-- user creates them on the Creator dashboard; 0 = not created yet (nothing is awarded). Common.Badges.
+Config.BADGES = table.freeze({
+	Enemies = 0,
+	Statuses = 0,
+	Forms = 0,
+	Combos = 0,
+	Threads = 0,
+}) :: { [string]: number }
 -- How far above the pad's top a player's root part still counts as on the pad.
 Config.QUEUE_PAD_HEIGHT = 8
 -- The build phase waits for a ready player, then counts down this long; once everyone is ready, at most
