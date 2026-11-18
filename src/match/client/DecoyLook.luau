@@ -4,6 +4,7 @@
 -- out to the pulse's reach. Jinxed: a voodoo doll, pins stuck in its torso and head, button eyes, a pink glow and
 -- wisps; each pulse rings out in Exposed's colour. A dummy with both wears both. Boom: a powder keg strapped to its back with a sparking fuse;
 -- when it breaks (BlastAt) a fireball fills the blast's reach with a bang, and the keg is gone until it is repaired.
+-- When a wave is cleared (WaveClear) it wobbles on its post, rocking on the foot plate and settling.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -13,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local WaveClear = require(script.Parent.WaveClear)
 
 local ATTR = BuildRules.ATTR
 local DecoyLook = {}
@@ -38,6 +40,9 @@ local BLAST_TIME = 0.5
 -- As faded as the rest of a Broken defense (Components/Defense).
 local BROKEN_TRANSPARENCY = 0.55
 local CYLINDER_UP = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis up
+-- Wave clear: how far it rocks (radians) and how many swings a second.
+local WOBBLE = 0.22
+local WOBBLE_RATE = 2.4
 
 type Extra = { part: BasePart, offset: CFrame, jab: Vector3? }
 
@@ -326,7 +331,55 @@ function DecoyLook.attach(instance: Instance, model: Model, body: BasePart): () 
 		end
 	end
 
+	-- Wave clear: everything above the foot plate rocks about the plate's top, fading out. Applied as a change from
+	-- the last frame's tilt, so a hop (TrapJuice) moving the whole model meanwhile still adds up.
+	local wobble: RBXScriptConnection? = nil
+	local function wobbled()
+		local plate = model:FindFirstChild("Plate")
+		if wobble or not plate or not plate:IsA("BasePart") or instance:GetAttribute(ATTR.Broken) == true then
+			return
+		end
+		local at = WaveClear.start(body.Position)
+		if not at then
+			return
+		end
+		local parts: { BasePart } = {}
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part ~= body and part.Name ~= "Plate" and part.Name ~= "Rivet" then
+				table.insert(parts, part)
+			end
+		end
+		local plateTop = CFrame.new(0, plate.Size.Y / 2, 0)
+		local shown = CFrame.identity
+		local connection: RBXScriptConnection
+		connection = RunService.RenderStepped:Connect(function()
+			local t = (os.clock() - at) / WaveClear.TIME
+			if t < 0 then
+				return
+			end
+			local done = t >= 1 or model.Parent == nil
+			local goal = CFrame.identity
+			if not done then
+				local fade = (1 - t) ^ 1.5
+				local swing = t * WaveClear.TIME * WOBBLE_RATE * 2 * math.pi
+				goal = CFrame.Angles(WOBBLE * fade * math.sin(swing), 0, WOBBLE * 0.5 * fade * math.sin(swing * 1.3))
+			end
+			local pivot = plate.CFrame * plateTop
+			local change = pivot * goal * shown:Inverse() * pivot:Inverse()
+			for _, part in parts do
+				part.CFrame = change * part.CFrame
+			end
+			shown = goal
+			if done then
+				connection:Disconnect()
+				wobble = nil
+			end
+		end)
+		wobble = connection
+	end
+
 	build()
+	local stopWobble = WaveClear.listen(wobbled)
 	local connections = {
 		instance:GetAttributeChangedSignal(ATTR.DecoyLook):Connect(build),
 		-- The keg goes with the blast and comes back once repaired.
@@ -349,6 +402,10 @@ function DecoyLook.attach(instance: Instance, model: Model, body: BasePart): () 
 	}
 
 	return function()
+		stopWobble()
+		if wobble then
+			wobble:Disconnect()
+		end
 		for _, connection in connections do
 			connection:Disconnect()
 		end

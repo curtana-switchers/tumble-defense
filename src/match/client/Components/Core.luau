@@ -6,6 +6,7 @@
 -- Clockwork (M10, the defenders' look): it floats over a riveted iron plinth on the floor below it, where a big
 -- brass-hubbed cog turns the other way to the crystal under a brass spindle reaching up to it, a pinion meshed beside it,
 -- and both lurch a tooth ahead on each hit (still in low detail; no plinth where the Core sits too low for one).
+-- When a wave is cleared (WaveClear) the crystal hops and the cogs whirr a whole victory turn.
 -- Local to this client; the server's part stays where the map puts it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,6 +17,7 @@ local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local Skins = require(ReplicatedStorage.Shared.Skins)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WaveClear = require(script.Parent.Parent.WaveClear)
 
 local ATTR = MatchRules.ATTR
 local DAMAGED_COLOR = Color3.fromRGB(70, 20, 20)
@@ -50,6 +52,8 @@ local COG_THICK = 0.4
 local PINION_TEETH = 6
 local COG_SPEED = math.rad(14)
 local LURCH_TIME = 0.25
+-- Wave clear: the crystal's hop (studs).
+local CHEER_HOP = 1.2
 local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- a Cylinder's X axis along +Y
 
 -- A clockwork piece: a part and where it sits on its cog's axle frame.
@@ -200,6 +204,14 @@ return function(instance: Instance): Types.Cleanup
 	local lastHp = state:GetAttribute(ATTR.CoreHp)
 	local hitAt = -math.huge
 	local hits = 0
+	local cheerAt, cheers = -math.huge, 0
+	local stopCheer = WaveClear.listen(function()
+		local at = WaveClear.start(core.Position)
+		if at then
+			cheerAt = at
+			cheers += 1
+		end
+	end)
 	local clockwork = if core.Transparency < 1
 		then buildClockwork(core, Vector3.new(fullCFrame.Position.X, restY, fullCFrame.Position.Z))
 		else nil
@@ -249,6 +261,11 @@ return function(instance: Instance): Types.Cleanup
 		-- Half the body diagonal: how far the lowest corner hangs below the centre.
 		local hang = size.Magnitude / 2
 		local bob = BOB_HEIGHT * (1 + math.sin(now * 2 * math.pi / BOB_PERIOD)) / 2
+		-- Wave clear: 0..1 through the reaction (1 when none is running).
+		local cheer = math.clamp((now - cheerAt) / WaveClear.TIME, 0, 1)
+		if cheer < 1 then
+			bob += CHEER_HOP * math.sin(math.clamp(cheer / 0.6, 0, 1) * math.pi)
+		end
 		core.Color = color
 		core.Size = size
 		core.CFrame = CFrame.new(fullCFrame.Position.X, restY + FLOAT_GAP + hang + bob, fullCFrame.Position.Z)
@@ -260,11 +277,17 @@ return function(instance: Instance): Types.Cleanup
 		if clockwork and not Detail.low() then
 			local lurch = 1 - math.clamp((now - hitAt) / LURCH_TIME, 0, 1)
 			local teeth = hits - lurch * lurch
-			turnClockwork(clockwork, -now * COG_SPEED - teeth * 2 * math.pi / COG_TEETH)
+			-- Each victory turn eases in and out over the reaction, and stays turned.
+			local turns = cheers - 1 + cheer * cheer * (3 - 2 * cheer)
+			turnClockwork(
+				clockwork,
+				-now * COG_SPEED - teeth * 2 * math.pi / COG_TEETH - math.max(turns, 0) * 2 * math.pi
+			)
 		end
 	end)
 
 	return function()
+		stopCheer()
 		hpChanged:Disconnect()
 		skinChanged:Disconnect()
 		render:Disconnect()

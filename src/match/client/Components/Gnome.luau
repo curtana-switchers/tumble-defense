@@ -4,7 +4,7 @@
 -- up before each expected attack and strikes (Brawlers smash a club, Slingshots draw and snap a pebble off, Jinxers
 -- raise their orb and thrust it), flinches when hit, and topples over into a puff when it goes. Iron Caps (Armor) give it an iron
 -- helmet that sparks when hit; War Drums (Beat) a drum on its back that thumps in time with every boosted gnome,
--- with embers and a glow that grow with its boost.
+-- with embers and a glow that grow with its boost. It cheers when a wave is cleared (WaveClear).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -16,6 +16,7 @@ local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SummonRules = require(ReplicatedStorage.Shared.SummonRules)
 local Types = require(ReplicatedStorage.Shared.Types)
+local WaveClear = require(script.Parent.Parent.WaveClear)
 
 local ATTR = SummonRules.ATTR
 local GLIDE = 12
@@ -58,6 +59,11 @@ local FLINCH_TIME = 0.25
 local RISE = 1.6 -- how far under the floor it starts
 local RISE_TIME = 0.35
 local TOPPLE_TIME = 0.3
+-- Wave clear (WaveClear): two hops with the tool thrust up overhead, wiggling.
+local CHEER_HOP = 0.55
+local CHEER_LIFT = 0.85
+local CHEER_TURN = -0.5 -- tips the tool forward, upright over its head
+local CHEER_ROLL = 0.12
 local HAND = Vector3.new(0.75, 1, -0.3)
 local BACK_EDGE = CFrame.new(0, 0, 0.6)
 -- Per contract: the tool's turn about the hand (X: + tips it back) and lift at full wind-up and at the strike, and
@@ -395,6 +401,7 @@ return function(instance: Instance): Types.Cleanup
 	local lungeAt = -math.huge
 	local bornAt = os.clock()
 	local gait, walked, windFrom = 0, 0, 0
+	local cheerAt = -math.huge
 	Effects.burst(position + Vector3.new(0, 0.3, 0), DIRT, 8, 8, 0.4)
 
 	local function attacked()
@@ -493,9 +500,17 @@ return function(instance: Instance): Types.Cleanup
 					windFrom = wind
 				end
 			end
-			local turn = move.windTurn * wind + move.strikeTurn * strike
-			local lift = move.windLift * wind + move.strikeLift * strike
-			local hop = move.hop * (wind + strike * 0.5)
+			-- Wave clear: arms up, eased in and out, with two hops.
+			local cheer = (clock - cheerAt) / WaveClear.TIME
+			local raised, cheerHop = 0, 0
+			if cheer >= 0 and cheer < 1 then
+				raised = smooth(cheer / 0.15) * (1 - smooth((cheer - 0.75) / 0.25))
+				cheerHop = math.abs(math.sin(cheer * 2 * math.pi)) * CHEER_HOP * raised
+				roll += math.sin(cheer * 6 * math.pi) * CHEER_ROLL * raised
+			end
+			local turn = move.windTurn * wind + move.strikeTurn * strike + CHEER_TURN * raised
+			local lift = move.windLift * wind + move.strikeLift * strike + CHEER_LIFT * raised
+			local hop = move.hop * (wind + strike * 0.5) + cheerHop
 			local flinch = math.max(1 - (clock - flinchAt) / FLINCH_TIME, 0)
 			local lean = move.windLean * wind + move.strikeLean * strike + FLINCH * flinch * flinch
 
@@ -545,7 +560,12 @@ return function(instance: Instance): Types.Cleanup
 		end),
 	}
 
+	local stopCheer = WaveClear.listen(function()
+		cheerAt = WaveClear.start(position) or cheerAt
+	end)
+
 	return function()
+		stopCheer()
 		for _, connection in connections do
 			connection:Disconnect()
 		end
