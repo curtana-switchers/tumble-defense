@@ -384,7 +384,7 @@ function DailyBoxRules.roll(pieces: Pieces, pool: { string }, random: Random): R
 	return { kind = kind, cogs = cogs.min + random:NextInteger(0, steps) * cogs.step }
 end
 
--- A reward in words: "Swiftness", "+15 min XP Boost", "Clockwork Core piece (3/8)", "Clockwork Core!", "+80 Cogs",
+-- A reward in words: "Swiftness", "+15 min XP Boost", "Starforged Core piece (3/8)", "Starforged Core!", "+80 Cogs",
 -- "Frost Arrow Tower".
 -- `have`: the cosmetic's pieces after this one.
 function DailyBoxRules.describe(reward: Reward, have: number?): string

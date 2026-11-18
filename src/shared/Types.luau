@@ -1588,9 +1588,11 @@ export type Cosmetic = {
 	look: TitleStyle?,
 }
 -- A cosmetic's particles (Config.SKIN_PARTICLES): `rate` a second from the part, living `lifetime` s, `size` studs,
--- drifting out at `speed` and rising `rise` studs/s² (negative falls); `light` is the LightEmission.
+-- drifting out at `speed` and rising `rise` studs/s² (negative falls); `light` is the LightEmission. `surface` ones
+-- start on the part's skin and drift outward (not hidden inside it).
 export type SkinParticle = {
 	texture: string,
+	surface: boolean?,
 	colors: { Color3 },
 	size: number,
 	rate: number,

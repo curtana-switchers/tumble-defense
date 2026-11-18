@@ -130,6 +130,10 @@ function Skins.emitter(part: BasePart, particle: string?, scale: number?): Parti
 	emitter.Acceleration = Vector3.new(0, look.rise, 0)
 	emitter.RotSpeed = NumberRange.new(-90, 90)
 	emitter.LockedToPart = false
+	if look.surface then
+		emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	end
 	emitter.Parent = part
 	return emitter
 end

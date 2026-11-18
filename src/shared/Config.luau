@@ -3943,31 +3943,42 @@ Config.SKIN_TRIM = TRIM
 Config.THEME_WEAPON = table.freeze({ hitCount = 8, hitSpeed = 14, hitSize = 2.4, arcLifetime = 0.16, arcTime = 0.18 })
 -- Mastery skins (0.4.13.0, provisional, for the user's review): every form with a model gets a Silver skin at
 -- `stars` 3 and a Gold one at 5: its trims turned silver or gold and every other part tinted toward it.
-Config.MASTERY_SKINS =
-	table.freeze({
-		{
-			prefix = "Silver",
-			stars = 3,
-			tint = { color = Color3.fromRGB(215, 225, 240), amount = 0.35 },
-			swaps = {
-				{ from = TRIM.brass, to = Color3.fromRGB(205, 210, 220), material = Enum.Material.Metal },
-				{ from = TRIM.wood, to = Color3.fromRGB(200, 180, 150) },
-				{ from = TRIM.darkWood, to = Color3.fromRGB(120, 105, 95) },
-			},
+Config.MASTERY_SKINS = table.freeze({
+	{
+		prefix = "Silver",
+		stars = 3,
+		tint = { color = Color3.fromRGB(215, 225, 240), amount = 0.35 },
+		-- Forms whose own colour is no trim colour and already near the recipe's (Cosmetic review 3/4, user
+		-- 2026-11-18: the yellow Boomerang looked unskinned): their body takes `main`.
+		forms = { Boomerang = { main = Color3.fromRGB(200, 205, 215), mainMaterial = Enum.Material.Metal } },
+		swaps = {
+			{ from = TRIM.brass, to = Color3.fromRGB(205, 210, 220), material = Enum.Material.Metal },
+			{ from = TRIM.wood, to = Color3.fromRGB(200, 180, 150) },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(120, 105, 95) },
 		},
-		{
-			prefix = "Gold",
-			stars = 5,
-			tint = { color = Color3.fromRGB(255, 200, 70), amount = 0.4 },
-			swaps = {
-				{ from = TRIM.brass, to = Color3.fromRGB(255, 205, 60), material = Enum.Material.Foil },
-				{ from = TRIM.iron, to = Color3.fromRGB(200, 150, 40), material = Enum.Material.Metal },
-				{ from = TRIM.steel, to = Color3.fromRGB(255, 225, 120), material = Enum.Material.Metal },
-				{ from = TRIM.wood, to = Color3.fromRGB(245, 240, 225), material = Enum.Material.Marble },
-				{ from = TRIM.darkWood, to = Color3.fromRGB(215, 205, 185), material = Enum.Material.Marble },
-			},
+	},
+	{
+		prefix = "Gold",
+		stars = 5,
+		tint = { color = Color3.fromRGB(255, 200, 70), amount = 0.4 },
+		forms = { Boomerang = { main = Color3.fromRGB(190, 120, 20), mainMaterial = Enum.Material.Foil } },
+		swaps = {
+			{ from = TRIM.brass, to = Color3.fromRGB(255, 205, 60), material = Enum.Material.Foil },
+			{ from = TRIM.iron, to = Color3.fromRGB(200, 150, 40), material = Enum.Material.Metal },
+			{ from = TRIM.steel, to = Color3.fromRGB(255, 225, 120), material = Enum.Material.Metal },
+			{ from = TRIM.wood, to = Color3.fromRGB(245, 240, 225), material = Enum.Material.Marble },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(215, 205, 185), material = Enum.Material.Marble },
 		},
-	} :: { { prefix: string, stars: number, tint: Types.SkinTint, swaps: { Types.ColorSwap } } })
+	},
+} :: {
+	{
+		prefix: string,
+		stars: number,
+		tint: Types.SkinTint,
+		forms: { [string]: { main: Color3, mainMaterial: Enum.Material } }?,
+		swaps: { Types.ColorSwap },
+	}
+})
 -- Cosmetic particles (Types.SkinParticle; Skins, Effects, the Core), looks provisional (0.4.17.0). Kept sparse:
 -- every placed trap may give them off.
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -4013,14 +4024,28 @@ Config.SKIN_PARTICLES = table.freeze({
 		rise = 0.8,
 		light = 0.8,
 	},
+	-- Champion's: a pixie dust of gold glitter drifting down off it (Cosmetic review, user 2026-11-18: evident).
 	Sparkle = {
 		texture = SPARKLE,
-		colors = { Color3.fromRGB(255, 230, 140), Color3.fromRGB(255, 255, 235) },
-		size = 0.3,
-		rate = 3,
-		lifetime = 1.2,
-		speed = 0.3,
-		rise = 0.6,
+		surface = true,
+		colors = { Color3.fromRGB(255, 220, 110), Color3.fromRGB(255, 255, 235) },
+		size = 0.7,
+		rate = 14,
+		lifetime = 2,
+		speed = 1,
+		rise = -1.5,
+		light = 1,
+	},
+	-- Starforged's (the daily box set): slow twinkling star-white and pale blue stars.
+	Stars = {
+		texture = SPARKLE,
+		surface = true,
+		colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(160, 195, 255) },
+		size = 0.5,
+		rate = 8,
+		lifetime = 2.2,
+		speed = 0.15,
+		rise = 0.3,
 		light = 1,
 	},
 	Leaves = {
@@ -4148,7 +4173,8 @@ Config.COSMETIC_THEMES = table.freeze({
 			{ from = TRIM.wood, to = Color3.fromRGB(120, 128, 140), material = Enum.Material.Slate },
 			{ from = TRIM.darkWood, to = Color3.fromRGB(72, 78, 90) },
 		},
-		tint = { color = Color3.fromRGB(130, 145, 170), amount = 0.3 },
+		-- 0.45 (Cosmetic review 3/4): at 0.3 it barely changed forms not in the form colour (Rain Cloud, Tiles).
+		tint = { color = Color3.fromRGB(130, 145, 170), amount = 0.45 },
 		particle = "Rain",
 		confetti = {
 			Color3.fromRGB(110, 160, 220),
@@ -4392,7 +4418,8 @@ Config.TITLE_LOOKS =
 			id = "Shimmer",
 			name = "Shimmer",
 			robux = true,
-			look = { color = Color3.fromRGB(255, 214, 80), motion = "Shimmer" },
+			-- Champagne, so it isn't the default brass between glints (Cosmetic review 3/4).
+			look = { color = Color3.fromRGB(255, 240, 175), motion = "Shimmer" },
 		},
 		{ id = "Rainbow", name = "Rainbow", robux = true, look = { motion = "Rainbow" } },
 	} :: { { id: string, name: string, cogs: number?, robux: boolean?, look: Types.TitleStyle } })
@@ -4492,52 +4519,59 @@ Config.COSMETICS = table.freeze((function()
 			kind = "CoreSkin",
 			achievement = "Wins50",
 			particle = "Sparkle",
-			core = { color = Color3.fromRGB(255, 245, 215), material = Enum.Material.Neon },
+			-- Glass, not Neon: Neon cream rendered plain white and hid the pixie dust (Cosmetic review 3/4).
+			core = { color = Color3.fromRGB(255, 240, 205), material = Enum.Material.Glass },
 		},
 		-- The daily box's (Config.DAILY_BOX.set, user 2026-11-15): box-only, finished piece by piece (`box` pieces).
-		-- Clockwork: polished brass and copper, teal glass glowing, a puff of steam. Looks provisional.
+		-- Starforged (Cosmetic review, user 2026-11-18; was Clockwork, too close to the clockwork default look; the ids
+		-- stay so saves keep them): midnight blue metal, silver trim, star-white glow, twinkling stars.
 		ClockworkConfetti = {
-			name = "Clockwork Confetti",
+			name = "Starforged Confetti",
 			kind = "Confetti",
 			box = 5,
-			glow = true,
-			particle = "Steam",
+			-- Not glowing, so the midnight blue reads (glow washes it pale); its stars give the shine.
+			particle = "Stars",
 			colors = {
-				Color3.fromRGB(230, 190, 70),
-				Color3.fromRGB(200, 120, 60),
-				Color3.fromRGB(60, 210, 190),
-				Color3.fromRGB(245, 235, 210),
+				Color3.fromRGB(30, 40, 110),
+				Color3.fromRGB(60, 85, 200),
+				Color3.fromRGB(200, 210, 225),
+				Color3.fromRGB(250, 252, 255),
 			},
 		},
 		ClockworkCore = {
-			name = "Clockwork Core",
+			name = "Starforged Core",
 			kind = "CoreSkin",
 			box = 8,
-			particle = "Steam",
-			core = { color = Color3.fromRGB(70, 225, 200), material = Enum.Material.Neon },
+			particle = "Stars",
+			core = { color = Color3.fromRGB(30, 35, 85), material = Enum.Material.Glass },
 		},
 		ClockworkFlail = {
-			name = "Clockwork Flail",
+			name = "Starforged Flail",
 			kind = "WeaponSkin",
 			form = "Flail",
 			box = 12,
-			particle = "Steam",
-			main = Color3.fromRGB(200, 120, 60),
+			particle = "Stars",
+			main = Color3.fromRGB(35, 45, 100),
 			mainMaterial = Enum.Material.Metal,
 			swaps = {
-				{ from = TRIM.brass, to = Color3.fromRGB(70, 225, 200), material = Enum.Material.Neon },
-				{ from = TRIM.steel, to = Color3.fromRGB(230, 190, 70), material = Enum.Material.Metal },
-				{ from = TRIM.wood, to = Color3.fromRGB(110, 70, 45) },
+				{ from = TRIM.brass, to = Color3.fromRGB(230, 240, 255), material = Enum.Material.Neon },
+				{ from = TRIM.steel, to = Color3.fromRGB(200, 210, 225), material = Enum.Material.Metal },
+				{ from = TRIM.iron, to = Color3.fromRGB(45, 50, 80), material = Enum.Material.Metal },
+				{ from = TRIM.wood, to = Color3.fromRGB(30, 30, 60) },
+				{ from = TRIM.darkWood, to = Color3.fromRGB(20, 20, 45) },
 			} :: { Types.ColorSwap },
 		},
 	}
 	local function addSkins(form: string, stats: { displayName: string }, kind: Types.CosmeticKind)
 		for _, skin in Config.MASTERY_SKINS do
+			local own = skin.forms and skin.forms[form]
 			cosmetics[skin.prefix .. form] = {
 				name = `{skin.prefix} {stats.displayName}`,
 				kind = kind,
 				form = form,
 				stars = skin.stars,
+				main = own and own.main,
+				mainMaterial = own and own.mainMaterial,
 				swaps = skin.swaps,
 				tint = skin.tint,
 			}
