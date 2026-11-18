@@ -45,6 +45,9 @@ DailyBoxRules.ATTR = table.freeze({
 	Pieces = "BoxPieces",
 	-- Player: the last roll opened (`encodeOpened`), for its reveal.
 	Opened = "BoxOpened",
+	-- The hub's chest model: "serial,rarity" of the last roll anyone opened, for the lid and burst everyone sees
+	-- (DailyChest).
+	Chest = "ChestOpened",
 })
 
 -- What each reward kind is called and drawn as (Icons kinds), for the odds and the reveal.
@@ -66,6 +69,17 @@ DailyBoxRules.RARITY = table.freeze({
 	Piece = "Rare",
 	Theme = "Epic",
 } :: { [RewardKind]: Rarity })
+
+-- Each rarity's colour (the reveal's word and frame, the build-up's glow, the chest's burst and Epic beam).
+DailyBoxRules.RARITY_COLOR = table.freeze({
+	Common = Color3.fromRGB(255, 214, 80),
+	Rare = Color3.fromRGB(130, 205, 255),
+	Epic = Color3.fromRGB(205, 140, 255),
+} :: { [Rarity]: Color3 })
+
+-- Seconds of build-up before a roll shows (user 2026-11-18, juice: the box menu's shake, the hub chest's lid waits as
+-- long), longer the rarer.
+DailyBoxRules.BUILDUP = table.freeze({ Common = 1.0, Rare = 1.25, Epic = 1.7 } :: { [Rarity]: number })
 
 -- The kits a roll may give, in stock order (Auto Repair and the helpers among them), each by its BOX.kits weight.
 local kits: { string } = {}

@@ -7,11 +7,14 @@
 -- the next box cosmetic's pieces and the earned rolls banked (user 2026-11-18: Open opens one once today's box is
 -- open). Under them, once they've opened today's box and Roblox has an ad for them (AdAvailability), one line for an
 -- ad's roll (RequestOpenBox "Ad"). (The VIP chest went, user 2026-11-17.)
--- Opening shakes the chest (longer and harder for a Theme roll), then the reward pops up over the menu in its
--- rarity's colour and word (DailyBoxRules.RARITY; Nice! closes it); a roll opened with the menu shut (an ad's)
--- toasts instead.
+-- Opening builds up (user 2026-11-18, juice; DailyBoxRules.BUILDUP, longer the rarer): the chest shakes faster and
+-- wider with rising ticks, its frame glows and turns the rarity's colour near the end (a hint), then the lid pops
+-- with a flash. The reward pops up over the menu in its rarity's colour and word (DailyBoxRules.RARITY), sparks fly
+-- from its badge, rays turn behind a Rare or Epic one and Cogs count up (Nice! closes it); a roll opened with the
+-- menu shut (an ad's) toasts instead.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
@@ -29,15 +32,17 @@ local ATTR = DailyBoxRules.ATTR
 local WIDTH = 380
 local PICTURE = 88
 local LINE = 24
-local SHAKE = 0.7
--- An Epic roll's shake: longer and wider, the chest glowing.
-local EPIC_SHAKE = 1.4
--- Each rarity's colour and the word over its reward (none for Common).
-local RARITY: { [DailyBoxRules.Rarity]: { color: Color3, word: string? } } = {
-	Common = { color = COLOR.Cream },
-	Rare = { color = COLOR.Build, word = "RARE" },
-	Epic = { color = Color3.fromRGB(205, 140, 255), word = "EPIC!" },
-}
+-- The word over each rarity's reward (none for Common).
+local WORD: { [DailyBoxRules.Rarity]: string? } = { Rare = "RARE", Epic = "EPIC!" }
+-- The build-up's widest swing (degrees) per rarity, and its first and last tick gaps (seconds).
+local SWING: { [DailyBoxRules.Rarity]: number } = { Common = 12, Rare = 15, Epic = 20 }
+local TICK_FIRST, TICK_LAST = 0.16, 0.05
+-- The glow turns the rarity's colour this long before the end.
+local HINT = 0.45
+-- The reveal's sparks and rays.
+local SPARKS = 12
+local RAYS = 8
+local COUNT_UP = 0.6
 local REVEAL_ICON = 96
 -- The reward card's least height: the rarity word, icon, two text lines, Nice! (the menu is at least that tall below
 -- its header).
@@ -118,6 +123,20 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	pictureStroke.Parent = picture
 	local chest = Icons.make(picture, "DailyBox", PICTURE - 14)
 	chest.Position = UDim2.fromScale(0.5, 0.5)
+	local chestScale = Instance.new("UIScale")
+	chestScale.Parent = chest
+	-- The lid's flash over the picture.
+	local flash = Instance.new("Frame")
+	flash.Name = "Flash"
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 1
+	flash.BorderSizePixel = 0
+	flash.ZIndex = 5
+	flash.Parent = picture
+	local flashCorner = Instance.new("UICorner")
+	flashCorner.CornerRadius = UDim.new(0, 10)
+	flashCorner.Parent = flash
 	local rightX = Ui.PAD + PICTURE + Ui.GAP
 	local rightWidth = WIDTH - rightX - Ui.PAD
 	local status = Ui.label(menu, "Status", "", "Heading")
@@ -156,6 +175,8 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	reveal.Position = UDim2.fromOffset(Ui.PAD, Ui.HEADER)
 	reveal.ZIndex = 10
 	reveal.Visible = false
+	-- The reveal's rays and sparks stay inside the card.
+	reveal.ClipsDescendants = true
 	reveal.Parent = menu
 	local revealCorner = Instance.new("UICorner")
 	revealCorner.CornerRadius = UDim.new(0, 10)
@@ -170,6 +191,43 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	revealBadge.Position = UDim2.new(0.5, 0, 0, LINE + 8 + REVEAL_ICON / 2)
 	local revealScale = Instance.new("UIScale")
 	revealScale.Parent = reveal
+	-- Rays turning behind the badge (a Rare or Epic reward), under it among the card's children.
+	local rays = Instance.new("Frame")
+	rays.Name = "Rays"
+	rays.AnchorPoint = Vector2.new(0.5, 0.5)
+	rays.Position = revealBadge.Position
+	rays.Size = UDim2.fromOffset(2, 2)
+	rays.BackgroundTransparency = 1
+	rays.ZIndex = 0
+	rays.Visible = false
+	rays.Parent = reveal
+	local rayParts: { Frame } = {}
+	for index = 1, RAYS do
+		local ray = Instance.new("Frame")
+		ray.Name = "Ray"
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = UDim2.fromScale(0.5, 0.5)
+		ray.Size = UDim2.fromOffset(14, REVEAL_ICON * 2.4)
+		ray.Rotation = (index - 1) * 180 / RAYS
+		ray.BorderSizePixel = 0
+		ray.BackgroundTransparency = 0.45
+		ray.ZIndex = 0
+		ray.Parent = rays
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = 90
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		fade.Parent = ray
+		table.insert(rayParts, ray)
+	end
+	RunService.RenderStepped:Connect(function(dt)
+		if rays.Visible and reveal.Visible then
+			rays.Rotation = (rays.Rotation + dt * 40) % 360
+		end
+	end)
 	-- The rarity's word, over the badge (blank for Common).
 	local rarityWord = Ui.label(reveal, "Rarity", "", "Heading")
 	rarityWord.AnchorPoint = Vector2.new(0.5, 0)
@@ -354,38 +412,66 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		lastOpened = n
 		local pieces = DailyBoxRules.decodePieces(player:GetAttribute(ATTR.Pieces))
 		local text = DailyBoxRules.describe(reward, if reward.piece then pieces[reward.piece] else nil)
-		local rarity = RARITY[DailyBoxRules.RARITY[reward.kind]]
+		local rarityKind: DailyBoxRules.Rarity = DailyBoxRules.RARITY[reward.kind] :: any
+		local color = DailyBoxRules.RARITY_COLOR[rarityKind]
+		local word = WORD[rarityKind]
 		if not menu.Visible then
 			AchievementToasts.push(`Daily box: {text}`, COLOR.Good, "Unlock")
 			return
 		end
-		local epic = DailyBoxRules.RARITY[reward.kind] == "Epic"
-		local seconds = if epic then EPIC_SHAKE else SHAKE
-		local swing = if epic then 18 else 12
-		local shake = TweenService:Create(
-			chest,
-			TweenInfo.new(seconds / 8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true),
-			{ Rotation = swing }
-		)
-		chest.Rotation = -swing
-		shake:Play()
-		if epic then
-			-- The picture's frame glows the rarity's colour while it shakes.
-			pictureStroke.Color = rarity.color
-			pictureStroke.Thickness = 4
-		end
+		local seconds = DailyBoxRules.BUILDUP[rarityKind]
+		local swing = SWING[rarityKind]
+		-- The build-up: ticks closer together and swings wider as it goes, a rising tick each.
+		local swingTween: Tween? = nil
+		task.spawn(function()
+			local started = os.clock()
+			local side = 1
+			local hinted = false
+			while true do
+				local t = (os.clock() - started) / seconds
+				if t >= 1 then
+					break
+				end
+				local gap = TICK_FIRST + (TICK_LAST - TICK_FIRST) * t
+				side = -side
+				local tween = TweenService:Create(
+					chest,
+					TweenInfo.new(gap, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+					{ Rotation = side * swing * (0.35 + 0.65 * t) }
+				)
+				swingTween = tween
+				tween:Play()
+				Sounds.play("TallyTick", nil, 0.8 + 0.7 * t)
+				pictureStroke.Thickness = 2 + 3 * t
+				if not hinted and os.clock() - started >= seconds - HINT then
+					hinted = true
+					TweenService:Create(pictureStroke, TweenInfo.new(0.2), { Color = color }):Play()
+				end
+				task.wait(gap)
+			end
+		end)
 		task.delay(seconds, function()
+			-- The lid pops: the chest jumps, a white flash fades.
+			if swingTween then
+				swingTween:Cancel()
+			end
 			chest.Rotation = 0
-			pictureStroke.Color = COLOR.Brass
-			pictureStroke.Thickness = 2
+			chestScale.Scale = 1.3
+			TweenService
+				:Create(chestScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+				:Play()
+			flash.BackgroundTransparency = 0.1
+			TweenService:Create(flash, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+			Sounds.play("CorkThunk", nil, 1.3)
+			TweenService:Create(pictureStroke, TweenInfo.new(0.6), { Color = COLOR.Brass, Thickness = 2 }):Play()
 			waiting = false
 			oddsCard.Visible = false
 			Icons.paint(revealIcon, DailyBoxRules.icon(reward) :: any)
 			revealText.Text = text
-			revealText.TextColor3 = if rarity.word then rarity.color else COLOR.Coin
-			revealStroke.Color = if rarity.word then rarity.color else COLOR.Coin
-			rarityWord.Text = rarity.word or ""
-			rarityWord.TextColor3 = rarity.color
+			revealText.TextColor3 = color
+			revealStroke.Color = color
+			rarityWord.Text = word or ""
+			rarityWord.TextColor3 = color
 			reveal.Visible = menu.Visible
 			if menu.Visible then
 				-- The card pops in, overshooting a little.
@@ -395,9 +481,60 @@ function BoxMenu.new(gui: ScreenGui): Menu
 					TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 					{ Scale = 1 }
 				):Play()
-				Sounds.play(if reward.finished or rarity.word then "Achievement" else "Unlock")
+				Sounds.play(if reward.finished or word then "Achievement" else "Unlock")
+				-- Rays behind a Rare or Epic reward.
+				rays.Visible = word ~= nil
+				for _, ray in rayParts do
+					ray.BackgroundColor3 = color
+				end
+				-- Sparks fly out of the badge and fade.
+				for index = 1, SPARKS do
+					local spark = Instance.new("Frame")
+					spark.Name = "Spark"
+					spark.AnchorPoint = Vector2.new(0.5, 0.5)
+					spark.Position = revealBadge.Position
+					local size = math.random(6, 11)
+					spark.Size = UDim2.fromOffset(size, size)
+					spark.Rotation = math.random(0, 90)
+					spark.BackgroundColor3 = if index % 3 == 0 then Color3.new(1, 1, 1) else color
+					spark.BorderSizePixel = 0
+					spark.ZIndex = 13
+					spark.Parent = reveal
+					local angle = (index + math.random()) / SPARKS * 2 * math.pi
+					local reach = math.random(80, 150)
+					local tween = TweenService:Create(
+						spark,
+						TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+						{
+							Position = revealBadge.Position
+								+ UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach * 0.7),
+							BackgroundTransparency = 1,
+							Rotation = spark.Rotation + 180,
+						}
+					)
+					tween.Completed:Once(function()
+						spark:Destroy()
+					end)
+					tween:Play()
+				end
+				-- Cogs count up.
+				if reward.kind == "Cogs" and reward.cogs then
+					local total = reward.cogs
+					local began = os.clock()
+					task.spawn(function()
+						while reveal.Visible do
+							local t = math.min((os.clock() - began) / COUNT_UP, 1)
+							revealText.Text = DailyBoxRules.describe({ kind = "Cogs", cogs = math.floor(total * t) })
+							if t >= 1 then
+								break
+							end
+							task.wait()
+						end
+						revealText.Text = text
+					end)
+				end
 			else
-				-- Shut during the shake: the toast instead.
+				-- Shut during the build-up: the toast instead.
 				AchievementToasts.push(`Daily box: {text}`, COLOR.Good, "Unlock")
 			end
 			refresh()

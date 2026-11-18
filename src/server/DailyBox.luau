@@ -5,8 +5,10 @@
 -- profile (`dailyBox`). A roll's goods go into the stock (Common.Stock), its XP Boost time onto the XP Boost
 -- (Common.XpBoosts), its Cogs through AccountLevel, its piece into `boxPieces`, the cosmetic saved as owned once
 -- its pieces are all in (Common.Cosmetics), a Theme roll's look saved as owned. ("Earned") opens a banked earned
--- roll (Common.ChallengeBonus banks them). Mirrored as the player attributes DailyBoxRules.ATTR. The lobby only,
+-- roll (Common.ChallengeBonus banks them). Each roll also marks the hub's chest (ATTR.Chest) for everyone's lid and
+-- burst. Mirrored as the player attributes DailyBoxRules.ATTR. The lobby only,
 -- after Profiles, Cosmetics, Marketplace, Unlocks, XpBoosts and Stock.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
@@ -76,6 +78,10 @@ local function open(player: Player, box: DailyBoxRules.Box): boolean
 	mirror(player, data)
 	opened += 1
 	player:SetAttribute(ATTR.Opened, DailyBoxRules.encodeOpened(opened, box, reward))
+	-- Everyone near the hub's chest sees its lid pop and burst in the roll's rarity (DailyChest).
+	for _, chest in CollectionService:GetTagged("DailyChest") do
+		chest:SetAttribute(ATTR.Chest, `{opened},{DailyBoxRules.RARITY[reward.kind]}`)
+	end
 	Analytics.event(player, "DailyBoxOpened", 1, { box :: string, reward.kind :: string })
 	if reward.cosmetic then
 		Analytics.event(player, "DailyBoxTheme", 1, { reward.cosmetic })
