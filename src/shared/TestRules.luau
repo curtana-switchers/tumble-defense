@@ -1,6 +1,10 @@
 --!strict
--- The test tools of a test build (Config.TEST_BUILD), at the bottom of Settings: its tools (TestTools runs them, TestPanel shows them) and
--- the player attribute that marks a tester.
+-- Cheat mode (user 2026-11-18): testers (the experience's owner, Config.TESTERS, everyone in Studio) turn it on in
+-- Settings (TestPanel) in either place; TestTools runs it. While it is on they play on a throwaway copy of their
+-- profile (Profiles.useCopy) that is never saved, so nothing done with cheats on counts; turning it off sends them
+-- back to the lobby on their real profile, as it was. A match a tester cheated in counts for no one (CHEATED).
+local RunService = game:GetService("RunService")
+
 local Config = require(script.Parent.Config)
 
 local TestRules = {}
@@ -9,23 +13,43 @@ export type Tool = { id: string, text: string }
 
 -- True on a tester (TestTools sets it).
 TestRules.ATTR = "Tester"
--- Cheat mode, match place only: on a tester, false = off, true = on (only the server sets it). Nil elsewhere.
+-- On a tester: true while cheat mode is on (only the server sets it), false while it's off. Nil for everyone else.
 TestRules.CHEATS = "Cheats"
--- The tool that flips it.
-TestRules.CHEAT = "Cheat"
+-- On a tester with cheat mode on: its mode (MODES).
+TestRules.MODE = "CheatMode"
+-- Workspace attribute (match place): true once a tester had cheat mode on in this match. Everyone in it plays on a
+-- throwaway copy from then on, and its result reaches no leaderboard.
+TestRules.CHEATED = "Cheated"
 
--- True while `player` has cheat mode on. By itself it grants nothing (user 2026-11-15): it opens the TESTING menu
--- (SandboxMenu) in any match, with enemy spawns, threads, Dares, the Cheats tab (FLAGS, COINS) and the Cosmetics
--- tab (RequestCheatCosmetic: wear any cosmetic or title this session).
+-- Cheat mode's copies. Full: the player's own profile with every form, map and stage, cosmetic and title owned.
+-- Fresh: a brand-new profile (settings kept), to try a first session.
+export type Mode = "Full" | "Fresh"
+TestRules.MODES = table.freeze({ "Full", "Fresh" } :: { Mode })
+TestRules.MODE_TEXT = table.freeze({ Full = "Everything", Fresh = "New player" } :: { [string]: string })
+-- The tool ids that turn cheat mode on in a mode (`Cheat<mode>`), and the one that turns it off.
+function TestRules.modeId(mode: string): string
+	return `Cheat{mode}`
+end
+TestRules.OFF = "CheatOff"
+
+-- True when `player` is a tester. Server: it decides; clients read ATTR.
+function TestRules.isTester(player: Player): boolean
+	return RunService:IsStudio()
+		or game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId
+		or table.find(Config.TESTERS, player.UserId) ~= nil
+end
+
+-- True while `player` has cheat mode on. It opens the TESTING menu (SandboxMenu) in any match, with enemy spawns,
+-- threads, Dares, the Cheats tab (FLAGS, COINS) and the Cosmetics tab (RequestCheatCosmetic: wear any cosmetic or
+-- title), and the tools (TOOLS) in Settings.
 function TestRules.cheating(player: Player): boolean
-	return Config.TEST_BUILD and player:GetAttribute(TestRules.CHEATS) == true
+	return player:GetAttribute(TestRules.CHEATS) == true
 end
 
 -- The Cheats tab's switches, each off until turned on and off again with cheat mode. Each is the tool id
 -- `Cheat<flag>` and the player attribute of the same name (only the server sets it).
 -- Slots: every loadout slot open. Swaps: swaps free, and anywhere in a build phase (the free loadout menu on C), the
--- Challenges' too. Pool: every weapon and trap in the pool, locked ones too. A loadout changed with Slots or
--- Pool on isn't saved for the rest of the match.
+-- Challenges' too. Pool: every weapon and trap in the pool, locked ones too.
 export type Flag = "Slots" | "Swaps" | "Pool"
 TestRules.FLAGS = table.freeze({ "Slots", "Swaps", "Pool" } :: { Flag })
 TestRules.FLAG_TEXT = table.freeze({
@@ -47,16 +71,16 @@ TestRules.COINS = "CheatCoins"
 TestRules.THEME = "Theme:"
 TestRules.TITLE = "Title:"
 
--- Each tool, in panel order. Amounts are in AMOUNT.
+-- Each tool, in panel order, working on the throwaway copy (cheat mode only). Amounts are in AMOUNT.
 TestRules.TOOLS = table.freeze({
-	-- Temporary until the tutorial is settled (user 2026-11-07): straight to the first full run.
 	{ id = "SkipTutorial", text = "Skip tutorial (to level 10, with rewards)" },
 	{ id = "AccountXp", text = "+1,000 account XP (1 level below 10)" },
 	{ id = "Cogs", text = "+500 Cogs" },
 	{ id = "FormXp", text = "+1,500 XP to every form" },
 	{ id = "Win", text = "Count a win (achievements, goals)" },
 	{ id = "DailyDone", text = "Finish today's daily goals" },
-	{ id = "NextDay", text = "Next day (this server's clock)" },
+	-- The server's clock moves for everyone on it: only alone on the server (or in Studio).
+	{ id = "NextDay", text = "Next day (this server's clock; alone only)" },
 	{ id = "PassXp", text = "+1,500 pass XP (one tier)" },
 	{ id = "BoxRoll", text = "+1 earned daily box roll (up to the cap)" },
 } :: { Tool })
@@ -74,8 +98,5 @@ function TestRules.matchTool(id: string): boolean
 	return false
 end
 TestRules.AMOUNT = table.freeze({ accountXp = 1000, cogs = 500, formXp = 1500, passXp = 1500 })
--- The wipe tool's id, and how long its button must be held, in seconds.
-TestRules.WIPE = "Wipe"
-TestRules.HOLD = 3
 
 return TestRules

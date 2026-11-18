@@ -75,7 +75,7 @@ Win rate = count with Result Won / count of all, filtered by the third field. Re
 | ShopBuy | 1 | shop, currency | Buys per shop and currency |
 
 ## Health
-ProfileLoadFailed (saves failing), TestProfileWiped and TestWipe (test build only).
+ProfileLoadFailed (saves failing). Nothing is sent for a player on a throwaway copy (testers' cheat mode, or a match a tester cheated in: Profiles), so the dashboards count real play only.
 
 ## Adding an event
 Log it through `Common.Analytics`, keep fields to short fixed labels, and add a row here with the question it answers.

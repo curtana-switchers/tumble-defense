@@ -48,6 +48,8 @@ local XpBoosts = require(ServerScriptService.Common.XpBoosts)
 LobbyMap.build()
 LivePrices.start()
 RemoteService.start()
+-- Cheat mode's throwaway copies (TestTools), picked as each profile loads.
+TestTools.pickCopies(false)
 Profiles.start()
 FormLevels.start(false)
 AccountLevel.start()

@@ -7,7 +7,7 @@
 -- equipped cosmetic no longer owned is taken off. RequestEquipCosmetic (lobby only) fills or empties a slot;
 -- RequestBuyCosmetic (lobby only) prompts a theme product (CosmeticRules.PRODUCTS) not fully owned, granted into
 -- `cosmetics`. `skin` and `equipped` read them on the server (the match's weapons, defenses and Core).
--- Test builds' cheat mode (TestTools) wears cosmetics for the session over them (`try`): mirrored, never saved.
+-- Testers' cheat mode (TestTools) wears cosmetics for the session over them (`try`): mirrored, never saved.
 -- Studio: ServerStorage.DebugCosmetic (player, slot, id) saves `id` as owned and equips it ("" empties the slot).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -137,7 +137,7 @@ function Cosmetics.equip(player: Player, slot: string, id: string): boolean
 	return true
 end
 
--- Test builds' cheat mode: `player` wears cosmetics `ids` (known CosmeticIds) for this session, owned or not, on top
+-- Testers' cheat mode: `player` wears cosmetics `ids` (known CosmeticIds) for this session, owned or not, on top
 -- of earlier tries; emotes go on the wheel. Nothing is saved. nil goes back to what they own and wear.
 function Cosmetics.try(player: Player, ids: { string }?)
 	local data = Profiles.get(player)

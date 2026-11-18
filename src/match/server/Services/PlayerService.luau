@@ -22,6 +22,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local BuffService = require(script.Parent.BuffService)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local MapService = require(script.Parent.MapService)
 local MoveRules = require(ReplicatedStorage.Shared.MoveRules)
 local StatsService = require(script.Parent.StatsService)
@@ -335,8 +336,8 @@ function PlayerService.start(matchArena: Model)
 					humanoid.WalkSpeed = speed
 				end
 				if MoveRules.step(entry.shadow, root.Position, dt, speed, cast) then
-					if Config.TEST_BUILD then
-						-- For the next report of a fall through a floor: F9 shows whether a snap caused it.
+					if player:GetAttribute(TestRules.ATTR) == true then
+						-- Testers: for the next report of a fall through a floor: F9 shows whether a snap caused it.
 						print(`[Move] {player.Name} snapped from {root.Position} to {entry.shadow.position}`)
 					end
 					root.AssemblyLinearVelocity = Vector3.zero

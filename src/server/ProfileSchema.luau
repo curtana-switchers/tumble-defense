@@ -6,9 +6,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
-local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
-local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
 local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local RewardRules = require(ReplicatedStorage.Shared.RewardRules)
@@ -60,8 +57,9 @@ export type Data = {
 	kindBest: { [string]: StatsRules.Best },
 	runs: number,
 	lastRun: StatsRules.Run,
-	-- Saved by a test build (Config.TEST_BUILD): the release wipes it once (Profiles).
-	tested: boolean,
+	-- A tester's cheat mode (TestRules.MODES; "" off). While it is on they play on a throwaway copy (Profiles.useCopy)
+	-- and only this field of the real profile changes.
+	cheats: string,
 	-- The Settings menu's choices that differ from the defaults, by SettingsRules id (Common.Settings).
 	settings: { [string]: string },
 	-- What each lobby tile showed when last opened, by BadgeRules tile (Common.Seen).
@@ -126,7 +124,7 @@ export type Data = {
 
 local ProfileSchema = {}
 
-ProfileSchema.VERSION = 12
+ProfileSchema.VERSION = 13
 -- Receipt ids a profile keeps; Roblox only retries a player's few latest unfinished receipts.
 ProfileSchema.RECEIPTS_KEPT = 100
 
@@ -156,7 +154,7 @@ function ProfileSchema.template(): Data
 		kindBest = { Competitive = StatsRules.newBest(), Casual = StatsRules.newBest() },
 		runs = 0,
 		lastRun = StatsRules.newRun(),
-		tested = false,
+		cheats = "",
 		settings = {},
 		seen = {},
 		tips = {},
@@ -187,122 +185,29 @@ function ProfileSchema.template(): Data
 	}
 end
 
--- MIGRATIONS[n] changes a version n save, in place, into version n + 1.
+-- MIGRATIONS[n] changes a version n save, in place, into version n + 1. Saves older than RELEASE never get here.
 local MIGRATIONS: { [number]: (save: { [string]: any }) -> () } = {}
 
--- 2: account levels start at 1 with form picks and a 2-form starter pool (0.4.10.0). Every test save starts over
--- (user 2026-11-04); purchase receipts and settings stay.
-MIGRATIONS[1] = function(save)
-	ProfileSchema.wipe(save :: any)
-end
+-- The release (0.10.37.0, user 2026-11-18): every save older than this version, all made by test builds, starts
+-- over as a new player's, purchases and settings too (nobody had bought anything for real yet).
+ProfileSchema.RELEASE = 13
 
--- 3: the tutorial match (0.5.14.0). Every test save starts over so everyone plays it (user 2026-11-07); purchase
--- receipts, what they bought and settings stay (ProfileSchema.wipe).
-MIGRATIONS[2] = function(save)
-	ProfileSchema.wipe(save :: any)
-end
-
--- 4: a total reset before the tutorial playtest (user 2026-11-07: "everyone starts as if we never played"): only
--- purchase receipts stay, so a retried receipt is not granted again; settings, cosmetics, Keep It forms and boosts go.
-MIGRATIONS[3] = function(save)
-	ProfileSchema.reset(save :: any)
-end
-
--- 5: the same total reset again after Skip got the level 2 lesson (0.5.14.4, user 2026-11-07).
-MIGRATIONS[4] = function(save)
-	ProfileSchema.reset(save :: any)
-end
-
--- 6: the same total reset again to test the curated tutorial and full runs for new players (0.5.14.5, user
--- 2026-11-07).
-MIGRATIONS[5] = function(save)
-	ProfileSchema.reset(save :: any)
-end
-
--- 7: the starting kit (0.7.8.0, user 2026-11-13): no level picks (`picked` goes), every slot open; the saved
--- loadout's empty slots take the kit's traps it lacks, and fists (the old only starter weapon) become the Flail.
-MIGRATIONS[6] = function(save)
-	save.picked = nil
-	local loadout = save.loadout
-	if type(loadout) ~= "table" or type(loadout.traps) ~= "table" then
-		return
-	end
-	if loadout.weapon == "Unarmed" then
-		loadout.weapon = Config.DEFAULT_WEAPON
-	end
-	for _, id in Config.DEFAULT_TRAPS do
-		if #loadout.traps >= Config.LOADOUT_SLOTS then
-			break
-		elseif not table.find(loadout.traps, id) then
-			table.insert(loadout.traps, id)
-		end
-	end
-end
-
--- 8: maps bought with Cogs (0.8.2.0, user 2026-11-14): every campaign map the old linear unlocks opened (one with a
--- clear, or whose map before it in campaign order was cleared on stage Config.EMBLEMS.open) is owned.
-MIGRATIONS[7] = function(save)
-	local maps = if type(save.maps) == "table" then save.maps else {}
-	local function cleared(id: string): number
-		local entry = maps[id]
-		return if type(entry) == "table" and type(entry.cleared) == "number" then entry.cleared else 0
-	end
-	local owned = {}
-	local campaign = MapRules.campaign()
-	for index, info in campaign do
-		if cleared(info.id) > 0 or (index > 1 and cleared(campaign[index - 1].id) >= Config.EMBLEMS.open) then
-			table.insert(owned, info.id)
-		end
-	end
-	save.ownedMaps = EmblemRules.cleanOwned(owned)
-end
-
--- 9: the Tumble Pass replaces the season pass (0.8.7.0, user 2026-11-14): `season` goes and everyone starts the
--- pass at 0 (test progress only; rewards already paid stay owned and aren't given twice, its Cogs pay again).
-MIGRATIONS[8] = function(save)
-	save.season = nil
-	save.tumblePass = { xp = 0, freePaid = 0, paidPaid = 0, bonusPaid = 0 }
-end
-
--- 10: one Robux unlock pick becomes a list per product (0.8.17.1, user 2026-11-15): a waiting `keepIt` moves over.
-MIGRATIONS[9] = function(save)
-	local picks: UnlockRules.RobuxPicks = {}
-	local id = save.keepIt
-	local key = if type(id) == "string" then UnlockRules.robuxProduct(id) else nil
-	if key then
-		picks[key] = { { id = id, at = os.time() } }
-	end
-	save.robuxPicks = picks
-	save.keepIt = nil
-end
-
--- 11: Tinker's Keep is the free map (0.9.48.0, user 2026-11-16: new players start with only the tutorial's map):
--- Millbrook Farm, free until then, stays open for every existing save as an owned map.
-MIGRATIONS[10] = function(save)
-	local owned = if type(save.ownedMaps) == "table" then table.clone(save.ownedMaps) else {}
-	table.insert(owned, "MillbrookFarm")
-	save.ownedMaps = EmblemRules.cleanOwned(owned)
-end
-
--- 12: Cog Shelf buys are listed in `cogBought` so the release wipe drops them (0.9.53.0, user 2026-11-17). No Robux
--- product had an id before this, so every owned cosmetic with a Cog price was bought with Cogs.
-MIGRATIONS[11] = function(save)
-	local listed = {}
-	for _, id in if type(save.cosmetics) == "table" then save.cosmetics else {} do
-		local cosmetic = if type(id) == "string" then Config.COSMETICS[id] else nil
-		if cosmetic and cosmetic.cogs and not table.find(listed, id) then
-			table.insert(listed, id)
-		end
-	end
-	save.cogBought = listed
-end
-
--- Brings `save` up to VERSION in place (a save without a version counts as version 1). Returns false, leaving it
--- untouched, when it was written by a newer version of the game than this server's.
+-- Brings `save` up to VERSION in place (a save without a version counts as version 1; one older than RELEASE
+-- becomes a new player's). Returns false, leaving it untouched, when it was written by a newer version of the
+-- game than this server's.
 function ProfileSchema.migrate(save: { [string]: any }): boolean
 	local version = if typeof(save.version) == "number" then save.version else 1
 	if version > ProfileSchema.VERSION then
 		return false
+	end
+	if version < ProfileSchema.RELEASE then
+		for key in table.clone(save) do
+			save[key] = nil
+		end
+		for key, value in ProfileSchema.template() :: { [string]: any } do
+			save[key] = value
+		end
+		return true
 	end
 	while version < ProfileSchema.VERSION do
 		local migration = MIGRATIONS[version]
@@ -312,44 +217,6 @@ function ProfileSchema.migrate(save: { [string]: any }): boolean
 	end
 	save.version = version
 	return true
-end
-
--- Resets `data` in place to a fresh profile (`tested` false), keeping its purchase receipts so no purchase is
--- granted twice and what those receipts bought (Shop cosmetics not in `cogBought`, Keep It forms, an XP Boost's
--- time, the Starter Pack and its title; its forms are in `kept`, its Cogs go; Unlock Everything) or will buy (Robux unlock picks
--- waiting for their receipts), and its settings (they aren't progress).
-function ProfileSchema.wipe(data: Data)
-	local save = data :: { [string]: any }
-	local receipts, settings, boost = data.receipts, data.settings, save.xpBoostUntil
-	local cogBought = if type(save.cogBought) == "table" then save.cogBought else {}
-	local bought = {}
-	for _, id in if type(save.cosmetics) == "table" then save.cosmetics else {} do
-		if type(id) == "string" and CosmeticRules.source(id) == "shop" and not table.find(cogBought, id) then
-			table.insert(bought, id)
-		end
-	end
-	local kept = if type(save.kept) == "table" then save.kept else {}
-	local starter = save.starterPack == true
-	local everything = save.everything == true
-	local picks = save.robuxPicks
-	for key in table.clone(save) do
-		save[key] = nil
-	end
-	for key, value in ProfileSchema.template() :: { [string]: any } do
-		save[key] = value
-	end
-	save.receipts = receipts
-	save.settings = settings
-	save.xpBoostUntil = if typeof(boost) == "number" then boost else 0
-	save.cosmetics = bought
-	save.robuxPicks = UnlockRules.cleanPicks(picks, os.time())
-	save.kept = table.clone(kept)
-	save.unlocks = table.clone(kept)
-	save.starterPack = starter
-	save.everything = everything
-	if starter then
-		save.titles = { Config.STARTER_PACK.title }
-	end
 end
 
 -- Resets `data` in place to a fresh profile, keeping nothing but its purchase receipts.

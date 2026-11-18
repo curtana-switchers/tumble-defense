@@ -12,7 +12,7 @@ export type Setting = {
 	default: string,
 	-- Only matters with a keyboard (hidden on touch-only screens).
 	keyboard: boolean?,
-	-- Test builds only (Config.TEST_BUILD; hidden in a release build).
+	-- Testers only (TestRules.ATTR; hidden for everyone else).
 	test: boolean?,
 }
 

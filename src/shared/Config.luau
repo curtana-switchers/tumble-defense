@@ -189,12 +189,8 @@ Config.PRACTICE = table.freeze({
 })
 Config.ARENA_ORIGIN = CFrame.new()
 
--- A test build (published playtests, TestTools): testers get the test tools (at the bottom of Settings), and its
--- private servers get the Testing Range's pad (LobbyMap). Set false for the public release: the Testing Range is
--- Studio's only, the panel and its remote are gone, and each profile a test build saved is wiped once as it loads (Profiles), so
--- no test progress ships.
-Config.TEST_BUILD = true
--- Testers besides the experience's owner (UserIds). Everyone is a tester in Studio.
+-- Testers besides the experience's owner (UserIds), who get cheat mode (TestRules, TestTools). Everyone is a tester
+-- in Studio.
 Config.TESTERS = table.freeze({ 67852162, 15417396 } :: { number })
 
 -- Place ids of the published game (Studio: Asset Manager > Places > right-click > Copy ID).

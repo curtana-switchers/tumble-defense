@@ -56,6 +56,7 @@ for ($i = 0; $i -lt $Days; $i++) {
 			if ($r.map) { $where += " $(Plain $r.map 40)" }
 			if ($r.stage) { $where += " stage $([int]$r.stage)" }
 			if ($r.wave) { $where += " wave $([int]$r.wave) $(Plain $r.phase 20)" }
+			if ($r.cheats) { $where += " CHEATS" }
 			Write-Output ("[$when UTC] $(Plain $r.kind 20) | v$(Plain $r.version 20) | $where | $([int]$r.players)p | " +
 				"$(Plain $r.input 20) $(Plain $r.screen 20) | user $([long]$r.userId)")
 			Write-Output "  $(Plain $r.text)"

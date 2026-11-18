@@ -489,7 +489,8 @@ function PerkService.start(
 			end
 		end
 	end)
-	if Config.TEST_BUILD then
+	-- Cheat mode (TestRules) only: both handlers check it.
+	do
 		RemoteService.listen("RequestCheatPerk", { Validate.string(64, 1) }, toggle)
 		-- Adds a stack of a team Dare, or takes all of its stacks away when it has Config.DARE_STACKS.
 		local dareIds: { string } = {}

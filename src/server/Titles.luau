@@ -2,7 +2,7 @@
 -- Each player's titles (TitleRules) from their profile (Profiles, `titles`, `title`): mirrored to clients in the
 -- player attributes TitleRules.ATTR.Owned and ATTR.Equipped when the profile loads and whenever one is earned
 -- (`mirror`, called by AccountLevel and Achievements after they add one). RequestEquipTitle wears an owned title
--- (or none); every client draws the equipped one over its player's head (TitleTags). Test builds' cheat mode wears
+-- (or none); every client draws the equipped one over its player's head (TitleTags). Testers' cheat mode wears
 -- any title for the session over it (`try`): mirrored, never saved.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,7 +31,7 @@ function Titles.mirror(player: Player, data: ProfileSchema.Data)
 	)
 end
 
--- Test builds' cheat mode: `player` wears title `id` for this session, owned or not, never saved. nil goes back to
+-- Testers' cheat mode: `player` wears title `id` for this session, owned or not, never saved. nil goes back to
 -- their own.
 function Titles.try(player: Player, id: string?)
 	if id and TitleRules.text(id) then

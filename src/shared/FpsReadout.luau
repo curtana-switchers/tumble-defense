@@ -1,5 +1,5 @@
 --!strict
--- Client only, both places: the FPS readout (the Fps setting, test builds; user 2026-11-16, so testers can report how
+-- Client only, both places: the FPS readout (the Fps setting, testers only; user 2026-11-16, so testers can report how
 -- a phone runs). One small line in the screen's bottom right corner (under the jump button, clear of the HUD; text
 -- takes no touches): frames a second (green, yellow under
 -- GOOD, red under POOR), ping, the client's memory, live enemies (in a match) and whether low detail (Detail) is on.
@@ -9,7 +9,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Detail = require(ReplicatedStorage.Shared.Detail)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -24,9 +23,6 @@ local GAP = 4
 local FpsReadout = {}
 
 function FpsReadout.start()
-	if not Config.TEST_BUILD then
-		return
-	end
 	local player = Players.LocalPlayer
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "FpsReadout"

@@ -1,21 +1,21 @@
 --!strict
 -- Client only, used by both places: the gear button in the top right bar (Ui.topRight) and the SETTINGS menu it
 -- opens (phone-first): one row per setting (SettingsRules.LIST; keyboard-only ones hidden on touch screens, test
--- ones outside test builds),
+-- ones for everyone but testers),
 -- each option a button, the chosen one green (PlayerSettings). The list scrolls when the screen is short. The
--- build's version sits in the menu's top left. In a test build, testers get the TEST BUILD tools at the bottom
+-- build's version sits in the menu's top left. Testers get cheat mode and its tools at the bottom
 -- (TestPanel). Under the settings, Report a bug swaps the list for the report view (BugReportView).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BugReportView = require(ReplicatedStorage.Shared.BugReportView)
-local Config = require(ReplicatedStorage.Shared.Config)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local SettingsRules = require(ReplicatedStorage.Shared.SettingsRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local TestPanel = require(ReplicatedStorage.Shared.TestPanel)
+local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local Version = require(ReplicatedStorage.Shared.Version)
 
@@ -140,7 +140,7 @@ function SettingsMenu.start()
 		local shown = 0
 		for _, row in rows do
 			row.frame.Visible = not (row.setting.keyboard and touch)
-				and not (row.setting.test and not Config.TEST_BUILD)
+				and not (row.setting.test and Players.LocalPlayer:GetAttribute(TestRules.ATTR) ~= true)
 			if row.frame.Visible then
 				row.frame.Position = UDim2.fromOffset(EDGE, EDGE + shown * ROW)
 				shown += 1

@@ -187,9 +187,10 @@ Remotes.NAMES = table.freeze({
 	"RequestMarkSeen",
 	-- (shop, open) A shop menu (ShopReport.SHOPS) opened or closed: the Shop funnel (Common.ShopFunnel). Both places.
 	"RequestShopView",
-	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
+	-- (tool) Either place, testers only (TestRules): cheat mode on in a mode (TestRules.modeId) or off (OFF), or,
+	-- with it on, a tool (TOOLS, MATCH_TOOLS, FLAGS, COINS).
 	"RequestTestTool",
-	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, raises its
+	-- (card: PerkRules.encodeCard) Match, cheat mode only: adds a weapon or trap thread, raises its
 	-- step, or removes it at its last step (PerkRules.toggle).
 	"RequestCheatPerk",
 	-- (card: PerkRules.encodeCard) Match, the Testing Range and the Practice Yard (threads its Codex has found, for
@@ -197,10 +198,10 @@ Remotes.NAMES = table.freeze({
 	"RequestRangePerk",
 	-- () Match, the Testing Range and the Practice Yard only: takes off every thread and Boon (the Clear all button).
 	"RequestClearPerks",
-	-- (perk: a Dare's PerkId) Test builds, match, cheat mode only: adds a stack of a team Dare, or removes all of
+	-- (perk: a Dare's PerkId) Match, cheat mode only: adds a stack of a team Dare, or removes all of
 	-- its stacks when it has Config.DARE_STACKS.
 	"RequestCheatDare",
-	-- (what: a CosmeticId, TestRules.THEME or TITLE .. an id, or "") Test builds, match, cheat mode only: wear a cosmetic, a theme's pieces or a
+	-- (what: a CosmeticId, TestRules.THEME or TITLE .. an id, or "") Match, cheat mode only: wear a cosmetic, a theme's pieces or a
 	-- title for this session, owned or not, never saved; "" goes back to the player's own (Cosmetics.try, Titles.try).
 	"RequestCheatCosmetic",
 	-- (level: -1 = your own, else 0 to Config.FORM_LEVEL.cap) Match, the Testing Range: every form
@@ -225,10 +226,6 @@ Remotes.NAMES = table.freeze({
 	-- (id: number?) Either place: claim one waiting payout of the rewards inbox (all for nil; AccountLevel.claim).
 	"RequestClaimRewards",
 } :: { string })
-
--- Remotes that exist only in a test build (Config.TEST_BUILD).
-Remotes.TEST_ONLY =
-	table.freeze({ "RequestTestTool", "RequestCheatPerk", "RequestCheatDare", "RequestCheatCosmetic" } :: { string })
 
 -- Waits for a remote the server created.
 function Remotes.get(name: string): RemoteEvent

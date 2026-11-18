@@ -26,6 +26,7 @@ local Analytics = require(script.Parent.Analytics)
 local ShopFunnel = require(script.Parent.ShopFunnel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EverythingRules = require(ReplicatedStorage.Shared.EverythingRules)
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -140,11 +141,20 @@ function Marketplace.onPurchase(key: string, handler: Handler)
 	end
 end
 
+-- True while `player` plays on a throwaway copy (cheat mode: Profiles): no Robux prompts, so real money never lands
+-- in progress that's thrown away.
+local function onCopy(player: Player): boolean
+	return player:GetAttribute(ProfileRules.ATTR.Unsaved) == true
+end
+
 -- Shows `player` the purchase prompt for product `key`; the grant comes later through its handler. Returns
 -- false when it can't be shown (placeholder id on a live server, or the prompt failed).
 function Marketplace.prompt(player: Player, key: string): boolean
 	local product = Config.PRODUCTS[key]
 	assert(product, `Unknown product {key}`)
+	if onCopy(player) then
+		return false
+	end
 	Analytics.event(player, "ProductPrompted", 1, { key })
 	ShopFunnel.prompted(player)
 	if product.id == 0 then
@@ -202,12 +212,16 @@ local function hasEverything(player: Player): boolean
 	return data ~= nil and data.everything == true
 end
 
+-- Players whose passes Unlock Everything marked (`markEverything`).
+local marked: { [Player]: true } = {}
+
 -- Marks Unlock Everything's passes owned by `player` (already looked up: no handlers, no grant notice).
 local function markEverything(player: Player)
 	local owned = passes[player]
 	if not owned then
 		return
 	end
+	marked[player] = true
 	for _, key in EverythingRules.PASSES do
 		owned[key] = true
 		player:SetAttribute(Products.passAttr(key), true)
@@ -320,7 +334,7 @@ end
 function Marketplace.promptPass(player: Player, key: string): boolean
 	local pass = Config.PASSES[key]
 	assert(pass, `Unknown pass {key}`)
-	if Marketplace.ownsPass(player, key) then
+	if Marketplace.ownsPass(player, key) or onCopy(player) then
 		return false
 	end
 	Analytics.event(player, "PassPrompted", 1, { key })
@@ -392,11 +406,24 @@ function Marketplace.start()
 	Profiles.onLoaded(function(player, data)
 		if data.everything then
 			markEverything(player)
+		elseif marked[player] then
+			-- Moving off a cheat mode copy that had Unlock Everything (Profiles.useCopy, dropCopy): its passes go,
+			-- and the real ownership is looked up again.
+			marked[player] = nil
+			-- The new lookup first, so the attribute changes below read the real ownership.
+			lookUpPasses(player)
+			local owned = passes[player]
+			for key in Config.PASSES do
+				if not (owned and owned[key]) then
+					player:SetAttribute(Products.passAttr(key), nil)
+				end
+			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		passes[player] = nil
 		settled[player] = nil
+		marked[player] = nil
 		prompts[player] = nil
 		unreceipted[player] = nil
 		promptedAt[player] = nil

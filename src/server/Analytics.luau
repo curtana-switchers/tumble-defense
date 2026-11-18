@@ -1,6 +1,7 @@
 --!strict
 -- Every AnalyticsService event goes through here: economy events (coins, Cogs), funnel steps (a run's waves, the
--- tutorial's beats, a shop visit: ShopFunnel), the first-session onboarding funnel (Onboarding) and custom events (offers, purchases, quits). Calls never yield or throw, and skip players who left. Studio
+-- tutorial's beats, a shop visit: ShopFunnel), the first-session onboarding funnel (Onboarding) and custom events (offers, purchases, quits). Calls never yield or throw, and skip players who left or play on a
+-- throwaway copy (Profiles). Studio
 -- sends nothing; with Config.ANALYTICS_STUDIO_LOG it prints each event instead.
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
@@ -8,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 
 -- Up to 3 custom field values, sent as CustomField01-03 (each a short label, e.g. a product key).
 export type Fields = { string }
@@ -36,7 +38,8 @@ local function customFields(fields: Fields?): { [string]: string }?
 end
 
 local function send(player: Player, label: string, method: (...any) -> ...any, ...: any)
-	if player.Parent ~= Players then
+	-- Nor players on a throwaway copy (cheat mode, or a match a tester cheated in): the dashboards count real play.
+	if player.Parent ~= Players or player:GetAttribute(ProfileRules.ATTR.Unsaved) == true then
 		return
 	end
 	if STUDIO then

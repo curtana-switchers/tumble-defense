@@ -14,6 +14,7 @@ local TextService = game:GetService("TextService")
 
 local BugReportRules = require(ReplicatedStorage.Shared.BugReportRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local RemoteService = require(script.Parent.RemoteService)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local Version = require(ReplicatedStorage.Shared.Version)
@@ -116,6 +117,7 @@ function BugReports.start(place: string)
 				stage = numberAttr(state, MatchRules.ATTR.Stage),
 				wave = numberAttr(state, MatchRules.ATTR.Wave),
 				phase = stringAttr(state, MatchRules.ATTR.Phase),
+				cheats = if player:GetAttribute(ProfileRules.ATTR.Unsaved) == true then true else nil,
 				players = #Players:GetPlayers(),
 				input = input :: string,
 				screen = `{width}x{height}`,

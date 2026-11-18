@@ -233,6 +233,8 @@ function SandboxMenu.start()
 	local inRange = state:GetAttribute(ATTR.Range) == true
 	-- Set before the state folder replicates.
 	local sandbox = state:GetAttribute(ATTR.Sandbox) == true
+	-- Testers' cheat mode tabs are built (hidden) for testers only (TestTools sets the attribute as they join).
+	local tester = player:GetAttribute(TestRules.ATTR) == true
 	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
 	local dareIds = RangeRules.dareIds()
 
@@ -745,12 +747,12 @@ function SandboxMenu.start()
 		end
 	end
 	-- The range's, or shown only under cheat mode.
-	local threads: Tab? = if Config.TEST_BUILD or inRange then addTab("Threads") else nil
+	local threads: Tab? = if tester or inRange then addTab("Threads") else nil
 	if threads then
 		threads.button.Visible = inRange
 	end
 	-- Cheat mode's, shown only under it; Cheats not in the sandbox.
-	local cheats: Tab? = if Config.TEST_BUILD and not sandbox then addTab("Cheats") else nil
+	local cheats: Tab? = if tester and not sandbox then addTab("Cheats") else nil
 	if cheats then
 		cheats.button.Visible = false
 		local remote = Remotes.get("RequestTestTool")
@@ -780,7 +782,7 @@ function SandboxMenu.start()
 			Ui.toast(top, COLOR.Good)
 		end)
 	end
-	local cosmetics: Tab? = if Config.TEST_BUILD then addTab("Cosmetics") else nil
+	local cosmetics: Tab? = if tester then addTab("Cosmetics") else nil
 	if cosmetics then
 		cosmetics.button.Visible = false
 	end

@@ -44,6 +44,8 @@ export type Report = {
 	stage: number?,
 	wave: number?,
 	phase: string?,
+	-- True when sent on a throwaway copy (cheat mode, or a match a tester cheated in: ProfileRules.ATTR.Unsaved).
+	cheats: boolean?,
 	players: number,
 	input: string,
 	-- The client's screen size in pixels, "1920x1080".

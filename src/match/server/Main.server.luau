@@ -108,6 +108,8 @@ end
 
 LivePrices.start()
 RemoteService.start()
+-- Cheat mode's throwaway copies (TestTools), picked as each profile loads.
+TestTools.pickCopies(true)
 Profiles.start()
 -- The daily box's pieces, for the Codex's Odds page (the box itself is the lobby's, Common.DailyBox).
 Profiles.onLoaded(function(player, data)

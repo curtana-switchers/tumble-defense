@@ -7,16 +7,18 @@ local BadgeService = game:GetService("BadgeService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 
 local Badges = {}
 
 -- Badges already held or awarded this server, by UserId then badge id (saves a web call per check).
 local held: { [number]: { [number]: true } } = {}
 
--- Gives `player` the badge for Codex tab `tab`, unless it has no id yet or they hold it.
+-- Gives `player` the badge for Codex tab `tab`, unless it has no id yet, they hold it, or they play on a throwaway
+-- copy (cheat mode: Profiles; the award comes at a later load on their real profile).
 function Badges.awardTab(player: Player, tab: string)
 	local id = Config.BADGES[tab]
-	if not id or id == 0 then
+	if not id or id == 0 or player:GetAttribute(ProfileRules.ATTR.Unsaved) == true then
 		return
 	end
 	local userId = player.UserId

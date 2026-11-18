@@ -9,8 +9,11 @@
 -- Purchases: `grantReceipt` records a developer product receipt in the profile together with what it granted,
 -- and returns only once that save has landed, so Roblox hears PurchaseGranted only for a saved purchase, and a
 -- receipt granted on any server is never granted again.
--- Test builds (Config.TEST_BUILD) mark each profile they load `tested`; `wipe` resets a tester's profile. The
--- release wipes a `tested` profile once as it loads, so no test progress ships.
+-- Throwaway copies (`useCopy`): a cheating tester, and everyone in a match a tester cheated in (TestTools), play on a
+-- copy of their data that is never saved. `get`, the loaded and leaving callbacks all see the copy, so nothing they
+-- earn, buy with Cogs or change reaches the real profile, which keeps saving unchanged (bar `real`'s cheat mode).
+-- The player attribute ProfileRules.ATTR.Unsaved marks them; analytics, badges and leaderboards skip them, and a
+-- Robux receipt waits (`grantReceipt`) until they're back on their real profile.
 -- Studio never touches live data: profiles live in memory (ProfileStore.Mock) and vanish when the test stops,
 -- or, with the Workspace attribute StudioSaves on, in a separate Studio-only store (STUDIO_STATE).
 local Players = game:GetService("Players")
@@ -18,7 +21,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Analytics = require(script.Parent.Analytics)
-local Config = require(ReplicatedStorage.Shared.Config)
 local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 
@@ -48,6 +50,10 @@ local Profiles = {}
 local profiles: { [Player]: Profile } = {}
 -- Players a teleport is taking away (setLeaving).
 local leaving: { [Player]: true } = {}
+-- Throwaway copies (`useCopy`), by player.
+local copies: { [Player]: Data } = {}
+-- Picks a loading player's throwaway copy, or nil for their real data (`onLoad`).
+local pickCopy: ((Player, Data) -> Data?)? = nil
 local loadedCallbacks: { (Player, Data) -> () } = {}
 local leavingCallbacks: { (Player, Data) -> () } = {}
 local started = false
@@ -85,12 +91,6 @@ local function load(store: Store, player: Player)
 	end
 	profile:AddUserId(player.UserId)
 	profile:Reconcile()
-	if Config.TEST_BUILD then
-		profile.Data.tested = true
-	elseif profile.Data.tested then
-		ProfileSchema.wipe(profile.Data)
-		Analytics.event(player, "TestProfileWiped")
-	end
 	profile.OnSessionEnd:Connect(function()
 		-- Not ended here on leaving: shutdown, or another server took the profile over.
 		if profiles[player] ~= profile then
@@ -107,16 +107,75 @@ local function load(store: Store, player: Player)
 		return
 	end
 	profiles[player] = profile
+	local copy = if pickCopy then pickCopy(player, profile.Data) else nil
+	if copy then
+		copies[player] = copy
+		player:SetAttribute(ProfileRules.ATTR.Unsaved, true)
+	end
 	player:SetAttribute(ProfileRules.ATTR.Loaded, true)
 	for _, callback in loadedCallbacks do
-		task.spawn(callback, player, profile.Data)
+		task.spawn(callback, player, copy or profile.Data)
 	end
 end
 
--- `player`'s loaded profile data, or nil while it isn't loaded. Changes made to it without yielding are saved.
+-- `player`'s loaded profile data (their throwaway copy while they have one), or nil while it isn't loaded.
+-- Changes made to it without yielding are saved, unless it is a copy.
 function Profiles.get(player: Player): Data?
 	local profile = profiles[player]
+	if not profile or not profile:IsActive() then
+		return nil
+	end
+	return copies[player] or profile.Data
+end
+
+-- `player`'s real saved data even while they play on a copy, or nil while it isn't loaded. Only TestTools writes
+-- it during a copy (the cheat mode).
+function Profiles.real(player: Player): Data?
+	local profile = profiles[player]
 	return if profile and profile:IsActive() then profile.Data else nil
+end
+
+-- True while `player` plays on a throwaway copy.
+function Profiles.onCopy(player: Player): boolean
+	return copies[player] ~= nil
+end
+
+-- Sets the one function that picks, as a player's profile loads, a throwaway copy for them (or nil). Call before
+-- `start`.
+function Profiles.onLoad(pick: (Player, Data) -> Data?)
+	assert(not started, "Profiles.onLoad after start")
+	pickCopy = pick
+end
+
+-- Puts loaded `player` on throwaway copy `copy` (replacing any copy they had) and runs the loaded callbacks again
+-- with it, so every mirrored attribute follows. Leaving a copy isn't done in place: the player rejoins (TestTools).
+-- False when their profile isn't loaded.
+function Profiles.useCopy(player: Player, copy: Data): boolean
+	local profile = profiles[player]
+	if not profile or not profile:IsActive() then
+		return false
+	end
+	copies[player] = copy
+	player:SetAttribute(ProfileRules.ATTR.Unsaved, true)
+	for _, callback in loadedCallbacks do
+		task.spawn(callback, player, copy)
+	end
+	return true
+end
+
+-- Takes loaded `player` off their throwaway copy, in place: the loaded callbacks run again with their real data. Only
+-- where a rejoin can't be had (Studio, a failed teleport): state a module keeps outside the profile (a pass the copy
+-- held) may linger until they rejoin.
+function Profiles.dropCopy(player: Player)
+	local profile = profiles[player]
+	if not copies[player] or not profile or not profile:IsActive() then
+		return
+	end
+	copies[player] = nil
+	player:SetAttribute(ProfileRules.ATTR.Unsaved, nil)
+	for _, callback in loadedCallbacks do
+		task.spawn(callback, player, profile.Data)
+	end
 end
 
 -- Calls `callback` with each player's data once their profile loads, starting with those already loaded.
@@ -124,7 +183,7 @@ function Profiles.onLoaded(callback: (Player, Data) -> ())
 	table.insert(loadedCallbacks, callback)
 	for player, profile in profiles do
 		if profile:IsActive() then
-			task.spawn(callback, player, profile.Data)
+			task.spawn(callback, player, copies[player] or profile.Data)
 		end
 	end
 end
@@ -138,7 +197,7 @@ end
 local function beforeLeaving(player: Player, profile: Profile)
 	if profile:IsActive() then
 		for _, callback in leavingCallbacks do
-			callback(player, profile.Data)
+			callback(player, copies[player] or profile.Data)
 		end
 	end
 end
@@ -158,31 +217,13 @@ function Profiles.setLeaving(player: Player, isLeaving: boolean)
 	end
 end
 
--- Test builds only (TestTools): resets `player`'s profile to a fresh one (ProfileSchema.wipe, receipts kept),
--- saves it and kicks them to rejoin with it. Nothing else of theirs is saved after: `get` and the leaving
--- callbacks skip them from now on. Returns false when their profile isn't loaded.
-function Profiles.wipe(player: Player): boolean
-	assert(Config.TEST_BUILD, "Profiles.wipe outside a test build")
-	local profile = profiles[player]
-	if not profile or not profile:IsActive() then
-		return false
-	end
-	ProfileSchema.wipe(profile.Data)
-	profile.Data.tested = true
-	profiles[player] = nil
-	player:SetAttribute(ProfileRules.ATTR.Loaded, nil)
-	Analytics.event(player, "TestWipe")
-	profile:EndSession()
-	kick(player, "Your progress was wiped (test build). Rejoin to start fresh.")
-	return true
-end
-
 -- Grants developer product receipt `purchaseId` once: unless `player`'s profile already holds it, calls `grant`
 -- (which must not yield) and records the receipt, then waits until a save holding it lands. Yields. Returns true
 -- when the receipt is saved as granted, false when it isn't (no profile, `grant` refused, or the session ended).
 function Profiles.grantReceipt(player: Player, purchaseId: string, grant: () -> boolean): boolean
 	local profile = profiles[player]
-	if not profile or not profile:IsActive() then
+	if not profile or not profile:IsActive() or copies[player] then
+		-- On a copy the grant would land in it and be thrown away: Roblox retries the receipt on a later visit.
 		return false
 	end
 	if not table.find(profile.Data.receipts, purchaseId) then
@@ -237,6 +278,7 @@ function Profiles.start()
 		end
 		profiles[player] = nil
 		leaving[player] = nil
+		copies[player] = nil
 		if profile then
 			profile:EndSession()
 		end

@@ -1162,7 +1162,7 @@ local function endNow(result: Types.MatchResult)
 	MatchService.endMatch(result)
 end
 
--- A tester's test tool (TestTools, test builds only): ends the match now with `result` if `player` is in it.
+-- A tester's cheat mode tool (TestTools): ends the match now with `result` if `player` is in it.
 function MatchService.testEnd(player: Player, result: Types.MatchResult)
 	if table.find(match.players, player) then
 		print(`[MatchService] {player.Name} ended the match with a test tool: {result}`)

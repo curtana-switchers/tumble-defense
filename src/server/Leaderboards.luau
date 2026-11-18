@@ -29,6 +29,7 @@ local UserService = game:GetService("UserService")
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local LeaderboardRules = require(ReplicatedStorage.Shared.LeaderboardRules)
+local ProfileRules = require(ReplicatedStorage.Shared.ProfileRules)
 local RemoteService = require(script.Parent.RemoteService)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -47,17 +48,23 @@ type Change = { value: number, lowest: boolean }
 local Leaderboards = {}
 
 -- Live store names start with this; a new prefix starts every board over (0.8.11.0's sections, user 2026-11-14: the
--- older "Leaderboard_" to "Leaderboard5_" stores still hold the test boards, run boards of every kind mixed).
-local PREFIX = "Lb6_"
+-- older "Leaderboard_" to "Leaderboard5_" stores still hold the test boards, run boards of every kind mixed; "Lb6_"
+-- the last test build's, user 2026-11-18: the release starts every board over).
+local PREFIX = "Lb7_"
 -- Studio's own stores (Workspace StudioSaves). Short: a store name holds at most 50 characters, and a Casual map
 -- board's key (LeaderboardRules.mapKey, sectionKey) is already near 40.
-local STUDIO_PREFIX = "LbS6_"
+local STUDIO_PREFIX = "LbS7_"
 -- Seconds a bests write waits, so a run's board numbers go in one UpdateAsync.
 local FLUSH_DELAY = 1
 -- Seconds at most the server's close waits for bests writes.
 local CLOSE_WAIT = 20
 
 local stores: { [string]: Store } = {}
+
+-- True while `player` plays on a throwaway copy (cheat mode, or a match a tester cheated in): nothing goes on a board.
+local function unsaved(player: Player): boolean
+	return player:GetAttribute(ProfileRules.ATTR.Unsaved) == true
+end
 local mainKeys = LeaderboardRules.keys()
 -- What this server last wrote for each player, by UserId, then board key.
 local written: { [number]: { [string]: number } } = {}
@@ -222,7 +229,7 @@ end
 
 -- Writes `player`'s numbers on every board from their saved stats, where they changed. Doesn't yield.
 function Leaderboards.submit(player: Player, saved: LeaderboardRules.Saved)
-	if not started or player.UserId <= 0 then
+	if not started or player.UserId <= 0 or unsaved(player) then
 		return
 	end
 	local userId = player.UserId
@@ -281,7 +288,7 @@ function Leaderboards.submitRun(
 	run: LeaderboardRules.MapRun,
 	section: LeaderboardRules.Section
 )
-	if not started or player.UserId <= 0 then
+	if not started or player.UserId <= 0 or unsaved(player) then
 		return
 	end
 	for _, board in Config.MAP_BOARDS do
@@ -301,7 +308,7 @@ end
 -- (ChallengeRules.boardKey; always Competitive). Doesn't yield.
 function Leaderboards.submitChallenge(player: Player, challenge: Types.ChallengeRef, team: boolean, score: number)
 	local value = math.floor(score)
-	if not started or player.UserId <= 0 or value <= 0 then
+	if not started or player.UserId <= 0 or value <= 0 or unsaved(player) then
 		return
 	end
 	raise(player, ChallengeRules.boardKey(challenge.kind, challenge.period, team), value, CHALLENGE_BOARD)

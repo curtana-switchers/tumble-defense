@@ -98,7 +98,7 @@ src/match/client/  -> StarterPlayerScripts        match Main.client.luau, Compon
 ## Testing
 - Automated (Claude): `check.ps1`, plus an MCP playtest whose output shows no errors or warnings from our code.
 - Pure logic (math, rules, validation) lives in plain shared modules with no Instance access, so it can be tested through MCP `execute_luau`.
-- Test builds (`Config.TEST_BUILD`): testers get the in-game TEST panel (TestTools) for published playtests; Studio-only `Debug*` bindables stay for MCP. New progression worth testing on a phone gets a TestRules tool.
+- Testers (`Config.TESTERS`, the owner, everyone in Studio) get cheat mode at the bottom of Settings (TestRules, TestTools): it plays on a throwaway profile copy (`Profiles.useCopy`), so cheat tools can never touch real progress, and a cheated match counts for no one. Studio-only `Debug*` bindables stay for MCP. New progression worth testing on a phone gets a TestRules tool.
 - For each remote, test the rejection cases (bad type, out of range, spam, no permission) through MCP before calling it done.
 
 ## Needs the user's playtest 🎮
