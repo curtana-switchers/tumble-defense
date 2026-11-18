@@ -18,7 +18,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local ViewRate = require(ReplicatedStorage.Shared.ViewRate)
+
+local MIN_POSE = 1 / 30
 
 export type Reaction = "Wave" | "Cheer" | "Shrug" | "Shake"
 export type Variant = "Tinker" | "Armorer" | "Scholar" | "Clerk" | "Jester" | "Dandy"
@@ -245,18 +247,6 @@ local function reactionPose(reaction: Reaction, age: number): Pose
 	end
 	local low = Vector3.new(0.2, 0, 0.25)
 	return { armL = low, armR = low, hop = 0, lean = -0.08, roll = 0, shake = math.sin(age * 16) * 0.5 }
-end
-
--- True when a body of `radius` around `center` may be in view (the same test as the match's Components/Enemy).
-local function inView(camera: Camera, center: Vector3, radius: number): boolean
-	local point = camera:WorldToViewportPoint(center)
-	if point.Z < -radius * 2 then
-		return false
-	end
-	local size = camera.ViewportSize
-	local scale = size.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(point.Z, 1))
-	local margin = radius * 2 * scale
-	return point.X > -margin and point.X < size.X + margin and point.Y > -margin and point.Y < size.Y + margin
 end
 
 -- A burst emitter at `offset` (studs) on `part`: hot sparks, a dusty puff or a glint.
@@ -1394,18 +1384,16 @@ function Shopkeeper.new(parent: Instance, counter: CFrame, drop: number, variant
 		pose(body, head, scaled(armL), scaled(armR), breathe)
 	end
 
-	-- Seconds of animation not yet posed.
+	-- Seconds of animation not yet posed (posed at most every MIN_POSE: his many welds cost about a dozen enemies;
+	-- performance pass 0.10.35.0).
 	local pending = 0
 	function keeper.tick(dt, up)
 		local camera = workspace.CurrentCamera
 		local center = keeper.center()
 		pending += dt
-		if not camera or not inView(camera, center, VIEW_RADIUS) then
+		if not camera or not ViewRate.inView(camera, center, VIEW_RADIUS) then
 			pending = 0
-		elseif
-			pending >= Config.ENEMY_FAR_ANIM_INTERVAL
-			or (center - camera.CFrame.Position).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE
-		then
+		elseif pending >= math.max(ViewRate.pose((center - camera.CFrame.Position).Magnitude), MIN_POSE) then
 			keeper.step(pending, up)
 			pending = 0
 		end

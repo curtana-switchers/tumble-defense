@@ -6,7 +6,7 @@
 -- items (themes) show only once owned; the Shop (ShopMenu) sells the rest. Tap an owned one to wear it
 -- (RequestEquipCosmetic), the worn one to take it off; a locked one toasts how to get it. Reads the player
 -- attributes CosmeticRules.ATTR. LobbyHud opens and closes it (`new`). `card` draws a confetti or Core tile (the
--- Shop's too).
+-- Shop's too). A tile is made once it scrolls within a screen of the view.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -235,8 +235,10 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 	end)
 
 	type Item = { button: GuiButton, name: TextLabel, set: (owned: boolean, worn: boolean) -> () }
+	-- Tiles are made only once they come within a screen of the view (`realize`; about 24,000 UI objects for all
+	-- of them, performance pass 0.10.35.0).
 	local items: { [string]: Item } = {}
-	for _, id in shownIds do
+	local function make(id: string): Item
 		local cosmetic = Config.COSMETICS[id]
 		local item: Item
 		local name = LoadoutBar.caption(list, `{id}Name`)
@@ -284,48 +286,66 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 			request:FireServer(slot, if worn == id then "" else id)
 		end)
 		items[id] = item
+		return item
 	end
 
 	-- Shown: everything but Shop items not owned.
 	local shown: { [string]: boolean } = {}
-	local layoutGrid: () -> ()
-	local function refresh()
-		local owned = CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
-		local equipped = CosmeticRules.decodeEquipped(player:GetAttribute(CosmeticRules.ATTR.Equipped))
-		local count, have = 0, 0
+	local owned: { string } = {}
+	local equipped: { [string]: string } = {}
+	-- Where each shown tile goes (its middle and top in the list), and the tile size, from `layoutGrid`.
+	local spots: { [string]: Vector2 } = {}
+	local tileSize, each = 0, 0
+
+	-- Shows `item` (cosmetic `id`) owned and worn as it is now.
+	local function paint(id: string, item: Item)
+		local has = table.find(owned, id) ~= nil
+		local slot = CosmeticRules.slotOf(id)
+		local worn = slot ~= nil and equipped[slot] == id
+		item.set(has, worn)
+		item.name.TextTransparency = if has then 0 else 0.45
+		item.name.TextColor3 = if worn then COLOR.Coin else COLOR.Cream
+	end
+
+	-- Places the made tiles and makes the ones within a screen of the view.
+	local function realize()
+		local window = list.Size.Y.Offset
+		local from, to = list.CanvasPosition.Y - window, list.CanvasPosition.Y + 2 * window
 		for _, id in shownIds do
-			local source = CosmeticRules.source(id)
-			local isOwned = table.find(owned, id) ~= nil
-			shown[id] = isOwned or source ~= "shop" and source ~= "tumblePass"
-			count += if shown[id] then 1 else 0
-			have += if isOwned then 1 else 0
-		end
-		summary.Text = `{have} of {count} owned`
-		layoutGrid()
-		for id, item in items do
-			local has = table.find(owned, id) ~= nil
-			local slot = CosmeticRules.slotOf(id)
-			local worn = slot ~= nil and equipped[slot] == id
-			item.set(has, worn)
-			item.name.TextTransparency = if has then 0 else 0.45
-			item.name.TextColor3 = if worn then COLOR.Coin else COLOR.Cream
+			local spot: Vector2? = spots[id]
+			local item: Item? = items[id]
+			if spot and not item and spot.Y < to and spot.Y + tileSize > from then
+				local new = make(id)
+				paint(id, new)
+				item = new
+			end
+			if item then
+				item.button.Visible = spot ~= nil
+				item.name.Visible = spot ~= nil
+				if spot then
+					item.button.AnchorPoint = Vector2.new(0.5, 0)
+					item.button.Position = UDim2.fromOffset(spot.X, spot.Y)
+					item.button.Size = UDim2.fromOffset(tileSize, tileSize)
+					item.name.AnchorPoint = Vector2.new(0.5, 0)
+					item.name.Position = UDim2.fromOffset(spot.X, spot.Y + tileSize + 2)
+					item.name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
+				end
+			end
 		end
 	end
 
-	function layoutGrid()
+	local function layoutGrid()
 		local inner = WIDTH - 2 * Ui.PAD
 		local columns = math.max(1, math.floor((inner + Ui.GAP) / (TILE_MIN + 2 * INSET + Ui.GAP)))
-		local each = (inner - (columns - 1) * Ui.GAP) / columns
-		local tileSize = math.floor(math.min(TILE_MAX, each - 2 * INSET))
+		each = (inner - (columns - 1) * Ui.GAP) / columns
+		tileSize = math.floor(math.min(TILE_MAX, each - 2 * INSET))
 		local row = INSET + tileSize + 2 + NAME_HEIGHT + Ui.GAP
 		local y = 0
+		table.clear(spots)
 		for _, section in sections do
 			local visible = {}
 			for _, id in section.ids do
-				local item = items[id]
-				item.button.Visible = shown[id] ~= false
-				item.name.Visible = item.button.Visible
-				if item.button.Visible then
+				if shown[id] ~= false then
 					table.insert(visible, id)
 				end
 			end
@@ -337,20 +357,32 @@ function CosmeticMenu.new(gui: ScreenGui): Menu
 			y += 18 + INSET
 			for i, id in visible do
 				local column, at = (i - 1) % columns, (i - 1) // columns
-				local middle = Ui.PAD + column * (each + Ui.GAP) + each / 2
-				local top = y + at * row
-				local item = items[id]
-				item.button.AnchorPoint = Vector2.new(0.5, 0)
-				item.button.Position = UDim2.fromOffset(middle, top)
-				item.button.Size = UDim2.fromOffset(tileSize, tileSize)
-				item.name.AnchorPoint = Vector2.new(0.5, 0)
-				item.name.Position = UDim2.fromOffset(middle, top + tileSize + 2)
-				item.name.Size = UDim2.fromOffset(each, NAME_HEIGHT)
+				spots[id] = Vector2.new(Ui.PAD + column * (each + Ui.GAP) + each / 2, y + at * row)
 			end
 			y += math.ceil(#visible / columns) * row + 8
 		end
 		list.CanvasSize = UDim2.fromOffset(0, y)
+		realize()
 	end
+
+	local function refresh()
+		owned = CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned))
+		equipped = CosmeticRules.decodeEquipped(player:GetAttribute(CosmeticRules.ATTR.Equipped))
+		local count, have = 0, 0
+		for _, id in shownIds do
+			local source = CosmeticRules.source(id)
+			local isOwned = table.find(owned, id) ~= nil
+			shown[id] = isOwned or source ~= "shop" and source ~= "tumblePass"
+			count += if shown[id] then 1 else 0
+			have += if isOwned then 1 else 0
+		end
+		summary.Text = `{have} of {count} owned`
+		layoutGrid()
+		for id, item in items do
+			paint(id, item)
+		end
+	end
+	list:GetPropertyChangedSignal("CanvasPosition"):Connect(realize)
 
 	local function fit()
 		local height = math.min(MAX_HEIGHT, Ui.fitHeight())

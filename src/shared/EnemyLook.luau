@@ -1116,8 +1116,12 @@ end
 
 -- Breaks the model apart where it stands: each bone (head, each arm and leg, the weapon, the body) flies away
 -- from `center`, plus `push`, as one chunk welded to its biggest part. Anything else welded to a part (armor)
--- goes with it. The model is destroyed.
-function EnemyLook.pop(look: Look, center: Vector3, push: Vector3)
+-- goes with it. The model is destroyed. False (nothing flies) when low detail has no room for debris (Scatter.room).
+function EnemyLook.pop(look: Look, center: Vector3, push: Vector3): boolean
+	if not Scatter.room() then
+		look.model:Destroy()
+		return false
+	end
 	local groups: { [Bone]: { BasePart } } = {}
 	for _, joint in look.joints do
 		local group = groups[joint.bone] or {}
@@ -1140,6 +1144,7 @@ function EnemyLook.pop(look: Look, center: Vector3, push: Vector3)
 		Scatter.fling(bone, parts, center, push, POP_OUT, POP_UP, POP_LIFE)
 	end
 	look.model:Destroy()
+	return true
 end
 
 return EnemyLook

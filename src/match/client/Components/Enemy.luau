@@ -2,7 +2,7 @@
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
 -- It flashes white when hurt (with a damage number colored by HitElement, a burst and the hitting weapon's own
 -- sound, HitWeapon, else EnemyHit) and jolts back along the blow; a crit adds a ring and a sting. It lunges forward when it
--- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
+-- attacks, bursts into flying parts at 0 HP (EnemyLook.pop; a smoke puff when low detail has no room for more) and poofs when it goes another way (a pit or the
 -- Core). Its statuses tint it, change its material, give off particles and show as icons above it (Icons, a stack
 -- count in the corner; Marked too); combos pop their name, Juggles their count and a kill with a Combo
 -- Multiplier a huge "Combo xN" with a gold burst (MatchHud echoes it under the score). The local player's quick
@@ -21,7 +21,9 @@
 -- show their attacks (BossLook) and go out with a huge "<name> defeated!" ("Dismounted!" when a next phase comes).
 -- Attributes are mirrored into a table on change rather than read every frame, and the labels are only rebuilt
 -- when their text changes. Enemies off-screen aren't posed, and further ones are posed less often
--- (Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_FAR_ANIM_DISTANCE; closer in low detail, Detail).
+-- (ViewRate). Moving the model is the biggest cost of a crowd (its whole Motor6D rig follows the Root), so one
+-- off-screen, or far in low detail, moves less often too (ViewRate.move; not never: weapons aim and fly at the
+-- bodies, WeaponController); bosses and entrances always move.
 -- Its HP shows in a bar while the pointer is on it (EnemyHover).
 -- It enters with a hop out of the portal, a glide or a pop (EnemyEntrance), unless far from the camera.
 -- The visual is local to this client; the server only has the tagged Folder.
@@ -57,6 +59,7 @@ local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local StatusRules = require(ReplicatedStorage.Shared.StatusRules)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ViewRate = require(ReplicatedStorage.Shared.ViewRate)
 
 local ATTR = EnemyRules.ATTR
 -- Higher turns faster toward the direction of travel.
@@ -182,18 +185,6 @@ local function comboColor(name: unknown): Color3
 		end
 	end
 	return Color3.new(1, 1, 1)
-end
-
--- True when a body of `radius` around `center` may be in view (with room for swinging limbs).
-local function inView(camera: Camera, center: Vector3, radius: number): boolean
-	local point = camera:WorldToViewportPoint(center)
-	if point.Z < -radius * 2 then
-		return false
-	end
-	local size = camera.ViewportSize
-	local scale = size.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2) * math.max(point.Z, 1))
-	local margin = radius * 2 * scale
-	return point.X > -margin and point.X < size.X + margin and point.Y > -margin and point.Y < size.Y + margin
 end
 
 local visuals = Instance.new("Folder")
@@ -389,6 +380,8 @@ return function(instance: Instance): Types.Cleanup
 	local auraLook = if aura then AuraLook.build(body, radius, aura, model) else nil
 	-- Seconds of animation not yet posed (far enemies pose in bigger steps).
 	local pending = 0
+	-- Seconds since the model was last moved.
+	local unmoved = math.huge
 	-- Ranged and bolt Casters: the telegraph line from its bow or staff to what it aims at, hidden unless drawing.
 	local aimLine: Part? = nil
 	local windUp = if stats.bow then stats.bow.draw elseif spell then spell.cast else 0
@@ -705,8 +698,14 @@ return function(instance: Instance): Types.Cleanup
 				entrance = nil
 			end
 		end
-		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
 		local camera = workspace.CurrentCamera
+		local away = (center - camera.CFrame.Position).Magnitude
+		local seen = ViewRate.inView(camera, center, radius)
+		unmoved += frame
+		if bossName or entrance or unmoved >= ViewRate.move(seen, away) then
+			body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
+			unmoved = 0
+		end
 		lastCenter = center
 		while plan and bounced < #bounces and time >= bounces[bounced + 1].at do
 			bounced += 1
@@ -874,7 +873,10 @@ return function(instance: Instance): Types.Cleanup
 				Sounds.play("EnemyPop", center)
 				EnemyPops.fire(center)
 				connection:Disconnect()
-				EnemyLook.pop(enemyLook, center, push)
+				if not EnemyLook.pop(enemyLook, center, push) then
+					-- No room for debris (low detail): a puff of smoke instead.
+					Effects.burst(center, DUST_COLOR, 16, 20, radius * 0.7)
+				end
 				return
 			end
 			if not hitSound then
@@ -901,13 +903,8 @@ return function(instance: Instance): Types.Cleanup
 		hp = newHp
 		armorHp = newArmorHp
 		pending += dt
-		local reach = if Detail.low() then 0.5 else 1
-		local away = (center - camera.CFrame.Position).Magnitude
-		local interval = if away < Config.ENEMY_NEAR_ANIM_DISTANCE * reach
-			then 0
-			elseif away < Config.ENEMY_FAR_ANIM_DISTANCE * reach then Config.ENEMY_MID_ANIM_INTERVAL
-			else Config.ENEMY_FAR_ANIM_INTERVAL
-		if not inView(camera, center, radius) then
+		local interval = ViewRate.pose(away)
+		if not seen then
 			pending = 0
 		elseif pending >= interval then
 			animator.step(pending, {

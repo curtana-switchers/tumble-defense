@@ -6,6 +6,8 @@
 -- `gnomeLife` seconds, at 0 HP or with its Hut. A Hut's owner picks the Contract once (RequestSetContract, the
 -- ContractCard), or it becomes Brawlers after Config.SUMMON.contractWait. Gnomes and Decoy Dummies are Lures to the
 -- enemies (EnemyService.setLures), so they can be attacked; bosses only stop for them briefly.
+-- In Studio, the Workspace attribute TestGnomeCap (number) replaces playerCap, so one tester can field a full
+-- party's gnomes (tests/PerfStress.luau).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -491,7 +493,8 @@ local function step(time: number)
 		local hut, stats = entry.body.instance, entry.stats
 		local owner = hut:GetAttribute(ATTR.Owner) or 0
 		local count = Config.CONTRACTS[entry.contractId].count + (stats.gnomeExtra or 0)
-		if (perOwner[owner] or 0) + count <= SUMMON.playerCap then
+		local cap = if RunService:IsStudio() then workspace:GetAttribute("TestGnomeCap") else nil
+		if (perOwner[owner] or 0) + count <= (if typeof(cap) == "number" then cap else SUMMON.playerCap) then
 			nextSpawn[hut] = time + DefenseService.cooldown(hut, stats)
 			spawnBatch(hut, entry.body, stats, entry.contractId, entry.zone, time)
 			perOwner[owner] = (perOwner[owner] or 0) + count

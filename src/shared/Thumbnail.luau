@@ -10,7 +10,8 @@
 -- picture instead of a live model. Until it's ready a view shows the live model; one that shows on screen is drawn
 -- first, then the `eager` ones (the loadout's own forms) even while hidden, others only once they show (the
 -- Cosmetics menu's skins). Where pictures can't be made (the Mesh / Image APIs off, the device's image memory full)
--- the views stay live. The Workspace attribute TestLivePreviews (Studio tests) keeps every view live.
+-- the views stay live. The Workspace attribute TestLivePreviews (Studio tests) keeps every view live. A view showing
+-- its picture has no CurrentCamera, so the empty 3D view under it isn't drawn (performance pass, 0.10.35.0).
 local AssetService = game:GetService("AssetService")
 local RunService = game:GetService("RunService")
 
@@ -230,6 +231,7 @@ local function showPicture(view: ViewportFrame, image: EditableImage)
 	local shown = label :: ImageLabel
 	shown.ImageContent = Content.fromObject(image)
 	shown.Visible = true
+	view.CurrentCamera = nil :: any
 	local old = view:FindFirstChild("Shown")
 	if old then
 		old:Destroy()
@@ -388,8 +390,9 @@ function Thumbnail.show(view: ViewportFrame, id: string?, skin: string?, eager: 
 	local model = entry.model:Clone()
 	model.Name = "Shown"
 	model.Parent = view
-	local camera = view.CurrentCamera
+	local camera = view:FindFirstChildOfClass("Camera")
 	if camera then
+		view.CurrentCamera = camera
 		camera.CFrame = entry.camera
 	end
 end
@@ -397,8 +400,13 @@ end
 -- Shows `model` itself (not a copy) in `view` (made by `new`), seen from `look` (a unit direction from it).
 function Thumbnail.showModel(view: ViewportFrame, model: Model, look: Vector3)
 	model.Parent = view
-	local camera = view.CurrentCamera
+	local label = view:FindFirstChild("Picture") :: ImageLabel?
+	if label then
+		label.Visible = false
+	end
+	local camera = view:FindFirstChildOfClass("Camera")
 	if camera then
+		view.CurrentCamera = camera
 		camera.CFrame = cameraFor(model, look)
 	end
 end

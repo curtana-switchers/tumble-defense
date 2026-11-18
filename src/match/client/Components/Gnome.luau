@@ -4,7 +4,8 @@
 -- up before each expected attack and strikes (Brawlers smash a club, Slingshots draw and snap a pebble off, Jinxers
 -- raise their orb and thrust it), flinches when hit, and topples over into a puff when it goes. Iron Caps (Armor) give it an iron
 -- helmet that sparks when hit; War Drums (Beat) a drum on its back that thumps in time with every boosted gnome,
--- with embers and a glow that grow with its boost. It cheers when a wave is cleared (WaveClear).
+-- with embers and a glow that grow with its boost. It cheers when a wave is cleared (WaveClear). Off-screen, or far
+-- in low detail, it's redrawn less often (ViewRate.move), one batch move a redraw (6 players' Gnome Huts field 48).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -16,6 +17,7 @@ local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local SummonRules = require(ReplicatedStorage.Shared.SummonRules)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ViewRate = require(ReplicatedStorage.Shared.ViewRate)
 local WaveClear = require(script.Parent.Parent.WaveClear)
 
 local ATTR = SummonRules.ATTR
@@ -56,6 +58,8 @@ local GAIT_RATE = 10
 local BREATHE = 0.035
 local FLINCH = 0.35
 local FLINCH_TIME = 0.25
+-- Studs around its feet that count for the view check (ViewRate).
+local VIEW_RADIUS = 2
 local RISE = 1.6 -- how far under the floor it starts
 local RISE_TIME = 0.35
 local TOPPLE_TIME = 0.3
@@ -134,6 +138,11 @@ return function(instance: Instance): Types.Cleanup
 	local model = Instance.new("Model")
 	model.Name = "Gnome"
 	local pieces: { Piece } = {}
+	-- The pieces' parts, and where a redraw moves them (BulkMoveTo), in the same order.
+	local parts: { BasePart } = {}
+	local frames: { CFrame } = {}
+	-- Seconds since the last redraw.
+	local unmoved = math.huge
 
 	local function piece(
 		size: Vector3,
@@ -155,6 +164,7 @@ return function(instance: Instance): Types.Cleanup
 		part.CastShadow = false
 		part.Parent = model
 		table.insert(pieces, { part = part, offset = offset, group = group or "Body" })
+		table.insert(parts, part)
 		return part
 	end
 
@@ -529,12 +539,19 @@ return function(instance: Instance): Types.Cleanup
 			}
 			local charmUntil = instance:GetAttribute(ATTR.CharmUntil)
 			blessing.Enabled = typeof(charmUntil) == "number" and MatchClock.now() < charmUntil
-			for _, item in pieces do
-				local frame = if item.group == "Body"
-					then body
-					elseif item.group == "Tool" then hand
-					else feet[item.group]
-				item.part.CFrame = frame * item.offset
+			unmoved += dt
+			local camera = workspace.CurrentCamera
+			local away = (position - camera.CFrame.Position).Magnitude
+			if unmoved >= ViewRate.move(ViewRate.inView(camera, position, VIEW_RADIUS), away) then
+				unmoved = 0
+				for i, item in pieces do
+					local frame = if item.group == "Body"
+						then body
+						elseif item.group == "Tool" then hand
+						else feet[item.group]
+					frames[i] = frame * item.offset
+				end
+				workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 			end
 			-- War Drums: on each shared beat while boosted, the drum swells, the glow flares and a shock puffs out.
 			if drum then
