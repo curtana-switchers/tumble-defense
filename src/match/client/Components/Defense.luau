@@ -82,6 +82,7 @@ local ARROW_WIDTH = 0.2
 local SWING_BACK_TIME = 0.9
 local RECOCK_TIME = 0.5
 local AIM_KICK = 0.35 -- studs a tower's crossbow recoils
+local COG_CLICK_TIME = 0.4 -- a gearbox cog's click per shot
 local MOUTH_SHUT_TIME = 0.3
 local CLAW_SHUT_TIME = 0.06
 local CLAW_OPEN_TIME = 0.25
@@ -769,6 +770,13 @@ return function(instance: Instance): Types.Cleanup
 			return
 		end
 		Sounds.play(stats.sound, bodyPart.Position)
+		-- Clockwork: its gearbox's cog clicks a tooth round (DefenseModel.workCog).
+		local worked = defenseModel
+		if worked and worked:GetAttribute("WorkCog") then
+			animate(COG_CLICK_TIME, function(alpha)
+				DefenseModel.workCog(worked, alpha)
+			end, function() end)
+		end
 		if stats.kind == "Block" then
 			-- Thorns: a puff of bits off its sides.
 			Effects.burst(bodyPart.Position, element, 10, 14, 0.4)

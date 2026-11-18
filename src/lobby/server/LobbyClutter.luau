@@ -167,9 +167,17 @@ local function halfBuiltPad(parent: Instance, ground: CFrame, size: number, padA
 	local pad, badge = model:FindFirstChild("Pad"), model:FindFirstChild("Badge")
 	if pad and pad:IsA("BasePart") and badge and badge:IsA("BasePart") then
 		local laid = padAt * CFrame.new(0, pad.Size.Y / 2, 0)
-		badge.CFrame = laid * pad.CFrame:ToObjectSpace(badge.CFrame)
+		-- The badge and what rides on the pad (its clockwork cog and rivets) go with it.
+		for _, child in model:GetChildren() do
+			if
+				child:IsA("BasePart") and (child == badge or child:GetAttribute("StrikeAxle") or child.Name == "Rivet")
+			then
+				child.CFrame = laid * pad.CFrame:ToObjectSpace(child.CFrame)
+				child.Parent = parent
+			end
+		end
 		pad.CFrame = laid
-		pad.Parent, badge.Parent = parent, parent
+		pad.Parent = parent
 	end
 	model.Parent = parent
 end
