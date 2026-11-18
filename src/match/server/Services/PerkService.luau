@@ -157,7 +157,7 @@ local function take(player: Player, holder: Holder, card: Types.PerkCard): boole
 		then ` {PerkRules.numeral(PerkRules.heldStep(holder.set, card))}`
 		else ""
 	print(`[PerkService] {player.Name} took {PerkRules.encodeCard(card)}{step}`)
-	Analytics.event(player, "PerkPicked", roundOf(), { card.perk :: string })
+	Analytics.event(player, "PerkPicked", roundOf(), { card.perk :: string, stats.kind :: string })
 	return true
 end
 

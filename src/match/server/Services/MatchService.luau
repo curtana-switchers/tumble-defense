@@ -556,6 +556,49 @@ local function soloRun(): boolean
 	return #match.players <= 1 and (party == nil or #party <= 1)
 end
 
+-- The Core damage each enemy kind dealt this run ("Other": a hit without a kind), for analytics.
+local coreDamage: { [string]: number } = {}
+
+-- A finished real run's detail for analytics (docs/analytics.md): once a run, the party size and the Core damage by
+-- enemy kind (sent as the first player); and for each player their weapon, every form they placed and every thread
+-- and Boon they hold, each with the result, so win rates can be read per pick. About 15 events a player, under
+-- Roblox's 20 a player a minute.
+local function logRunDetail(result: string)
+	local first = match.players[1]
+	if not first then
+		return
+	end
+	local run, map = runName(), match.setup.map
+	Analytics.event(first, "RunParty", #match.players, { result, run, `Party{#match.players}` })
+	for kind, damage in coreDamage do
+		Analytics.event(first, "CoreDamage", math.round(damage), { kind, run, map })
+	end
+	for _, player in match.players do
+		local weapon = WeaponService.weaponOf(player)
+		if weapon then
+			Analytics.event(player, "RunWeapon", match.wave, { result, run, weapon })
+		end
+		for _, form in DefenseService.formsOf(player) do
+			Analytics.event(player, "RunForm", match.wave, { result, run, form })
+		end
+		local set = PerkService.setOf(player)
+		if set then
+			local held: { string } = table.clone(set.threads)
+			for _, threads in set.specs do
+				table.move(threads, 1, #threads, #held + 1, held)
+			end
+			table.move(set.boons, 1, #set.boons, #held + 1, held)
+			local seen = {}
+			for _, perk in held do
+				if not seen[perk] then
+					seen[perk] = true
+					Analytics.event(player, "RunThread", match.wave, { result, run, perk })
+				end
+			end
+		end
+	end
+end
+
 -- The end screen's time is up: everyone still here goes back to the lobby.
 local function returnToLobby()
 	PlayerService.removeAll()
@@ -594,10 +637,18 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, runName() })
+		Analytics.event(
+			player,
+			"RunEnded",
+			match.wave,
+			{ (result or "Abandoned") :: string, runName(), match.setup.map }
+		)
 		if result and realRun() then
 			Onboarding.step(player, "FirstRunEnded")
 		end
+	end
+	if result and realRun() then
+		logRunDetail(result)
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
@@ -882,7 +933,9 @@ local function onReachedCore(damage: number, kind: string?)
 	if match.coreHp <= floor then
 		return
 	end
-	StatsService.coreHit(math.min(damage, match.coreHp - floor))
+	local dealt = math.min(damage, match.coreHp - floor)
+	StatsService.coreHit(dealt)
+	coreDamage[kind or "Other"] = (coreDamage[kind or "Other"] or 0) + dealt
 	match.coreHp = math.max(floor, match.coreHp - damage)
 	state:SetAttribute(ATTR.CoreHp, match.coreHp)
 	if match.coreHp > 0 then
@@ -920,6 +973,9 @@ local function onReachedCore(damage: number, kind: string?)
 			retry()
 		end
 		return
+	end
+	if realRun() and match.players[1] then
+		Analytics.event(match.players[1], "CoreFell", match.wave, { kind or "Other", runName(), match.setup.map })
 	end
 	-- One buy-in a run, and none in a Competitive run (the Challenges among them).
 	if match.buyInOffered or competitive or challenge then
