@@ -94,6 +94,7 @@ local TutorialBeats = require(ReplicatedStorage.Shared.TutorialBeats)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UiJuice = require(ReplicatedStorage.Shared.UiJuice)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 local ViewGhost = require(ReplicatedStorage.Shared.ViewGhost)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
@@ -791,6 +792,14 @@ function BuildController.start()
 		end)
 		trayTiles[slot] = tile
 	end
+	-- Where a bought good flies (UiJuice): its tray slot, while the bar shows (a folded tray deploys for a new good).
+	UiJuice.setTarget("Tray", function(key)
+		local tile = trayTiles[key :: number]
+		if tile and (UiJuice.shown(tile.button) or UiJuice.shown(trayToggle)) then
+			return tile.button
+		end
+		return nil
+	end)
 
 	-- Touch screens (user 2026-11-16): no weapon tile, no drawers; every slot is out in a grid of two rows, the trap
 	-- slots over the always-there defenses and, set apart, the tray's slots, with the loadout button right of them

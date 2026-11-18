@@ -21,7 +21,8 @@
 -- timed to land with the windup. While Dazed (DazedUntil) it goes dim and stars circle over its outer face; the
 -- hit that Dazes it bursts and thunks. It is dim too while the mount it stands on is broken (Unmounted), and a broken
 -- mount stays upright. Static sparks crackle off it while a Jamming aura is over it (Jam). Local
--- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles and chimes, and a
+-- to this client. Gold pips on its back edge show its upgrade tier (Tier); an upgrade sparkles, flashes gold, hops, sends
+-- a ring up it and chimes a step higher each tier (TrapJuice), and a
 -- Striker's reach follows its new zone. Every one shows an HP bar over it while hurt (Durability) and throws
 -- splinters and thunks on each hit; while Broken it is faded, smokes and is tagged BROKEN (a Block also lies
 -- tipped over), and while repairing (RepairEnd) the bar turns blue under a REPAIRING tag. A Decoy Dummy wears its
@@ -40,12 +41,17 @@ local Effects = require(ReplicatedStorage.Shared.Effects)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TrapJuice = require(script.Parent.Parent.TrapJuice)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UpgradeRules = require(ReplicatedStorage.Shared.UpgradeRules)
 
 local ATTR = BuildRules.ATTR
 local MIN_STRIKE = 1 -- studs
+-- An upgrade's juice: its chime's pitch rises this much a tier, and it hops this high over this long.
+local UPGRADE_PITCH_STEP = 0.12
+local UPGRADE_HOP = 0.5
+local UPGRADE_HOP_TIME = 0.3
 local MIN_OUT_TIME = 0.06
 local BACK_TIME = 0.35
 local BEAM_TIME = 0.12
@@ -976,7 +982,15 @@ return function(instance: Instance): Types.Cleanup
 		end
 		if tier > shownTier then
 			Effects.burst(bodyPart.Position, PIP_COLOR, 16, 16, 0.5)
-			Sounds.play("UpgradeDefense", bodyPart.Position)
+			-- Juice: it flashes gold and hops, a ring rises up it, and the chime climbs a step a tier.
+			Sounds.play("UpgradeDefense", bodyPart.Position, 1 + UPGRADE_PITCH_STEP * (tier - 1))
+			local base = bodyPart.CFrame * CFrame.new(0, -size.Y / 2, 0)
+			local tall = if defenseModel then defenseModel:GetExtentsSize().Magnitude * 0.5 else size.Y
+			TrapJuice.sparkleRing(base, Vector2.new(size.X, size.Z) / 2, math.max(tall, 2), PIP_COLOR)
+			if defenseModel then
+				TrapJuice.glow(defenseModel, PIP_COLOR)
+				TrapJuice.bounce(defenseModel, base.UpVector, UPGRADE_HOP, UPGRADE_HOP_TIME)
+			end
 		end
 		shownTier = tier
 	end

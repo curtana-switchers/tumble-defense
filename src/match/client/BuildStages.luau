@@ -6,6 +6,8 @@
 -- A sold defense plays them backwards over Config.SELL_TIME (`reverse`): the frame goes up round it, the model
 -- vanishes into the surface, the frame comes down, the pad shrinks away, and a puff of dust as it's gone.
 -- Sounds (building only, not when joining past them): hammer knocks as the frame starts, a ding when it's done.
+-- Juice (TrapJuice): over the build's last DROP_SHARE the model, raised, drops onto its pad and lands with a little
+-- bounce and a ring of dust.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -13,6 +15,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Effects = require(ReplicatedStorage.Shared.Effects)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TrapJuice = require(script.Parent.TrapJuice)
 
 local BuildStages = {}
 
@@ -35,6 +38,14 @@ local MAX_HEIGHT = 12
 local PAD_COLOR = Color3.fromRGB(112, 82, 54)
 local FRAME_COLOR = Color3.fromRGB(165, 124, 80)
 local DUST_COLOR = Color3.fromRGB(190, 170, 140)
+-- The drop: over the build's last DROP_SHARE, from DROP_HEIGHT of the model's height (DROP_MIN-DROP_MAX studs) up,
+-- falling faster and faster; then a LAND_HOP stud bounce over LAND_TIME.
+local DROP_SHARE = 1 / 3 -- the structure stage: it is raised before any part shows
+local DROP_HEIGHT = 0.5
+local DROP_MIN = 1.5
+local DROP_MAX = 4
+local LAND_HOP = 0.35
+local LAND_TIME = 0.35
 
 local function makePart(name: string, color: Color3, material: Enum.Material, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -132,6 +143,15 @@ function BuildStages.play(
 		end
 	end
 
+	local model: Model? = if instance:IsA("Model") then instance else nil
+	local dropFrom = math.clamp(tallest * DROP_HEIGHT, DROP_MIN, DROP_MAX)
+	local function drop(progress: number)
+		if model and not reverse then
+			local s = clamp01((progress - (1 - DROP_SHARE)) / DROP_SHARE)
+			TrapJuice.lift(model, up, if s <= 0 then 0 else dropFrom * (1 - s * s))
+		end
+	end
+
 	local stepping: RBXScriptConnection
 	local over = false
 	local function stop()
@@ -139,6 +159,9 @@ function BuildStages.play(
 			return
 		end
 		over = true
+		if model then
+			TrapJuice.lift(model, up, 0)
+		end
 		stepping:Disconnect()
 		added:Disconnect()
 		for part in heights do
@@ -197,6 +220,7 @@ function BuildStages.play(
 
 	local framed = reverse or progressNow() >= FRAMING_START
 	show(clamp01(progressNow()))
+	drop(clamp01(progressNow()))
 	stepping = RunService.RenderStepped:Connect(function()
 		local progress = progressNow()
 		if not framed and progress >= FRAMING_START then
@@ -206,6 +230,10 @@ function BuildStages.play(
 		if not reverse and progress >= 1 then
 			stop()
 			Effects.burst(origin + up * height / 2, DUST_COLOR, 14, 10, 0.6)
+			TrapJuice.dustRing(base, Vector2.new(body.Size.X, body.Size.Z) / 2)
+			if model then
+				TrapJuice.bounce(model, up, LAND_HOP, LAND_TIME)
+			end
 			Sounds.play("BuildDone", origin)
 		elseif reverse and progress <= 0 then
 			-- Gone: the server removes the model; it stays hidden till then.
@@ -217,6 +245,7 @@ function BuildStages.play(
 			Effects.burst(origin + up * height / 2, DUST_COLOR, 14, 10, 0.6)
 		else
 			show(clamp01(progress))
+			drop(clamp01(progress))
 		end
 	end)
 	return stop

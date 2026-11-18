@@ -73,6 +73,7 @@ local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
+local UiJuice = require(ReplicatedStorage.Shared.UiJuice)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
@@ -773,6 +774,27 @@ function ShopMenu.start()
 		)
 		return problem, if offer then ShopRules.price(offer, patches, freeShop) else 0
 	end
+	-- The Stock tab's tray tiles (filled further down).
+	local stockTray: { FormTile.Tile } = {}
+	-- Juice: good `id`'s icon flies from `from` into the tray slot it lands in, which pulses: the Stock tab's tile
+	-- while it shows, else the HUD's (UiJuice's "Tray" target).
+	local function flyToTray(from: GuiObject, id: string)
+		local good = Config.GOODS[id]
+		if not good or id == "CorePatch" then
+			return
+		end
+		local tray = ShopRules.readTray(player:GetAttributes())
+		for slot = 1, Config.TRAY_SLOTS do
+			if tray[slot] == nil then
+				local here = stockTray[slot] and stockTray[slot].button
+				local to = if here and UiJuice.shown(here) then here else UiJuice.target("Tray", slot)
+				if to then
+					UiJuice.fly(from, to, good.icon :: Icons.Kind)
+				end
+				return
+			end
+		end
+	end
 	-- Buys good offer `index`: a potion or kit into the tray, the Core Patch on the Core.
 	local function buyIt(index: number, offer: string)
 		local problem, cost = goodState(offer)
@@ -788,6 +810,7 @@ function ShopMenu.start()
 			short(cost)
 		else
 			buyGood:FireServer(index)
+			flyToTray(offerItems[index].button :: GuiObject, offer)
 			Sounds.play("ShopBuy")
 			emit("Buy")
 		end
@@ -954,7 +977,6 @@ function ShopMenu.start()
 	local deposit = Remotes.get("RequestDepositStock")
 	local stockSatchel = Icons.make(panel, "Satchel", SATCHEL)
 	stockSatchel.AnchorPoint = Vector2.new(0.5, 0.5)
-	local stockTray: { FormTile.Tile } = {}
 	for slot = 1, Config.TRAY_SLOTS do
 		local tile = FormTile.new(panel, `StockTray{slot}`)
 		tile.button.Activated:Connect(function()
@@ -975,7 +997,7 @@ function ShopMenu.start()
 		local left = StockRules.left(stock, id, ShopRules.readTrayStock(attributes))
 		return left, StockRules.cogPrice(id) :: number, attributes[AccountRules.ATTR.Cogs] :: number? or 0
 	end
-	local stockView = StockView.new(panel, "Stock", function(id)
+	local stockView = StockView.new(panel, "Stock", function(id, from)
 		local good = Config.GOODS[id]
 		local left, price, cogs = stockState(id)
 		local function buy()
@@ -984,6 +1006,7 @@ function ShopMenu.start()
 				deny(`Not enough Cogs · need {price}`)
 			else
 				buyStock:FireServer(id)
+				flyToTray(from, id)
 				Sounds.play("ShopBuy")
 			end
 		end
@@ -1002,6 +1025,7 @@ function ShopMenu.start()
 				deny(`No {good.displayName} left in your stock`)
 			else
 				withdraw:FireServer(id)
+				flyToTray(from, id)
 				Sounds.play("ShopBuy")
 				emit("Buy")
 			end

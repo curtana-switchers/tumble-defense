@@ -38,6 +38,7 @@ local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local StockView = require(ReplicatedStorage.Shared.StockView)
 local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local UiJuice = require(ReplicatedStorage.Shared.UiJuice)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
@@ -542,7 +543,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local supplies = Ui.scroller(menu, "Supplies")
 	supplies.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	local buyStock, buyCrate = Remotes.get("RequestBuyStock"), Remotes.get("RequestBuyCrate")
-	local stockView = StockView.new(supplies, "Stock", function(id)
+	local stockView = StockView.new(supplies, "Stock", function(id, from)
 		local good = Config.GOODS[id]
 		local price = StockRules.cogPrice(id) :: number
 		local have = StockRules.decode(player:GetAttribute(StockRules.ATTR.Stock))[id] or 0
@@ -558,6 +559,8 @@ function ShopMenu.new(gui: ScreenGui): Menu
 					Sounds.play("PlaceDenied")
 				else
 					buyStock:FireServer(id)
+					-- Juice: the good's tile pulses as one more joins the stock.
+					UiJuice.pulse(from)
 					Sounds.play("ShopBuy")
 				end
 			end,

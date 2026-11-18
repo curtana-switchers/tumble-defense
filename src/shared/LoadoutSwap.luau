@@ -20,7 +20,7 @@
 -- Tapping a locked form calls `Options.onLocked` (the lobby opens Unlocks on it), else shows its details. Refusals
 -- show a toast (Ui.toast) with the reason. In the Studio sandbox (`Options.sandbox`) every form is in the pool
 -- (LoadoutRules.pool). Slots the account level hasn't opened (LoadoutRules.openSlots) can't be picked or dropped
--- on. The server checks everything again.
+-- on. The server checks everything again. A form just unlocked spins with a gold glow and bursts confetti (UiJuice).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -41,6 +41,7 @@ local StarterPick = require(script.Parent.StarterPick)
 local TestRules = require(script.Parent.TestRules)
 local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
+local UiJuice = require(script.Parent.UiJuice)
 local TutorialRules = require(script.Parent.TutorialRules)
 local UnlockRules = require(script.Parent.UnlockRules)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -734,7 +735,27 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		forget()
 		layout()
 	end
-	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(refresh)
+	-- Juice: a form newly unlocked spins with a gold glow and bursts confetti, once its tile is laid out (UiJuice).
+	-- The profile's first mirror is what they had, not new.
+	local knownUnlocks: { string }? = if player:GetAttribute(UnlockRules.ATTR.Unlocks) ~= nil
+		then UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+		else nil
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(function()
+		refresh()
+		local now = UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+		local before = knownUnlocks
+		knownUnlocks = now
+		if not before then
+			return
+		end
+		for _, id in now do
+			local entry = entries[id]
+			if not table.find(before, id) and entry and UiJuice.shown(entry.tile.button) then
+				UiJuice.spin(entry.tile.button)
+				UiJuice.confetti(entry.tile.button)
+			end
+		end
+	end)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Bought):Connect(refresh)
 	player:GetAttributeChangedSignal(UnlockRules.ATTR.Deals):Connect(refresh)
 	player:GetAttributeChangedSignal(TutorialRules.ATTR.Locked):Connect(refresh)
