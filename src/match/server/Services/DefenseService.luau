@@ -59,6 +59,7 @@ local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PerkService = require(script.Parent.PerkService)
 local PlayerService = require(script.Parent.PlayerService)
+local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local RemoteService = require(ServerScriptService.Common.RemoteService)
 local RouteService = require(script.Parent.RouteService)
 local StatsService = require(script.Parent.StatsService)
@@ -122,6 +123,8 @@ local repairs: { [Model]: Repair } = {}
 local freeBarricades: { [number]: number } = {}
 -- Barricades placed for nothing (a Barricade Bundle): undoing one (a Fresh sale) gives it back.
 local gifted: { [Model]: true } = {}
+-- Defenses built under `limitTo` (the Practice Yard): the area their owner built them in, which they hit nothing outside.
+local laneOf: { [Model]: Types.Box } = setmetatable({}, { __mode = "k" }) :: any
 -- Mounts (stats.mount): the grids each one's faces give (after the arena's own, 1..arenaGridCount), and each such
 -- grid's mount. A sold mount's indices are freed and reused (gridCount: the highest used). `buildState` carries the
 -- grids to clients; `noBuildBoxes` keep their cells inside NoBuild markers blocked.
@@ -338,6 +341,16 @@ function DefenseService.limitTo(area: (player: Player) -> Types.Box?)
 	areaOf = area
 end
 
+-- True when `defense` may hit an enemy whose middle is at `point`, seen from `from`: no arena wall between them
+-- (user 2026-11-17: nothing hits through walls) and, built under `limitTo`, inside the area it was built in.
+function DefenseService.mayHit(defense: Model, from: Vector3, point: Vector3): boolean
+	local lane = laneOf[defense]
+	if lane and not PracticeRules.inside(lane, point) then
+		return false
+	end
+	return EnemyService.castWall(from, point) == nil
+end
+
 -- Places `id` for `player` if it is in their loadout, fits and they can pay. Returns the new defense, or nil.
 -- `free` (Studio tests only) skips the loadout, reach and cost.
 function DefenseService.place(
@@ -424,6 +437,10 @@ function DefenseService.place(
 	local defense = DefenseModel.build(id, stats, cframe, size, zone, Cosmetics.skin(player, id))
 	if gift then
 		gifted[defense] = true
+	end
+	local lane = if areaOf and not free then areaOf(player) else nil
+	if lane then
+		laneOf[defense] = lane
 	end
 	defense:SetAttribute(ATTR.Defense, id)
 	defense:SetAttribute(ATTR.Owner, player.UserId)
@@ -1030,7 +1047,11 @@ function DefenseService.hoverCut(
 	for _, enemy in EnemyService.snapshot() do
 		local offset = enemy.position - point
 		local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
-		if not enemy.flying and gap <= hover.radius then
+		if
+			not enemy.flying
+			and gap <= hover.radius
+			and DefenseService.mayHit(defense, point, enemy.position + Vector3.new(0, enemy.radius, 0))
+		then
 			DefenseService.strike(defense, cut, body, zone, enemy)
 		end
 	end

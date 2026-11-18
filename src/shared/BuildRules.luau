@@ -488,19 +488,20 @@ local function reachOf(cframe: CFrame, size: Vector3): Vector3
 	)
 end
 
--- True when a body faces up (stands on a floor) and the other faces sideways (hangs on a wall).
-local function floorAndWall(a: CFrame, b: CFrame): boolean
-	local ay, by = a.UpVector.Y, b.UpVector.Y
-	return (ay > 0.9 and math.abs(by) < 0.1) or (by > 0.9 and math.abs(ay) < 0.1)
+-- True when a body faces up or down (stands on a floor, hangs from a ceiling) and the other faces sideways (hangs
+-- on a wall).
+local function flatAndWall(a: CFrame, b: CFrame): boolean
+	local ay, by = math.abs(a.UpVector.Y), math.abs(b.UpVector.Y)
+	return (ay > 0.9 and by < 0.1) or (by > 0.9 and ay < 0.1)
 end
 
--- True when a body `cframe`, `size` runs into one of `bodies`: traps on different surfaces meeting in a corner (a
--- wall trap by the ceiling, two walls' traps at a corner) have free cells but would stand in each other. A floor
--- trap and a wall trap may overlap a little where they meet (user 2026-11-17: put floor traps right against wall traps).
+-- True when a body `cframe`, `size` runs into one of `bodies`: traps on different surfaces meeting in a corner (two
+-- walls' traps at a corner) have free cells but would stand in each other. A floor or ceiling trap and a wall trap may
+-- overlap a little where they meet (user 2026-11-17: put floor traps right against wall traps; ceiling traps too).
 function BuildRules.hitsBody(cframe: CFrame, size: Vector3, bodies: { { cframe: CFrame, size: Vector3 } }): boolean
 	local reach = reachOf(cframe, size)
 	for _, body in bodies do
-		if floorAndWall(cframe, body.cframe) then
+		if flatAndWall(cframe, body.cframe) then
 			continue
 		end
 		local gap = body.cframe.Position - cframe.Position

@@ -34,6 +34,8 @@ local ATTR = BuildRules.ATTR
 -- highest step it climbs (FlowField.MAX_STEP).
 local CAST_STEP = 2
 local CAST_CLEAR = 2.1
+-- Studs off its body's top a tower sees from, clear of the wall or floor it stands on.
+local SIGHT_OFF = 0.5
 
 local function candidate(enemy: EnemyService.EnemyBody, prey: { Types.PerkPrey }?): DefenseRules.Candidate
 	return {
@@ -75,9 +77,16 @@ return function(instance: Instance): Types.Cleanup
 	end)
 	local tower = instance
 	local body = instance.PrimaryPart.CFrame
+	-- Where it sees from (DefenseService.mayHit): just off its top, out of the wall for one on a wall.
+	local eye = body.Position + body.UpVector * (instance.PrimaryPart.Size.Y / 2 + SIGHT_OFF)
 	local mode: Types.TargetMode = stats.target or "First"
 	local alive = true
 	local nextCheck, readyAt = 0, 0
+
+	-- True when it may hit `enemy` from `from` (its eye by default): no wall between, and its own Practice Yard lane.
+	local function sees(enemy: EnemyService.EnemyBody, from: Vector3?): boolean
+		return DefenseService.mayHit(tower, from or eye, center(enemy))
+	end
 
 	-- The target first, then every enemy its chain jumps to, with the jumps for clients.
 	local function chainFrom(bodies: { EnemyService.EnemyBody }, target: EnemyService.EnemyBody)
@@ -95,6 +104,10 @@ return function(instance: Instance): Types.Cleanup
 			end
 		end
 		for _, hop in DefenseRules.chain(candidates, start, range, eligible) do
+			-- The chain stops at a wall.
+			if not sees(bodies[hop[1]], center(bodies[hop[2]])) then
+				break
+			end
 			table.insert(hits, bodies[hop[1]])
 			table.insert(jumps, { center(bodies[hop[2]]), center(bodies[hop[1]]) })
 		end
@@ -361,7 +374,7 @@ return function(instance: Instance): Types.Cleanup
 			for _, enemy in EnemyService.snapshot() do
 				local offset = enemy.position - first
 				local gap = Vector3.new(offset.X, 0, offset.Z).Magnitude - enemy.radius
-				if not struck[enemy.instance] and gap <= splash then
+				if not struck[enemy.instance] and gap <= splash and sees(enemy, first + Vector3.new(0, 1, 0)) then
 					struck[enemy.instance] = true
 					DefenseService.strike(tower, stats, body, zone, enemy)
 				end
@@ -386,7 +399,7 @@ return function(instance: Instance): Types.Cleanup
 		local inRange: { EnemyService.EnemyBody } = {}
 		local candidates: { DefenseRules.Candidate } = {}
 		for _, enemy in bodies do
-			if DefenseRules.contains(zone, enemy.position, enemy.radius) then
+			if DefenseRules.contains(zone, enemy.position, enemy.radius) and sees(enemy) then
 				table.insert(inRange, enemy)
 				table.insert(candidates, candidate(enemy, stats.prey))
 			end
@@ -419,6 +432,9 @@ return function(instance: Instance): Types.Cleanup
 			for _, pick in picks do
 				local shot = inRange[pick]
 				for _, behind in DefenseRules.pierce(all, index[shot.instance], body.Position, stats.pierce or 0) do
+					if not sees(bodies[behind]) then
+						continue
+					end
 					table.insert(hits, bodies[behind])
 					table.insert(jumps, { center(shot), center(bodies[behind]) })
 				end

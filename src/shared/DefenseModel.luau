@@ -115,9 +115,6 @@ local GROWN: { [string]: number } = {
 	IcicleTiles = 1,
 	Snare = 1,
 	LavaCauldron = 1.5,
-	LightningSpire = 1.5,
-	ArrowTower = 1.5,
-	SunPrism = 1.5,
 	ChakramLauncher = 1.5,
 }
 local grow: { origin: CFrame, scale: Vector3 }? = nil

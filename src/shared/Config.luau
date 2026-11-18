@@ -1310,8 +1310,8 @@ Config.DEFENSES = {
 		kind = "Tower",
 		element = "Shock",
 		cost = 200,
-		size = 2,
-		height = 3.75,
+		size = 1, -- 2x2 0.9.40.0-0.10.14.0 (user 2026-11-17: 1x1 again)
+		height = 2.5,
 		reach = 20,
 		color = Color3.fromRGB(255, 220, 60),
 		cooldown = 1.5,
@@ -1854,8 +1854,8 @@ Config.DEFENSES = {
 		kind = "Tower",
 		element = "Physical",
 		cost = 130,
-		size = 2,
-		height = 3,
+		size = 1, -- 2x2 0.9.40.0-0.10.14.0 (user 2026-11-17: 1x1 again)
+		height = 2,
 		reach = 16,
 		color = Color3.fromRGB(255, 140, 60),
 		cooldown = 1.4,
@@ -1915,8 +1915,8 @@ Config.DEFENSES = {
 		kind = "Tower",
 		element = "Magic",
 		cost = 240,
-		size = 2,
-		height = 3.75,
+		size = 1, -- 2x2 0.9.40.0-0.10.14.0 (user 2026-11-17: 1x1 again)
+		height = 2.5,
 		reach = 20,
 		color = Color3.fromRGB(255, 205, 90),
 		cooldown = 0.5,
@@ -2236,10 +2236,10 @@ Config.DEFENSES = {
 		surfaces = { "Floor" },
 		kind = "Block",
 		element = "Physical",
-		cost = 80, -- 40 until 0.9.40.0 (2x2)
-		size = 2,
+		cost = 40, -- 80 while it was 2x2 (0.9.40.0-0.10.14.0); 1x1 again (user 2026-11-17)
+		size = 1,
 		height = 4,
-		reach = 6, -- 4 until 0.9.40.0: 2 studs past its body
+		reach = 4, -- 2 studs past its body
 		color = Color3.fromRGB(60, 120, 50),
 		cooldown = 1,
 		windup = 0,
@@ -2256,9 +2256,9 @@ Config.DEFENSES = {
 		hp = 250,
 		line = true,
 		upgrades = {
-			{ cost = 80, hp = 400 },
-			{ cost = 120, damage = 5 },
-			{ cost = 180, hp = 600, damage = 7 },
+			{ cost = 40, hp = 400 },
+			{ cost = 60, damage = 5 },
+			{ cost = 90, hp = 600, damage = 7 },
 		},
 	},
 } :: { [Types.DefenseId]: Types.DefenseStats }

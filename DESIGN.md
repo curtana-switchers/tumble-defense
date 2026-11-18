@@ -154,7 +154,7 @@ Nothing important uses replicated Roblox physics. Knockback, launches, tumbling 
 - **Defense modifiers:** every change to a defense's cooldown or power (Jamming, Dazed, Mana Crystal, Overclock, threads) goes through one modifier layer ✓.
 - **Juggle** ✓: hits from different defenses while an enemy is still flying or skidding build a Juggle count (+25% damage and a few coins per step, capped at x5); a trap re-arms at half cooldown for a juggled enemy.
 
-**Footprints** ✓ 0.9.40.0 (user 2026-11-16): every trap, tower and blocker takes 2x2 cells (8 studs), so traps read clearly and fewer fit a lane; only the four Support auras stay 1x1. Barricade and Thorn Hedge lines step a whole piece at a time.
+**Footprints** ✓ 0.9.40.0 (user 2026-11-16): every trap, tower and blocker takes 2x2 cells (8 studs), so traps read clearly and fewer fit a lane; only the four Support auras stay 1x1. Barricade and Thorn Hedge lines step a whole piece at a time. 1x1 again: the Barricade (0.9.44.4), and the Arrow Tower, Lightning Spire, Sun Prism and Thorn Hedge (0.10.15.0, user 2026-11-17; the Hedge back to 40 coins, reach 4). **Sight** ✓ 0.10.15.0 (user 2026-11-17): no trap or tower hits through the arena's walls (DefenseService.mayHit), and in the Practice Yard each hits only the lane it was built in. Ceiling traps may overlap wall traps where they meet, like floor traps.
 
 | Family | Form | Mount | Kind | Effect |
 |:-|:-|:-|:-|:-|
