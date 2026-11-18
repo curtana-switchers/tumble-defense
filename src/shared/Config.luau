@@ -5529,6 +5529,8 @@ Config.AD_COOLDOWN = 60
 
 -- Analytics prints each event in Studio when this is true (nothing is sent from Studio either way).
 Config.ANALYTICS_STUDIO_LOG = false
+-- Seconds after a shop menu closes that a buy or Robux prompt still counts toward that visit (Common.ShopFunnel).
+Config.SHOP_FUNNEL_AFTER = 60
 
 -- Music and ambience loops (Music.play), our own from scripts/gen_sounds.py (batch 0.4.18.5); "" = silent.
 -- Volumes sit under the effects so music never covers them.

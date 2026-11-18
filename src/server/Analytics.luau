@@ -1,6 +1,6 @@
 --!strict
--- Every AnalyticsService event goes through here: economy events (coins, Cogs), funnel steps (a run's waves) and
--- custom events (offers, purchases, quits). Calls never yield or throw, and skip players who left. Studio
+-- Every AnalyticsService event goes through here: economy events (coins, Cogs), funnel steps (a run's waves, the
+-- tutorial's beats, a shop visit: ShopFunnel), the first-session onboarding funnel (Onboarding) and custom events (offers, purchases, quits). Calls never yield or throw, and skip players who left. Studio
 -- sends nothing; with Config.ANALYTICS_STUDIO_LOG it prints each event instead.
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
@@ -101,17 +101,32 @@ function Analytics.cogs(
 	economy("Cogs", player, flow, amount, balance, transaction, sku)
 end
 
--- Step `step` (1 = the first) of funnel `funnel`; `session` groups one go through it (e.g. one run).
-function Analytics.funnel(player: Player, funnel: string, session: string, step: number, stepName: string)
+-- Step `step` (1 = the first) of funnel `funnel`; `session` groups one go through it (e.g. one run). Roblox keeps
+-- 10 funnel names at most: split one by `fields` (e.g. the shop) rather than adding names.
+function Analytics.funnel(
+	player: Player,
+	funnel: string,
+	session: string,
+	step: number,
+	stepName: string,
+	fields: Fields?
+)
+	local shown = if fields then ` [{table.concat(fields, ", ")}]` else ""
 	send(
 		player,
-		`funnel {funnel} {step} {stepName}`,
+		`funnel {funnel} {step} {stepName}{shown}`,
 		AnalyticsService.LogFunnelStepEvent,
 		funnel,
 		session,
 		step,
-		stepName
+		stepName,
+		customFields(fields)
 	)
+end
+
+-- Step `step` of the onboarding funnel (one per player, ever: Onboarding keeps the order).
+function Analytics.onboarding(player: Player, step: number, stepName: string)
+	send(player, `onboarding {step} {stepName}`, AnalyticsService.LogOnboardingFunnelStepEvent, step, stepName)
 end
 
 -- Custom event `name` with a value (default 1) and up to 3 labels.

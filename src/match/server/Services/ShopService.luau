@@ -39,6 +39,7 @@ local RobuxUnlocks = require(ServerScriptService.Common.RobuxUnlocks)
 local StarterPack = require(ServerScriptService.Common.StarterPack)
 local Stock = require(ServerScriptService.Common.Stock)
 local StockRules = require(ReplicatedStorage.Shared.StockRules)
+local ShopFunnel = require(ServerScriptService.Common.ShopFunnel)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 local Unlocks = require(ServerScriptService.Common.Unlocks)
@@ -347,6 +348,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		then
 			return
 		end
+		ShopFunnel.bought(player, "Coins")
 		shop.offers[index :: number] = nil
 		publish(player, shop)
 		LoadoutService.rent(player, slot :: number, offer)
@@ -504,6 +506,7 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		then
 			return
 		end
+		ShopFunnel.bought(player, "Coins")
 		if not free then
 			shop.offers[index :: number] = nil
 		end

@@ -40,6 +40,7 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local PlaytimeRules = require(ReplicatedStorage.Shared.PlaytimeRules)
 local RewardsPanel = require(script.Parent.RewardsPanel)
 local ShopMenu = require(script.Parent.ShopMenu)
+local ShopReport = require(ReplicatedStorage.Shared.ShopReport)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TumblePassMenu = require(script.Parent.TumblePassMenu)
 local StatsMenu = require(script.Parent.StatsMenu)
@@ -476,6 +477,8 @@ function LobbyHud.start()
 				Ui.highlight(tiles[name].button, name == which)
 			end
 		end
+		ShopReport.set("Shop", which == "Shop")
+		ShopReport.set("Pass", which == "Pass")
 		if not which then
 			return
 		end

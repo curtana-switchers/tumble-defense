@@ -18,6 +18,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local Analytics = require(script.Parent.Analytics)
+local ShopFunnel = require(script.Parent.ShopFunnel)
 local Cosmetics = require(script.Parent.Cosmetics)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
@@ -181,6 +182,7 @@ function AccountLevel.grantCogs(
 		transaction or Enum.AnalyticsEconomyTransactionType.Gameplay,
 		sku
 	)
+	ShopFunnel.bought(player, "Cogs")
 	mirror(player, data)
 	return true
 end

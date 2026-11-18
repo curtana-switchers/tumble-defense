@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Analytics = require(ServerScriptService.Common.Analytics)
+local Onboarding = require(ServerScriptService.Common.Onboarding)
 local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseService = require(script.Parent.DefenseService)
@@ -191,6 +192,7 @@ local function enter(player: Player, beat: number, step: number)
 	end
 	if step == 1 then
 		Analytics.funnel(player, FUNNEL, session, beat, BEATS[beat].id)
+		Onboarding.step(player, "TutorialStarted")
 	end
 	runAll(player, BEATS[beat].steps[step].setup)
 	mirrorAll()
@@ -560,6 +562,7 @@ local function skip(player: Player)
 	local beat = if beatAt then BEATS[beatAt].id else "Done"
 	local step = current()
 	Analytics.event(player, "TutorialSkipped", beatAt or 0, { beat, if step then step.id else "" })
+	Onboarding.step(player, "TutorialEnded")
 	Teleport.toLobby({ player })
 end
 
@@ -598,6 +601,7 @@ function TutorialService.finish(players: { Player })
 		mirror(player)
 		Analytics.funnel(player, FUNNEL, session, #BEATS + 1, "Done")
 		Analytics.event(player, "TutorialFinished", 1)
+		Onboarding.step(player, "TutorialEnded")
 	end
 end
 

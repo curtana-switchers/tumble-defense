@@ -118,6 +118,10 @@ export type Data = {
 	-- box-only cosmetic so far (kept once it's finished).
 	dailyBox: DailyBoxRules.State,
 	boxPieces: DailyBoxRules.Pieces,
+	-- The first-session funnel (Common.Onboarding): the last step logged (0 none), and the visits so far (joins
+	-- not from a teleport).
+	onboard: number,
+	sessions: number,
 }
 
 local ProfileSchema = {}
@@ -178,6 +182,8 @@ function ProfileSchema.template(): Data
 		playBoostUntil = 0,
 		dailyBox = DailyBoxRules.newState(),
 		boxPieces = {},
+		onboard = 0,
+		sessions = 0,
 	}
 end
 

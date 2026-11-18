@@ -24,6 +24,7 @@ local LoadoutSwap = require(script.Parent.LoadoutSwap)
 local PresetRules = require(script.Parent.PresetRules)
 local Products = require(script.Parent.Products)
 local Remotes = require(script.Parent.Remotes)
+local ShopReport = require(script.Parent.ShopReport)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
@@ -287,6 +288,7 @@ function LoadoutMenu.setOpen(open: boolean)
 			Sounds.menu(open)
 		end
 		gui.Enabled = open
+		ShopReport.set("Loadout", open)
 		if opening and onOpened then
 			onOpened()
 		end

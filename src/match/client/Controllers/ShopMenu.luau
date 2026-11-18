@@ -65,6 +65,7 @@ local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RobuxUnlock = require(ReplicatedStorage.Shared.RobuxUnlock)
+local ShopReport = require(ReplicatedStorage.Shared.ShopReport)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local StockRules = require(ReplicatedStorage.Shared.StockRules)
@@ -361,6 +362,7 @@ function ShopMenu.close()
 		gui.Enabled = false
 	end
 	stall = nil
+	ShopReport.set("Shop", false)
 	if asking then
 		asking = false
 		ConfirmBox.cancel()
@@ -388,6 +390,7 @@ function ShopMenu.open(at: BasePart?, which: Tab)
 	showTab(which)
 	if opening then
 		OfferBadge.report("ShopOpened")
+		ShopReport.set("Shop", true)
 		CameraController.setMenuOpen("Shop", true)
 		emit("Open")
 	end

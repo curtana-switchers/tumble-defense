@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Analytics = require(script.Parent.Analytics)
+local ShopFunnel = require(script.Parent.ShopFunnel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local EverythingRules = require(ReplicatedStorage.Shared.EverythingRules)
 local Products = require(ReplicatedStorage.Shared.Products)
@@ -102,6 +103,9 @@ local function grant(player: Player, key: string, source: Source): boolean
 		grantedAt[player][key] = os.clock()
 		print(`[Marketplace] granted {key} to {player.Name} ({source})`)
 		Analytics.event(player, "ProductGranted", 1, { key, source })
+		if source == "Robux" then
+			ShopFunnel.bought(player, "Robux")
+		end
 		player:SetAttribute(Products.GRANTED_AT, workspace:GetServerTimeNow())
 	end
 	return result == true
@@ -142,6 +146,7 @@ function Marketplace.prompt(player: Player, key: string): boolean
 	local product = Config.PRODUCTS[key]
 	assert(product, `Unknown product {key}`)
 	Analytics.event(player, "ProductPrompted", 1, { key })
+	ShopFunnel.prompted(player)
 	if product.id == 0 then
 		if not RunService:IsStudio() then
 			warn(`[Marketplace] product {key} has no id yet (Config.PRODUCTS)`)
@@ -319,6 +324,7 @@ function Marketplace.promptPass(player: Player, key: string): boolean
 		return false
 	end
 	Analytics.event(player, "PassPrompted", 1, { key })
+	ShopFunnel.prompted(player)
 	if pass.id == 0 then
 		if not RunService:IsStudio() then
 			warn(`[Marketplace] pass {key} has no id yet (Config.PASSES)`)
@@ -327,6 +333,7 @@ function Marketplace.promptPass(player: Player, key: string): boolean
 		print(`[Marketplace] Studio: faking a purchase of pass {key} by {player.Name}`)
 		task.delay(FAKE_PROMPT_TIME, function()
 			if player.Parent == Players then
+				ShopFunnel.bought(player, "Robux")
 				setOwned(player, key)
 			end
 		end)
@@ -346,6 +353,7 @@ function Marketplace.start()
 		if purchased and key and player:IsA("Player") then
 			print(`[Marketplace] {player.Name} bought pass {key}`)
 			Analytics.event(player, "PassBought", 1, { key })
+			ShopFunnel.bought(player, "Robux")
 			setOwned(player, key)
 		end
 	end)

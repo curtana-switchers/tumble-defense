@@ -48,6 +48,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local AccountLevel = require(ServerScriptService.Common.AccountLevel)
 local Analytics = require(ServerScriptService.Common.Analytics)
+local Onboarding = require(ServerScriptService.Common.Onboarding)
 local Stock = require(ServerScriptService.Common.Stock)
 local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
@@ -176,6 +177,21 @@ local tutorialMode = false
 -- A Challenge run (setup.challenge, ChallengeRules): its map, stage, Dares and loadout at one form level for
 -- everyone; no swaps, rentals, unlocks, Robux offers or Second Chance (a fair race); nil off one.
 local challenge: Types.ChallengeRun? = nil
+
+-- What kind of run this is, for analytics: Practice, Range, TutorialMatch, Challenge or Stage<n>.
+local function runName(): string
+	return if practice
+		then "Practice"
+		elseif range then "Range"
+		elseif tutorialMode then "TutorialMatch"
+		elseif challenge then "Challenge"
+		else `Stage{match.stage}`
+end
+
+-- A run that counts as a player's first real one (Onboarding): not the tutorial, Practice Yard or Testing Range.
+local function realRun(): boolean
+	return not practice and not range and not tutorialMode
+end
 -- A Competitive run (MatchRules.kindOf; every Challenge run): no Robux in the run (no Robux offers, Second
 -- Chance, VIP start coins, stock or Robux stall unlocks) and the only kind on the run boards. Off one, Casual.
 local competitive = false
@@ -399,6 +415,11 @@ local function setPhase(phase: Types.MatchPhase, duration: number)
 		AuraService.newWave()
 		if match.wave == 1 then
 			pickRun()
+			if realRun() then
+				for _, player in match.players do
+					Onboarding.step(player, "FirstRunStarted")
+				end
+			end
 		end
 		local players = #match.players
 		-- The run's stage sets enemy HP.
@@ -573,13 +594,10 @@ function MatchService.endMatch(result: Types.MatchResult?)
 	end
 	print(`[MatchService] match ended: {result or "abandoned"} on wave {match.wave}`)
 	for _, player in match.players do
-		local run = if practice
-			then "Practice"
-			elseif range then "Range"
-			elseif tutorialMode then "TutorialMatch"
-			elseif challenge then "Challenge"
-			else `Stage{match.stage}`
-		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, run })
+		Analytics.event(player, "RunEnded", match.wave, { (result or "Abandoned") :: string, runName() })
+		if result and realRun() then
+			Onboarding.step(player, "FirstRunEnded")
+		end
 	end
 	state:SetAttribute(ATTR.Result, result)
 	StatsService.finish()
@@ -813,7 +831,7 @@ local function removePlayer(player: Player)
 	table.remove(match.players, index)
 	leavingAlone[player] = nil
 	if match.phase ~= "Ended" then
-		Analytics.event(player, "Quit", match.wave, { match.phase :: string })
+		Analytics.event(player, "Quit", match.wave, { match.phase :: string, match.setup.map :: string, runName() })
 		local run = saveRun(player)
 		if run then
 			runs[player.UserId] = run

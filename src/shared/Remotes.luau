@@ -182,6 +182,8 @@ Remotes.NAMES = table.freeze({
 	-- (tile) Lobby: the player opened lobby tile `tile` (BadgeRules.TILES); its badge clears (saved). Or a lobby
 	-- guide cue is done (a BadgeRules.GUIDE key).
 	"RequestMarkSeen",
+	-- (shop, open) A shop menu (ShopReport.SHOPS) opened or closed: the Shop funnel (Common.ShopFunnel). Both places.
+	"RequestShopView",
 	-- (tool) Test builds, testers only (TestRules): use Test panel tool `tool` (a TestRules.TOOLS id or WIPE).
 	"RequestTestTool",
 	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, raises its
