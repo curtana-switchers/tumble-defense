@@ -357,7 +357,10 @@ function TutorialHook.troll()
 		if not running or match.phase() ~= "Combat" then
 			return
 		end
+		-- Only this troll smashes (EnemyService.setBossesSmash): through the Barricade line, as the hook shows.
+		EnemyService.setBossesSmash(true)
 		local boss = BossService.spawn(HOOK.troll, "Full")
+		EnemyService.setBossesSmash(false)
 		if boss then
 			BossService.script(boss, true)
 			EnemyService.hold(boss, math.huge)

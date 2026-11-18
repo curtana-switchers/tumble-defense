@@ -261,8 +261,10 @@ local pace = 1
 local airPace = 1
 -- Every enemy attack's damage x this (`setHitScale`: the tutorial's gentler fights).
 local hitScale = 1
--- Whether bosses spawned from now on smash (`setBossesSmash`: the tutorial's last troll walks the long way).
-local bossesSmash = true
+-- Whether bosses spawned from now on smash (`setBossesSmash`): off, so bosses walk the routes ordinary enemies
+-- take, through the kill box (M10 playtest 2026-11-18: smashing past it left them to the players alone); only the
+-- tutorial hook's troll smashes.
+local bossesSmash = false
 -- Picks a new enemy's lane (its sideways offset) from its route and the widest lane it may take, or nil: a random one
 -- (`setLanePick`: the tutorial's wave over the Spring Pad).
 local lanePick: ((route: Types.EnemyPath, widest: number) -> number)? = nil
@@ -2482,7 +2484,8 @@ function EnemyService.setPace(scale: number, air: number?)
 	airPace = air or scale
 end
 
--- `on` false: bosses spawned from now on don't smash (no smash routes through Barricades, no bashing walls in the
+-- `on` true: bosses spawned from now on smash (smash routes through Barricades, bashing walls in the way); `on`
+-- false (the default): they don't (no smash routes through Barricades, no bashing walls in the
 -- way); they walk the routes ordinary enemies take.
 function EnemyService.setBossesSmash(on: boolean)
 	bossesSmash = on

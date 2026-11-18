@@ -731,7 +731,7 @@ Config.ENEMIES = {
 		color = Color3.fromRGB(150, 180, 110),
 		spells = { "Hex", "Ward", "Curse" },
 	},
-	-- Boss (BOSSES.SiegeTroll): a huge mossy troll with a tree-trunk club. Smashes through Barricades.
+	-- Boss (BOSSES.SiegeTroll): a huge mossy troll with a tree-trunk club.
 	SiegeTroll = {
 		maxHp = 2500,
 		speed = 5,
@@ -749,8 +749,7 @@ Config.ENEMIES = {
 		smash = true,
 		wallDamage = 150,
 	},
-	-- Boss (BOSSES.GoblinWarchief), first phase: a huge war boar with the Warchief riding it. Smashes through
-	-- Barricades. When it falls the Warchief tumbles off and fights on foot.
+	-- Boss (BOSSES.GoblinWarchief), first phase: a huge war boar with the Warchief riding it. When it falls the Warchief tumbles off and fights on foot.
 	WarBoar = {
 		maxHp = 1600,
 		speed = 7,
@@ -785,7 +784,7 @@ Config.ENEMIES = {
 		boss = "GoblinWarchief",
 	},
 	-- Boss (BOSSES.OgreSiegeEngine): a wheeled battering ram with a mortar on its roof, pushed by Ogres. A
-	-- vehicle; its ram smashes through Barricades.
+	-- vehicle.
 	SiegeEngine = {
 		maxHp = 2600,
 		speed = 4,
@@ -1005,7 +1004,8 @@ Config.BOSS_RECOVER = 0.6
 Config.BOSS_RETRY = 2
 -- A boss knocked into a Tumble Pit climbs back out where it fell in, losing this share of its max HP.
 Config.BOSS_PIT_DAMAGE = 0.15
--- Route cost of each Barricade cell for a smashing boss (cheap: it goes straight through).
+-- Route cost of each Barricade cell for a smashing boss (cheap: it goes straight through). Only the tutorial hook's
+-- troll smashes (EnemyService.setBossesSmash); every other boss walks the ordinary routes.
 Config.BOSS_SMASH_COST = 1
 -- The boss attacks (Types.BossAttackStats), each telegraphed in `color`.
 Config.BOSS_ATTACKS = table.freeze({

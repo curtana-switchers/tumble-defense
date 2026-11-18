@@ -128,7 +128,7 @@ CodexRules.ENEMIES = table.freeze({
 	GoblinArcher = { name = "Goblin Archer", text = "Shoots players and defenses from afar" },
 	GliderGoblin = { name = "Glider Goblin", text = "Flies over Barricades and floor traps. Hit it to ground it" },
 	OrcShaman = { name = "Orc Shaman", text = "Casts hexes, wards and curses. Ignores Decoys" },
-	SiegeTroll = { name = "Siege Troll", text = "Boss. Smashes walls, rolls logs and throws boulders" },
+	SiegeTroll = { name = "Siege Troll", text = "Boss. Slams the ground, rolls logs and throws boulders" },
 	GoblinWarchief = { name = "Goblin Warchief", text = "Boss. Charges in on a war boar, then fights on foot" },
 	OgreSiegeEngine = { name = "Ogre Siege Engine", text = "Boss. A ram with a mortar on top, pushed by Ogres" },
 } :: { [string]: { name: string, text: string } })

@@ -207,7 +207,7 @@ local STRATEGIES: { Group } = {
 			{
 				icon = "Boss",
 				name = "Boss",
-				text = "Smashes walls in its way; knocks only Stagger it. Spread traps on its route, repair after",
+				text = "Walks the lane like the rest; knocks only Stagger it. Line its route with traps, repair after",
 			},
 			{
 				icon = "Big",
