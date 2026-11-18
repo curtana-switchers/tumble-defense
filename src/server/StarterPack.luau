@@ -103,8 +103,8 @@ function StarterPack.start()
 			or data.starterPack
 			or Marketplace.pending(KEY, player)
 			or Marketplace.awaitingReceipt(KEY, player)
-			or not StarterPackRules.hasChoices(data.unlocks)
-			or not StarterPackRules.valid(data.unlocks, weapon :: string, trap :: string)
+			or not StarterPackRules.hasChoices(Unlocks.of(player) or data.unlocks)
+			or not StarterPackRules.valid(Unlocks.of(player) or data.unlocks, weapon :: string, trap :: string)
 		then
 			return
 		end

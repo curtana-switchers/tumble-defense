@@ -6,13 +6,18 @@
 -- (Achievements.check). A form that is one of today's deals when it becomes owned is saved as taken (profile
 -- `deals`, mirrored in UnlockRules.ATTR.Deals), so the day's deals stay put. `grant` adds one without Cogs (a Robux unlock,
 -- Common.RobuxUnlocks). A new trap goes into a free slot of the saved loadout (Common.SavedLoadout) and `onGranted`
--- listeners (each place's LoadoutService) put it in the live one.
+-- listeners (each place's LoadoutService) put it in the live one. A shortcut pack (PackRules: All Weapons, All Traps)
+-- counts as owning every form of its kind while Marketplace.ownsPass says so: `owned` (what `of`, the mirror, deals,
+-- unlocking and Robux unlocks read) adds them, re-mirrored when the pass attribute changes; never saved.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
 local Achievements = require(script.Parent.Achievements)
 local Analytics = require(script.Parent.Analytics)
 local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
+local Marketplace = require(script.Parent.Marketplace)
+local PackRules = require(ReplicatedStorage.Shared.PackRules)
 local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
@@ -31,6 +36,15 @@ function Unlocks.onGranted(callback: Listener)
 	table.insert(listeners, callback)
 end
 
+-- `player`'s owned forms: `data`'s unlocks plus every form of each shortcut pack they own (a new list).
+local function owned(player: Player, data: ProfileSchema.Data): { string }
+	return PackRules.withForms(
+		data.unlocks,
+		Marketplace.ownsPass(player, PackRules.WEAPONS),
+		Marketplace.ownsPass(player, PackRules.TRAPS)
+	)
+end
+
 -- The forms `data` bought on today's deals (none from another day).
 local function takenToday(data: ProfileSchema.Data, day: number): { string }
 	return if data.deals.day == day then data.deals.taken else {}
@@ -40,7 +54,7 @@ end
 local function dealsOf(player: Player, data: ProfileSchema.Data): { string }
 	local day = UnlockRules.day(os.time())
 	local vip = player:GetAttribute(Products.passAttr("Vip")) == true
-	return UnlockRules.deals(player.UserId, day, data.unlocks, takenToday(data, day), nil, vip)
+	return UnlockRules.deals(player.UserId, day, owned(player, data), takenToday(data, day), nil, vip)
 end
 
 -- Records `id` as owned in `data` (taken, when it's one of today's deals) and tells everyone.
@@ -62,15 +76,15 @@ end
 local function mirror(player: Player, data: ProfileSchema.Data)
 	-- Kept first: menus repaint on Unlocks and price with it.
 	player:SetAttribute(UnlockRules.ATTR.Kept, UnlockRules.encode(data.kept))
-	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(data.unlocks))
+	player:SetAttribute(UnlockRules.ATTR.Unlocks, UnlockRules.encode(owned(player, data)))
 	player:SetAttribute(UnlockRules.ATTR.Bought, data.bought)
 	player:SetAttribute(UnlockRules.ATTR.Deals, UnlockRules.encodeTaken(data.deals.day, data.deals.taken))
 end
 
--- `player`'s unlocked forms (a copy), or nil while their profile isn't loaded.
+-- `player`'s unlocked forms, shortcut packs included (a copy), or nil while their profile isn't loaded.
 function Unlocks.of(player: Player): { string }?
 	local data = Profiles.get(player)
-	return data and table.clone(data.unlocks)
+	return data and owned(player, data)
 end
 
 -- Calls `callback` with `player`'s unlocks once their profile is loaded (now, if it is). Never called when it
@@ -97,10 +111,11 @@ end
 function Unlocks.unlock(player: Player, id: string): boolean
 	local data = Profiles.get(player)
 	local deals = data and dealsOf(player, data)
-	if not data or UnlockRules.problem(id, data.unlocks, data.cogs, data.bought, deals, data.kept) then
+	local has = data and owned(player, data)
+	if not data or not has or UnlockRules.problem(id, has, data.cogs, data.bought, deals, data.kept) then
 		return false
 	end
-	local price = UnlockRules.price(id, data.bought, data.unlocks, deals, data.kept)
+	local price = UnlockRules.price(id, data.bought, has, deals, data.kept)
 	if not AccountLevel.spendCogs(player, price, `Unlock:{id}`) then
 		return false
 	end
@@ -133,6 +148,21 @@ end
 -- `lobby`: listen for RequestUnlockForm (the unlock viewer is only in the lobby). Call once, after Profiles.start.
 function Unlocks.start(lobby: boolean)
 	Profiles.onLoaded(mirror)
+	-- A shortcut pack bought, or its lookup landing after the profile: mirror again.
+	local function follow(player: Player)
+		for _, key in { PackRules.WEAPONS, PackRules.TRAPS } do
+			player:GetAttributeChangedSignal(Products.passAttr(key)):Connect(function()
+				local data = Profiles.get(player)
+				if data then
+					mirror(player, data)
+				end
+			end)
+		end
+	end
+	Players.PlayerAdded:Connect(follow)
+	for _, player in Players:GetPlayers() do
+		follow(player)
+	end
 	if lobby then
 		RemoteService.listen("RequestUnlockForm", { Validate.oneOf(UnlockRules.LOCKED) }, function(player, id)
 			Unlocks.unlock(player, id :: string)

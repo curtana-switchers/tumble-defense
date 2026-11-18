@@ -5391,6 +5391,10 @@ Config.PASSES = table.freeze({
 	LoadoutPresets = { id = 0, name = "Loadout Presets" },
 	-- The Tumble Pass's paid track (Config.TUMBLE_PASS), sold for good.
 	TumblePass = { id = 0, name = "Tumble Pass" },
+	-- Shortcut packs (PackRules): each counts as owning every one of its kind, later ones included.
+	AllWeapons = { id = 0, name = "All Weapons" },
+	AllTraps = { id = 0, name = "All Traps" },
+	AllMaps = { id = 0, name = "All Maps" },
 } :: { [string]: Types.Product })
 -- Seconds before a failed price lookup (Products) is tried again.
 Config.PRICE_RETRY_TIME = 30

@@ -594,9 +594,13 @@ function QueueService.start()
 		end
 	)
 	-- From the Shop's Passes tab (ShopMenu), a mode's pad, the VIP lounge gate and the loadout menu.
-	RemoteService.listen("RequestBuyPass", { Validate.oneOf({ "Vip", "LoadoutPresets" }) }, function(player, pass)
-		Marketplace.promptPass(player, pass :: string)
-	end)
+	RemoteService.listen(
+		"RequestBuyPass",
+		{ Validate.oneOf({ "Vip", "LoadoutPresets", "AllWeapons", "AllTraps", "AllMaps" }) },
+		function(player, pass)
+			Marketplace.promptPass(player, pass :: string)
+		end
+	)
 	-- A player who never played the tutorial (TutorialFlag) goes straight to it; Studio only logs the teleport.
 	Profiles.onLoaded(function(player)
 		task.wait(Config.TUTORIAL_MATCH.sendDelay)

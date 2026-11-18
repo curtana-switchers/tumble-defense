@@ -20,7 +20,7 @@ Every pass and product, its key, suggested price (Managed Pricing sets the real 
 - `Vip` VIP 399, launch. A pass, not a subscription (a subscription later would be a new perk set; the pass's perks never move). No VIP chest (dropped 2026-11-17).
 - `TumblePass` Tumble Pass 399, launch. Its free track is final as of today (50 Cogs a tier, Hush Confetti at 10, Quiet Keeper at 20, 300 Cogs at 30): after launch it only grows.
 - `LoadoutPresets` Loadout Presets 99, launch.
-- `AllWeapons` 999, `AllTraps` 1,499, `AllMaps` 1,499, launch (built in Catalog changes; prices raised for new buyers as content is added).
+- `AllWeapons` 999, `AllTraps` 1,499, `AllMaps` 1,499, launch (built 0.10.20.0; prices raised for new buyers as content is added).
 
 **Products**
 - Unlock Everything: three products at falling prices from 4,500 by how much the player owns, launch (Catalog changes).

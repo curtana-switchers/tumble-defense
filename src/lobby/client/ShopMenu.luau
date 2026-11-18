@@ -11,7 +11,9 @@
 -- (RequestEquipCosmetic; Worn takes it off). Emotes: every emote (Config.EMOTES) as a card with its
 -- button ("Free" for the free ones, "Owned", or its price); tapping a card says what it is. Passes: the Starter Pack (its button opens the
 -- pick screen, StarterPick; "Owned" once bought, StarterPackRules.ATTR.Bought), VIP and Loadout Presets, each a row
--- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true).
+-- with what it does and its button (RequestBuyPass; "Owned" while the player attribute Products.passAttr is true), then
+-- the shortcut packs All Weapons, All Traps and All Maps while PackRules.shown offers them (or "Owned"), the rows
+-- closing up.
 -- Supplies (user 2026-11-14): the saved consumable stock (StockView; tapping a good asks to buy one for its Cogs,
 -- RequestBuyStock), then the supply crates (Config.SUPPLY_CRATES), each a card with its Robux button
 -- (RequestBuyCrate); holding a crate lists what's in it. Prices come from Products (Managed Pricing), looked up while
@@ -26,6 +28,8 @@ local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local CosmeticMenu = require(script.Parent.CosmeticMenu)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
+local PackRules = require(ReplicatedStorage.Shared.PackRules)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local LoadoutBar = require(ReplicatedStorage.Shared.LoadoutBar)
@@ -40,6 +44,7 @@ local StockView = require(ReplicatedStorage.Shared.StockView)
 local TitleRules = require(ReplicatedStorage.Shared.TitleRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UiJuice = require(ReplicatedStorage.Shared.UiJuice)
+local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
 
 local COLOR = Ui.COLOR
 local WIDTH = 620
@@ -57,8 +62,8 @@ local PASS_ROW = 88
 local BUTTON_WIDTH = 120
 -- The passes the Passes tab sells, in order, after the Starter Pack (a product, STARTER).
 local STARTER = "StarterPack"
-local PASSES = { "Vip", "LoadoutPresets" }
-local PASS_ROWS = { STARTER, "Vip", "LoadoutPresets" }
+local PASSES = { "Vip", "LoadoutPresets", "AllWeapons", "AllTraps", "AllMaps" }
+local PASS_ROWS = { STARTER, "Vip", "LoadoutPresets", "AllWeapons", "AllTraps", "AllMaps" }
 -- Emote cards to a row.
 local EMOTE_COLUMNS = 4
 -- Supplies: the stock row's height, and a crate card's.
@@ -507,6 +512,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 	local passes = Ui.scroller(menu, "PassList")
 	passes.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
 	local passButtons: { [string]: TextButton } = {}
+	local passRows: { [string]: Frame } = {}
 	local function starterOwned(): boolean
 		return player:GetAttribute(StarterPackRules.ATTR.Bought) == true
 	end
@@ -548,8 +554,37 @@ function ShopMenu.new(gui: ScreenGui): Menu
 			end
 		end)
 		passButtons[key] = button
+		passRows[key] = row
 	end
-	passes.CanvasSize = UDim2.fromOffset(0, #PASS_ROWS * (PASS_ROW + Ui.GAP))
+	-- Whether the Passes tab shows row `key`: always, but a shortcut pack only while owned or offered (PackRules.shown).
+	local function passShown(key: string): boolean
+		if not table.find(PackRules.KEYS, key) then
+			return true
+		end
+		local attributes = player:GetAttributes()
+		if PackRules.owns(attributes, key) then
+			return true
+		end
+		local unlocks = UnlockRules.decode(attributes[UnlockRules.ATTR.Unlocks])
+		local maps = EmblemRules.decodeOwned(attributes[EmblemRules.OWNED_ATTR])
+		return PackRules.shown(key, unlocks, maps, Products.price("Pass", key), function(product)
+			return Products.price("Product", product)
+		end)
+	end
+	-- Lays the shown rows out top to bottom.
+	local function layoutPasses()
+		local top = 0
+		for _, key in PASS_ROWS do
+			local row = passRows[key]
+			row.Visible = passShown(key)
+			if row.Visible then
+				row.Position = UDim2.fromOffset(Ui.PAD, top)
+				top += PASS_ROW + Ui.GAP
+			end
+		end
+		passes.CanvasSize = UDim2.fromOffset(0, top)
+	end
+	layoutPasses()
 
 	-- Supplies: the stock row, then a card per supply crate.
 	local supplies = Ui.scroller(menu, "Supplies")
@@ -698,6 +733,7 @@ function ShopMenu.new(gui: ScreenGui): Menu
 				paintBuy(card.button, "Product", cosmetic.product, table.find(has, card.id) ~= nil)
 			end
 		end
+		layoutPasses()
 		for key, button in passButtons do
 			if key == STARTER then
 				paintBuy(button, "Product", key, starterOwned())
@@ -775,6 +811,8 @@ function ShopMenu.new(gui: ScreenGui): Menu
 		player:GetAttributeChangedSignal(Products.passAttr(key)):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal(StarterPackRules.ATTR.Bought):Connect(refresh)
+	player:GetAttributeChangedSignal(UnlockRules.ATTR.Unlocks):Connect(refresh)
+	player:GetAttributeChangedSignal(EmblemRules.OWNED_ATTR):Connect(refresh)
 	player:GetAttributeChangedSignal(StockRules.ATTR.Stock):Connect(refresh)
 	for _, attribute in { CosmeticRules.ATTR.Equipped, TitleRules.ATTR.Equipped } do
 		player:GetAttributeChangedSignal(attribute):Connect(refresh)

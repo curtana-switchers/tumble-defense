@@ -5,7 +5,10 @@
 -- in the lobby (`start(true)`) RequestBuyMap buys a map with Cogs (EmblemRules.mapPrice, AccountLevel.spendCogs);
 -- the match's ProgressService calls `earn` for every player in a won run and pays the new pieces' Cogs with the run's.
 -- Studio: ServerStorage.DebugMapProgress (player, map, cleared, solo) sets that map's entry (0, 0 clears it), and
--- ServerStorage.DebugMapsOwned (player, "id,id") sets the bought maps.
+-- ServerStorage.DebugMapsOwned (player, "id,id") sets the bought maps. The All Maps pack (PackRules) counts as owning
+-- every buyable map while Marketplace.ownsPass says so: `owned` and the mirror add them (never saved), so the leader's
+-- maps still open to the party.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -14,6 +17,9 @@ local AccountLevel = require(script.Parent.AccountLevel)
 local Analytics = require(script.Parent.Analytics)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
+local Marketplace = require(script.Parent.Marketplace)
+local PackRules = require(ReplicatedStorage.Shared.PackRules)
+local Products = require(ReplicatedStorage.Shared.Products)
 local Profiles = require(script.Parent.Profiles)
 local ProfileSchema = require(script.Parent.ProfileSchema)
 local RemoteService = require(script.Parent.RemoteService)
@@ -21,9 +27,14 @@ local Validate = require(ReplicatedStorage.Shared.Validate)
 
 local MapProgress = {}
 
+-- `player`'s owned maps: `data`'s bought ones plus every buyable map while they own All Maps (cleaned, a new list).
+local function ownedOf(player: Player, data: ProfileSchema.Data): { string }
+	return PackRules.withMaps(EmblemRules.cleanOwned(data.ownedMaps), Marketplace.ownsPass(player, PackRules.MAPS))
+end
+
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(EmblemRules.ATTR, EmblemRules.encode(EmblemRules.clean(data.maps)))
-	player:SetAttribute(EmblemRules.OWNED_ATTR, EmblemRules.encodeOwned(data.ownedMaps))
+	player:SetAttribute(EmblemRules.OWNED_ATTR, EmblemRules.encodeOwned(ownedOf(player, data)))
 end
 
 -- Whether `id` may be a map of a newer build: kept as saved, since after an update that adds a map, servers of the old
@@ -59,10 +70,11 @@ function MapProgress.of(player: Player): EmblemRules.Progress?
 	return data and EmblemRules.clean(data.maps)
 end
 
--- `player`'s bought maps (a copy, known maps only), or nil while their profile isn't loaded.
+-- `player`'s owned maps (bought, or every one with All Maps; a copy, known maps only), or nil while their profile isn't
+-- loaded.
 function MapProgress.owned(player: Player): { string }?
 	local data = Profiles.get(player)
-	return data and EmblemRules.cleanOwned(data.ownedMaps)
+	return data and ownedOf(player, data)
 end
 
 -- Records `player`'s clear of `map` on stage `stage`, `solo` when they played it alone, and returns the new emblem
@@ -88,8 +100,7 @@ function MapProgress.buy(player: Player, map: string): boolean
 	if not data then
 		return false
 	end
-	local owned = EmblemRules.cleanOwned(data.ownedMaps)
-	local price = EmblemRules.mapPrice(owned, map)
+	local price = EmblemRules.mapPrice(ownedOf(player, data), map)
 	if price <= 0 or data.cogs < price or not AccountLevel.spendCogs(player, price, `Map:{map}`) then
 		return false
 	end
@@ -106,6 +117,19 @@ function MapProgress.start(lobby: boolean?)
 		tidy(data)
 		mirror(player, data)
 	end)
+	-- All Maps bought, or its lookup landing after the profile: mirror again.
+	local function follow(player: Player)
+		player:GetAttributeChangedSignal(Products.passAttr(PackRules.MAPS)):Connect(function()
+			local data = Profiles.get(player)
+			if data then
+				mirror(player, data)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(follow)
+	for _, player in Players:GetPlayers() do
+		follow(player)
+	end
 	if lobby then
 		local ids = {}
 		for _, info in MapRules.campaign() do

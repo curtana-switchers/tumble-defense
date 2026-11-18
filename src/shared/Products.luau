@@ -125,6 +125,11 @@ DESCRIPTIONS.TitleRainbow =
 DESCRIPTIONS.TumblePass =
 	`The {Config.TUMBLE_PASS.name}'s paid track, for good: {Config.COSMETIC_THEMES[Config.TUMBLE_PASS.theme].name} skins for every weapon and trap, its Core, an emote, a title and Cogs. Every tier you've reached pays at once`
 
+-- The shortcut packs (PackRules): access, never a promise of updates (no counts, dates or "coming soon").
+DESCRIPTIONS.AllWeapons = "Every weapon in the game, and any added later, unlocked for good"
+DESCRIPTIONS.AllTraps = "Every trap in the game, and any added later, unlocked for good"
+DESCRIPTIONS.AllMaps = "Every map in the game, and any added later, open for good. Your party plays them with you"
+
 -- Whether `key` is a pass (Config.PASSES) or a product.
 function Products.kindOf(key: string): Kind
 	return if Config.PASSES[key] then "Pass" else "Product"

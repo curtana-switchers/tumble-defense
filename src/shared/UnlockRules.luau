@@ -80,6 +80,9 @@ local function lockedOf(weapons: boolean): { string }
 end
 local LOCKED_WEAPONS = lockedOf(true)
 local LOCKED_TRAPS = lockedOf(false)
+-- The locked weapons and the locked traps, each in LOCKED order (the shortcut packs' forms: PackRules).
+UnlockRules.LOCKED_WEAPONS = table.freeze(table.clone(LOCKED_WEAPONS))
+UnlockRules.LOCKED_TRAPS = table.freeze(table.clone(LOCKED_TRAPS))
 
 -- `list` shuffled by `rng` (a copy).
 local function shuffled(list: { string }, rng: Random): { string }

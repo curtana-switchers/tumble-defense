@@ -92,7 +92,7 @@ function RobuxUnlocks.start(ended: ((Player) -> boolean)?)
 	RemoteService.listen("RequestRobuxUnlock", { Validate.oneOf(UnlockRules.LOCKED) }, function(player, id)
 		local data = Profiles.get(player)
 		local key = UnlockRules.robuxProduct(id :: string)
-		if not data or not key or table.find(data.unlocks, id :: string) or busy(player) then
+		if not data or not key or table.find(Unlocks.of(player) or {}, id :: string) or busy(player) then
 			return
 		end
 		local ok = false
