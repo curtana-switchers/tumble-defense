@@ -8,16 +8,32 @@
 -- builders leave them at rest: strikers (poseStrike), the Iron Claw (poseClaw), the Swinging Log (poseSwing),
 -- head jaws (poseMouth), tower crossbows (poseAim) and the Thornwheel (spinner). Shots start at a part named "Muzzle" or "Mouth" when the
 -- model has one.
+-- Clockwork (M10, the defenders' default look; the Arrow Tower is the reference): the same chunky shapes and
+-- colours, plus brass trim (bands, `rivets`) and at least one cog that moves when it works. `cog` builds one from
+-- plain parts (builders never yield: no CSG) and, given a key, marks it to turn on its axle: `turnCog` sets its
+-- angle, `ratchet` clicks it forward a tooth per reload (0 -> 1, never back) with its pawl riding over a tooth.
+-- A cog under a turret is carried by the aim (AimRest) and a pinion meshed with it turns as it swings (poseAim's
+-- AimCog); poseAim's DrawCog clicks round with the reload. Build cogs outside `grow` at the grown scale, so they
+-- stay round. In low detail (Detail) cogs keep still; everything turned by the aim still turns.
 -- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide), except a Block's
 -- body: players stand on Barricades and Thorn Hedges (weapon rays skip the Defenses folder). Parts never share
 -- a face plane where they overlap (no z-fighting): nested parts sit a few hundredths of a stud inside or out.
+local RunService = game:GetService("RunService")
+
 local Skins = require(script.Parent.Skins)
 local Types = require(script.Parent.Types)
 
 local DefenseModel = {}
 
+-- Clockwork: a tooth's width as a share of the pitch between teeth, how far a tooth reaches inside the root circle,
+-- and how far a ratchet's pawl lifts riding over a tooth.
+local COG_TOOTH = 0.5
+local COG_ROOT_OVERLAP = 0.1
+local PAWL_LIFT = math.rad(16)
+
 local VERTICAL = CFrame.Angles(0, 0, math.pi / 2) -- turns a Cylinder's X axis along the body's Y
 local BRASS = Color3.fromRGB(230, 190, 70)
+local GEAR = Color3.fromRGB(170, 125, 45) -- clockwork cogs: darker than the brass trim, so they stand out
 local WOOD = Color3.fromRGB(140, 95, 55)
 local DARK_WOOD = Color3.fromRGB(90, 60, 40)
 local IRON = Color3.fromRGB(70, 70, 80)
@@ -166,6 +182,176 @@ local function stretches(part: Part, base: number, tip: number, at: CFrame, coil
 	part:SetAttribute("At", at)
 	if coil then
 		part:SetAttribute("Coil", coil)
+	end
+end
+
+-- Whether cogs turn here: on clients out of low detail (Detail, required late: the server builds rest poses only).
+local detail: typeof(require(script.Parent.Detail))? = nil
+local function cogsTurn(): boolean
+	if not RunService:IsClient() then
+		return false
+	end
+	detail = detail or require(script.Parent.Detail)
+	return not (detail :: typeof(require(script.Parent.Detail))).low()
+end
+
+-- A cog of `model` at `axle` (world space: its axle along +Y), `teeth` box teeth round pitch circle `radius`,
+-- `depth` deep, on a hub disc `thick` thick; tooth 0 points along the axle frame's -Z turned `phase` radians about
+-- +Y. The teeth are a hair thinner than the hub, so no faces meet. With `cap`, a hub cap that colour pokes out of
+-- both faces. Never call it inside `grow` (a stretched cog isn't round): build it at the grown scale. With `key`
+-- its parts turn on its axle (turnCog, ratchet; `top` is the body's top frame). Returns its parts.
+local function cog(
+	model: Model,
+	top: CFrame,
+	key: string?,
+	axle: CFrame,
+	teeth: number,
+	radius: number,
+	depth: number,
+	thick: number,
+	color: Color3,
+	phase: number,
+	cap: Color3?
+): { Part }
+	local root = radius - depth / 2
+	local parts = {
+		add(
+			model,
+			"Cog",
+			Vector3.new(thick, 2 * root, 2 * root),
+			color,
+			axle * VERTICAL,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		),
+	}
+	local width = 2 * math.pi * radius / teeth * COG_TOOTH
+	for k = 0, teeth - 1 do
+		table.insert(
+			parts,
+			add(
+				model,
+				"CogTooth",
+				Vector3.new(width, thick - 0.04, depth + COG_ROOT_OVERLAP),
+				color,
+				axle
+					* CFrame.Angles(0, phase + k * 2 * math.pi / teeth, 0)
+					* CFrame.new(0, 0, -(radius - COG_ROOT_OVERLAP / 2)),
+				Enum.Material.Metal
+			)
+		)
+	end
+	if cap then
+		table.insert(
+			parts,
+			add(
+				model,
+				"CogCap",
+				Vector3.new(thick + 0.1, 0.7 * root, 0.7 * root),
+				cap,
+				axle * VERTICAL,
+				Enum.Material.Metal,
+				Enum.PartType.Cylinder
+			)
+		)
+	end
+	if key then
+		local axleAt = top:ToObjectSpace(axle)
+		for _, part in parts do
+			part:SetAttribute("Cog", key)
+			part:SetAttribute("CogAxle", axleAt)
+			part:SetAttribute("CogRest", axle:ToObjectSpace(part.CFrame))
+		end
+	end
+	return parts
+end
+
+-- Brass rivets round a ring: `count` balls `size` across, `radius` out from `center` (world; the ring round its
+-- +Y), the first `phase` radians round from -Z. Balls stay round, so call it outside `grow` at the grown scale.
+local function rivets(model: Model, center: CFrame, radius: number, count: number, size: number, phase: number)
+	for k = 0, count - 1 do
+		add(
+			model,
+			"Rivet",
+			Vector3.one * size,
+			BRASS,
+			center * CFrame.Angles(0, phase + k * 2 * math.pi / count, 0) * CFrame.new(0, 0, -radius),
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+	end
+end
+
+-- Turns cog `key` of `model` to `angle` radians about its axle (counterclockwise seen from the axle's tip). Still in
+-- low detail and on the server.
+function DefenseModel.turnCog(model: Model, key: string, angle: number)
+	if not cogsTurn() then
+		return
+	end
+	local top = topOf(model)
+	if not top then
+		return
+	end
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute("Cog") == key then
+			local axle, rest = part:GetAttribute("CogAxle"), part:GetAttribute("CogRest")
+			if typeof(axle) == "CFrame" and typeof(rest) == "CFrame" then
+				part.CFrame = top * axle * CFrame.Angles(0, angle, 0) * rest
+			end
+		end
+	end
+end
+
+-- Makes cog `key` (built with `cog`) a ratchet that clicks `click` of its `teeth` teeth forward (clockwise seen
+-- from its axle's tip) per reload; `pawl` (optional) is its pawl, pivoting at `pivot` (world; about its +Y, the
+-- cog's axle way), which lifts over each tooth.
+local function makeRatchet(
+	model: Model,
+	top: CFrame,
+	key: string,
+	teeth: number,
+	click: number,
+	pawl: Part?,
+	pivot: CFrame?
+)
+	model:SetAttribute(`{key}Teeth`, teeth)
+	model:SetAttribute(`{key}Click`, click)
+	if pawl and pivot then
+		pawl:SetAttribute("Pawl", key)
+		pawl:SetAttribute("PawlPivot", top:ToObjectSpace(pivot))
+		pawl:SetAttribute("PawlRest", pivot:ToObjectSpace(pawl.CFrame))
+	end
+end
+
+-- Clicks ratchet cog `key` (makeRatchet) round as a reload runs from `share` 0 to 1: forward only, slow then
+-- snapping onto the next tooth, its pawl riding up the tooth and dropping. A share that falls (a shot) only starts
+-- the next reload.
+function DefenseModel.ratchet(model: Model, key: string, share: number)
+	if not cogsTurn() then
+		return
+	end
+	local teeth, click = model:GetAttribute(`{key}Teeth`), model:GetAttribute(`{key}Click`)
+	local top = topOf(model)
+	if typeof(teeth) ~= "number" or typeof(click) ~= "number" or not top then
+		return
+	end
+	local last, turned = model:GetAttribute(`{key}Share`), model:GetAttribute(`{key}Turned`)
+	local total = if typeof(turned) == "number" then turned else 0
+	if typeof(last) == "number" and share > last then
+		total += share ^ 3 - last ^ 3
+		model:SetAttribute(`{key}Turned`, total)
+	end
+	model:SetAttribute(`{key}Share`, share)
+	local teethTurned = total * click
+	DefenseModel.turnCog(model, key, -teethTurned * 2 * math.pi / teeth)
+	local lift = PAWL_LIFT * math.sin(math.pi * (teethTurned % 1))
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute("Pawl") == key then
+			local pivot, rest = part:GetAttribute("PawlPivot"), part:GetAttribute("PawlRest")
+			if typeof(pivot) == "CFrame" and typeof(rest) == "CFrame" then
+				part.CFrame = top * pivot * CFrame.Angles(0, lift, 0) * rest
+			end
+		end
 	end
 end
 
@@ -349,8 +535,10 @@ local function showLoaded(part: BasePart, loaded: boolean)
 end
 
 -- Turns a tower's crossbow to face `target` (or keeps its last facing when nil) and poses its string: `draw` 1 =
--- cocked with a bolt loaded, 0 = just shot. Returns its Muzzle's position.
-function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number): Vector3?
+-- cocked with a bolt loaded, 0 = just shot; `kick` pushes the bow (not its AimMount) back that many studs (recoil).
+-- Clockwork: its AimCog pinion turns with the turret, its DrawCog ratchet clicks round as it recocks. Returns its
+-- Muzzle's position.
+function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number, kick: number?): Vector3?
 	local top = topOf(model)
 	if not top then
 		return nil
@@ -363,7 +551,17 @@ function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number): Vec
 			model:SetAttribute("Yaw", yaw)
 		end
 	end
-	local turned = top * CFrame.Angles(0, if typeof(yaw) == "number" then yaw else 0, 0)
+	local angle = if typeof(yaw) == "number" then yaw else 0
+	local mount = top * CFrame.Angles(0, angle, 0)
+	local turned = mount * CFrame.new(0, 0, kick or 0)
+	local drive, ratio = model:GetAttribute("AimCog"), model:GetAttribute("AimCogRatio")
+	if typeof(drive) == "string" and typeof(ratio) == "number" then
+		DefenseModel.turnCog(model, drive, -angle * ratio)
+	end
+	local drawCog = model:GetAttribute("DrawCog")
+	if typeof(drawCog) == "string" then
+		DefenseModel.ratchet(model, drawCog, draw)
+	end
 	local latch = model:GetAttribute("Latch")
 	local tipL, tipR = model:GetAttribute("TipL"), model:GetAttribute("TipR")
 	local nock = if typeof(latch) == "Vector3"
@@ -377,7 +575,7 @@ function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number): Vec
 		end
 		local rest, tip = part:GetAttribute("AimRest"), part:GetAttribute("StringTip")
 		if typeof(rest) == "CFrame" then
-			part.CFrame = turned * rest
+			part.CFrame = (if part:GetAttribute("AimMount") then mount else turned) * rest
 		elseif typeof(tip) == "Vector3" and nock then
 			local length = math.max(0.05, (nock - tip).Magnitude)
 			part.Size = Vector3.new(part.Size.X, part.Size.Y, length)
@@ -1870,8 +2068,17 @@ local function buildTurretBow(model: Model, color: Color3, top: CFrame, scale: n
 	model:SetAttribute("Latch", at(0, 0.15, 0.1).Position)
 end
 
--- A round stone turret with a brass band, arrow slits, merlons and a plank floor, a crossbow on a post on top
--- (buildTurretBow) and a pennant.
+-- Arrow Tower clockwork, at the grown scale: the brass turntable under the crossbow (turns with the aim) and the
+-- dark brass pinion meshed with it (AimCog), each one's teeth, the turntable's pitch radius and their tooth depth and
+-- thickness; the ratchet cog on the tower's front (DrawCog) with its teeth, teeth clicked per reload, pitch
+-- radius, depth and thickness.
+local TOWER_TURNTABLE = { teeth = 10, pinion = 5, radius = 1.3, depth = 0.35, thick = 0.3, pinionThick = 0.24 }
+local TOWER_RATCHET = { teeth = 8, click = 1, radius = 0.75, depth = 0.3, thick = 0.25 }
+local TOWER_TOP_BAND = -0.58 -- the top band's middle under the face, in 1x1 units
+
+-- A round stone turret with two riveted brass bands, arrow slits, merlons and a plank floor, a crossbow on a post
+-- and a toothed brass turntable on top (buildTurretBow), a pinion that turns as it swings, a ratchet cog on
+-- its front that clicks round as it recocks, and a pennant.
 local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local h = size.Y
 	local stone = STONE:Lerp(stats.color, 0.1)
@@ -1884,15 +2091,18 @@ local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFr
 		Enum.Material.Slate,
 		Enum.PartType.Cylinder
 	)
-	add(
-		model,
-		"Band",
-		Vector3.new(0.2, 3.3, 3.3),
-		BRASS,
-		top * CFrame.new(0, -h + 0.4, 0) * VERTICAL,
-		Enum.Material.Metal,
-		Enum.PartType.Cylinder
-	)
+	local bands = { -h + 0.4, TOWER_TOP_BAND }
+	for _, y in bands do
+		add(
+			model,
+			"Band",
+			Vector3.new(0.2, 3.3, 3.3),
+			BRASS,
+			top * CFrame.new(0, y, 0) * VERTICAL,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
 	add(
 		model,
 		"Floor",
@@ -1904,7 +2114,7 @@ local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFr
 	)
 	for k = 0, 3 do
 		local turn = top * CFrame.Angles(0, k * math.pi / 2 + math.pi / 4, 0)
-		add(model, "Slit", Vector3.new(0.25, 0.6, 0.12), Color3.fromRGB(30, 28, 26), turn * CFrame.new(0, -0.85, -1.56))
+		add(model, "Slit", Vector3.new(0.25, 0.6, 0.12), Color3.fromRGB(30, 28, 26), turn * CFrame.new(0, -1, -1.56))
 		add(
 			model,
 			"Merlon",
@@ -1914,7 +2124,10 @@ local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFr
 			Enum.Material.Slate
 		)
 	end
-	add(model, "Post", Vector3.new(0.3, 0.6, 0.3), DARK_WOOD, top * CFrame.new(0, -0.05, 0), Enum.Material.Wood)
+	local post =
+		add(model, "Post", Vector3.new(0.3, 0.6, 0.3), DARK_WOOD, top * CFrame.new(0, -0.05, 0), Enum.Material.Wood)
+	post:SetAttribute("AimRest", top:ToObjectSpace(post.CFrame))
+	post:SetAttribute("AimMount", true)
 	add(model, "Pole", Vector3.new(0.12, 1.8, 0.12), DARK_WOOD, top * CFrame.new(0.95, 0.5, 0.95), Enum.Material.Wood)
 	add(
 		model,
@@ -1924,16 +2137,107 @@ local function buildArrowTower(model: Model, stats: Types.DefenseStats, top: CFr
 		top * CFrame.new(0.95, 1.1, 0.48),
 		Enum.Material.Fabric
 	)
-	-- Its aim attributes are in the body's frame: built at its grown scale, outside `grow`.
+	-- Its aim attributes are in the body's frame and its cogs must stay round: built at its grown scale, outside
+	-- `grow`.
 	local grown = grow
 	grow = nil
-	buildTurretBow(
+	local gx, gy = if grown then grown.scale.X else 1, if grown then grown.scale.Y else 1
+	buildTurretBow(model, stats.color, top, 0.8 * gx, 0.3 * gy)
+	-- The turntable sits a little into the plank floor, a gap toward the pinion (back left, between merlons).
+	local floorTop = (-0.36 + 0.05) * gy
+	local tt = TOWER_TURNTABLE
+	local toward = 3 * math.pi / 4
+	local turntable = cog(
 		model,
-		stats.color,
 		top,
-		0.8 * (if grown then grown.scale.X else 1),
-		0.3 * (if grown then grown.scale.Y else 1)
+		nil,
+		top * CFrame.new(0, floorTop + tt.thick / 2 - 0.03, 0),
+		tt.teeth,
+		tt.radius,
+		tt.depth,
+		tt.thick,
+		GEAR,
+		toward + math.pi / tt.teeth
 	)
+	for _, part in turntable do
+		part:SetAttribute("AimRest", top:ToObjectSpace(part.CFrame))
+		part:SetAttribute("AimMount", true)
+	end
+	local pinionRadius = tt.radius * tt.pinion / tt.teeth
+	cog(
+		model,
+		top,
+		"Drive",
+		top
+			* CFrame.Angles(0, toward, 0)
+			* CFrame.new(0, floorTop + tt.pinionThick / 2 - 0.05, -(tt.radius + pinionRadius)),
+		tt.pinion,
+		pinionRadius,
+		tt.depth,
+		tt.pinionThick,
+		darken(GEAR, 0.3),
+		math.pi,
+		IRON
+	)
+	model:SetAttribute("AimCog", "Drive")
+	model:SetAttribute("AimCogRatio", tt.teeth / tt.pinion)
+	-- Rivets round both bands, clear of the ratchet on the front.
+	local bandRadius = 1.65 * gx
+	for _, y in bands do
+		rivets(model, top * CFrame.new(0, y * gy, 0), bandRadius - 0.04, 6, 0.26, math.pi / 6)
+	end
+	-- The ratchet stands off the front between the bands (over both), a gap up top where its pawl rests; the pawl
+	-- hangs from a pin on its left (seen from the front), so the teeth pass under it left to right.
+	local rt = TOWER_RATCHET
+	local ratchetY = (bands[1] + bands[2]) / 2 * gy
+	local ratchetZ = -(bandRadius + 0.02 + rt.thick / 2)
+	local outward = CFrame.Angles(-math.pi / 2, 0, 0) -- its axle out of the front (-Z)
+	cog(
+		model,
+		top,
+		"Reload",
+		top * CFrame.new(0, ratchetY, ratchetZ) * outward,
+		rt.teeth,
+		rt.radius,
+		rt.depth,
+		rt.thick,
+		GEAR,
+		math.pi / rt.teeth,
+		IRON
+	)
+	local wall = -1.6 * gx + 0.1
+	add(
+		model,
+		"Axle",
+		Vector3.new(wall - ratchetZ, 0.3, 0.3),
+		IRON,
+		top * CFrame.new(0, ratchetY, (wall + ratchetZ) / 2) * CFrame.Angles(0, math.pi / 2, 0),
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	local pivotAt = Vector3.new(rt.radius, ratchetY + rt.radius + 0.2, ratchetZ)
+	local tipAt = Vector3.new(0, ratchetY + rt.radius - 0.03, ratchetZ)
+	local pinFront = ratchetZ - 0.14
+	add(
+		model,
+		"PawlPin",
+		Vector3.new(wall - pinFront, 0.2, 0.2),
+		BRASS,
+		top * CFrame.new(pivotAt.X, pivotAt.Y, (wall + pinFront) / 2) * CFrame.Angles(0, math.pi / 2, 0),
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	local pawlLength = (tipAt - pivotAt).Magnitude + 0.08
+	local pawl = add(
+		model,
+		"Pawl",
+		Vector3.new(0.16, 0.2, pawlLength),
+		darken(GEAR, 0.3),
+		top * CFrame.lookAt((pivotAt + tipAt) / 2, tipAt, Vector3.new(0, 0, -1)),
+		Enum.Material.Metal
+	)
+	makeRatchet(model, top, "Reload", rt.teeth, rt.click, pawl, top * CFrame.new(pivotAt) * outward)
+	model:SetAttribute("DrawCog", "Reload")
 	grow = grown
 end
 

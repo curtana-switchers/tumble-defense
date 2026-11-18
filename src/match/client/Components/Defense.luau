@@ -8,7 +8,7 @@
 -- now and then, brightly on a strike). Bolt: a
 -- zigzag from its Muzzle to the Target and on along its Chain (Lightning Spire). Flare: puffs burst up across its
 -- zone (Tar Pit, Hot Coals). Spray: the head's jaw drops open and puffs stream out of its Mouth, spreading across
--- the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: the crossbow turns to its Target and arrows fly
+-- the zone (Dragon Head, Rust Gargoyle, Frost Gargoyle). Arrow: the crossbow swings to its Target and arrows fly
 -- from its Muzzle to the Target and the end of each Chain line, then the string recocks (Arrow Tower's volley,
 -- Ballista). Swing: the log, resting swung back against its facing, swings through the zone and back (Swinging
 -- Log). Claw: the Arm shoots out across the zone with its jaws open, they snap shut, and it yanks back and opens
@@ -81,6 +81,7 @@ local ARROW_LENGTH = 0.8 -- studs per footprint cell
 local ARROW_WIDTH = 0.2
 local SWING_BACK_TIME = 0.9
 local RECOCK_TIME = 0.5
+local AIM_KICK = 0.35 -- studs a tower's crossbow recoils
 local MOUTH_SHUT_TIME = 0.3
 local CLAW_SHUT_TIME = 0.06
 local CLAW_OPEN_TIME = 0.25
@@ -483,16 +484,27 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
-	-- The crossbow turns to the first of `targets` and an arrow flies from its Muzzle to each, landing as the
-	-- windup ends; the string snaps forward and recocks.
+	-- The crossbow swings to the first of `targets` over the flight (its turntable and pinion with it) and an arrow
+	-- flies from where its Muzzle ends up to each, landing as the windup ends; the string snaps forward, the bow
+	-- kicks back, and it eases forward as it recocks (its ratchet clicking round).
 	local function arrows(targets: { Vector3 })
 		local from = muzzle()
 		local turret = defenseModel
 		if turret then
-			from = DefenseModel.poseAim(turret, targets[1], 0) or from
+			local yaw = turret:GetAttribute("Yaw")
+			local was = if typeof(yaw) == "number" then yaw else 0
+			from = DefenseModel.poseAim(turret, targets[1], 0, AIM_KICK) or from
+			local goal = turret:GetAttribute("Yaw")
+			if typeof(goal) == "number" then
+				local turn = (goal - was + math.pi) % (2 * math.pi) - math.pi
+				animate(flight, function(alpha)
+					turret:SetAttribute("Yaw", was + turn * (1 - (1 - alpha) ^ 2))
+					DefenseModel.poseAim(turret, nil, 0, AIM_KICK)
+				end, function() end)
+			end
 			MatchClock.delay(flight, function()
 				animate(RECOCK_TIME, function(alpha)
-					DefenseModel.poseAim(turret, nil, alpha)
+					DefenseModel.poseAim(turret, nil, alpha, AIM_KICK * (1 - alpha) ^ 2)
 				end, function() end)
 			end)
 		end
