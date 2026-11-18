@@ -10,7 +10,8 @@
 -- wave's combat ends, or the next one's in a build phase; Greater ones for the run), a Repair Kit repairs their
 -- (or the team's) defenses for nothing (DefenseService.repairAll), the Barricade Bundle makes their next Barricades free
 -- (DefenseService.giveFreeBarricades), Auto Repair turns `autoRepair` on for the run (repairing at once, then as each
--- build phase starts, `newRound`; coins still paid). At a stall (not in the tutorial) a player takes goods from their
+-- build phase starts, `newRound`; coins still paid), a helper good (Speed Boots, Regen Tonic, Overclock) gives its
+-- Robux helper's effect (`helpers`, set by OfferService). At a stall (not in the tutorial) a player takes goods from their
 -- saved stock into a free tray slot (RequestWithdrawStock, StockRules.withdrawProblem; Common.Stock), marked as
 -- stocked, or puts one back (RequestDepositStock); a stocked good leaves the stock only when it's used, so one unused
 -- at the run's end stays stocked. Stock bought with Cogs or crates sells at a stall too (Stock.allow), and goes
@@ -251,6 +252,17 @@ function ShopService.restock(player: Player)
 	end
 end
 
+-- How a helper good (Config.GOODS `helper`) is used: `blocked` says it is on already for the player (or as strong
+-- from gear), `grant` gives the Robux helper's effect. Set by OfferService, which owns the helpers.
+export type HelperHooks = {
+	blocked: (player: Player, key: string) -> boolean,
+	grant: (player: Player, key: string) -> (),
+}
+local helperHooks: HelperHooks? = nil
+function ShopService.helpers(hooks: HelperHooks)
+	helperHooks = hooks
+end
+
 -- Turns `player`'s Auto Repair on for the run and repairs their defenses now (coins still paid). False when it was
 -- on already or they have no shop.
 function ShopService.enableAutoRepair(player: Player): boolean
@@ -409,10 +421,13 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 			withdraw(player, id :: string)
 		end
 	end)
-	-- Stock bought mid-run goes straight into the tray while there's room (user 2026-11-15).
+	-- Stock bought mid-run goes straight into the tray while there's room (user 2026-11-15); Second Chance stays in
+	-- the stock for the defeat screen.
 	Stock.onBought(function(player, goods)
 		for _, id in goods do
-			if not withdraw(player, id) then
+			if Config.GOODS[id].secondChance then
+				continue
+			elseif not withdraw(player, id) then
 				return
 			end
 		end
@@ -523,8 +538,18 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		local repairable = if stats.repair then (DefenseService.repairAllCost(player, team)) else 0
 		local buff = stats.buff
 		local strongest = if buff then BuffService.strongest(player, buff.kind, ModifierRules.groupOf(good)) else 0
+		local helper = stats.helper
+		local helperOn = helper ~= nil and (helperHooks == nil or helperHooks.blocked(player, helper))
 		if
-			ShopRules.useProblem(good, humanoid.Health, humanoid.MaxHealth, repairable, strongest, shop.autoRepair)
+			ShopRules.useProblem(
+				good,
+				humanoid.Health,
+				humanoid.MaxHealth,
+				repairable,
+				strongest,
+				shop.autoRepair,
+				helperOn
+			)
 			-- A stocked good leaves the saved stock now.
 			or (shop.stocked[slot :: number] and not Stock.consume(player, good))
 		then
@@ -534,6 +559,9 @@ function ShopService.start(canShop: (player: Player) -> boolean, stalls: { Vecto
 		publish(player, shop)
 		if stats.autoRepair then
 			ShopService.enableAutoRepair(player)
+		end
+		if helper and helperHooks then
+			helperHooks.grant(player, helper)
 		end
 		if stats.heal then
 			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + stats.heal)

@@ -18,7 +18,8 @@
 -- DefenseService.modifyAll), which only ticks in combat (`onPhase`); the timer and its buyer are on the match
 -- state folder (OfferRules.ATTR) for clients; RegenTonic a Regen buff (Config.REGEN_TONIC.regen) for the run;
 -- AutoRepair turns the buyer's Auto Repair on for the run, fixing their defenses at once too, coins still paid
--- (ShopService.enableAutoRepair).
+-- (ShopService.enableAutoRepair). The same Speed Boots, Regen Tonic and Overclock come free from the saved stock,
+-- used from the tray (ShopService.helpers: `blocked`, `grant`).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -195,6 +196,28 @@ local function onHurt(player: Player, hp: number, maxHp: number)
 	end
 end
 
+-- Whether helper `key` is on for `player` already, or as strong from their gear (no second one is used or sold).
+local function blocked(player: Player, key: string): boolean
+	return OfferRules.helperProblem(key, player:GetAttributes(), ShopRules.ATTR.AutoRepair) ~= nil
+		or (key == "SpeedBoots" and BuffService.strongest(player, "Speed", "Gear") >= Config.SPEED_BOOTS)
+		or (key == "RegenTonic" and BuffService.strongest(player, "Regen", "Gear") >= Config.REGEN_TONIC.regen)
+end
+
+-- Gives `player` helper `key`'s effect (Speed Boots, Regen Tonic, Overclock), bought or from the stock.
+local function grant(player: Player, key: string)
+	if key == "SpeedBoots" then
+		BuffService.add(player, BOOTS_SOURCE, "Speed", Config.SPEED_BOOTS)
+		player:SetAttribute(OfferRules.ATTR.SpeedBoots, true)
+	elseif key == "RegenTonic" then
+		BuffService.add(player, TONIC_SOURCE, "Regen", Config.REGEN_TONIC.regen)
+		player:SetAttribute(OfferRules.ATTR.RegenTonic, true)
+	elseif key == "Overclock" then
+		OfferRules.extendOverclock(overclock, Config.OVERCLOCK.seconds, workspace:GetServerTimeNow())
+		state:SetAttribute(OfferRules.ATTR.OverclockBy, player.DisplayName)
+		refreshOverclock()
+	end
+end
+
 -- Back in the match (rejoining) with Speed Boots bought before; their buff comes back
 -- through BuffService. So does a Regen Tonic's (call after it): its attribute follows the buff, so the shop's
 -- Robux tab shows it on rather than a Buy the server refuses.
@@ -232,10 +255,8 @@ function OfferService.start(context: Match, stateFolder: Folder)
 			-- A prompt for it already open, or bought and its receipt on its way: no second charge.
 			or Marketplace.pending(key, player)
 			or Marketplace.awaitingReceipt(key, player)
-			or OfferRules.helperProblem(key, player:GetAttributes(), ShopRules.ATTR.AutoRepair)
-			-- Already that fast or healing that well from a helper (a rejoin's restored buff, say).
-			or (key == "SpeedBoots" and BuffService.strongest(player, "Speed", "Gear") >= Config.SPEED_BOOTS)
-			or (key == "RegenTonic" and BuffService.strongest(player, "Regen", "Gear") >= Config.REGEN_TONIC.regen)
+			-- On already, or that fast or healing that well from gear (a rejoin's restored buff, say).
+			or blocked(player, key)
 		then
 			return
 		end
@@ -265,8 +286,7 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		if not inMatch(player) then
 			return false
 		end
-		BuffService.add(player, BOOTS_SOURCE, "Speed", Config.SPEED_BOOTS)
-		player:SetAttribute(OfferRules.ATTR.SpeedBoots, true)
+		grant(player, "SpeedBoots")
 		return true
 	end)
 
@@ -274,8 +294,7 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		if not inMatch(player) then
 			return false
 		end
-		BuffService.add(player, TONIC_SOURCE, "Regen", Config.REGEN_TONIC.regen)
-		player:SetAttribute(OfferRules.ATTR.RegenTonic, true)
+		grant(player, "RegenTonic")
 		return true
 	end)
 
@@ -291,11 +310,11 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		if not inMatch(player) then
 			return false
 		end
-		OfferRules.extendOverclock(overclock, Config.OVERCLOCK.seconds, workspace:GetServerTimeNow())
-		state:SetAttribute(OfferRules.ATTR.OverclockBy, player.DisplayName)
-		refreshOverclock()
+		grant(player, "Overclock")
 		return true
 	end)
+
+	ShopService.helpers({ blocked = blocked, grant = grant })
 end
 
 return OfferService

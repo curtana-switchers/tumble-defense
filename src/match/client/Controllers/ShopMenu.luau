@@ -1006,7 +1006,10 @@ function ShopMenu.start()
 				deny(`Not enough Cogs · need {price}`)
 			else
 				buyStock:FireServer(id)
-				flyToTray(from, id)
+				-- Second Chance stays in the stock for the defeat screen.
+				if not good.secondChance then
+					flyToTray(from, id)
+				end
 				Sounds.play("ShopBuy")
 			end
 		end
@@ -1031,13 +1034,15 @@ function ShopMenu.start()
 			end
 		end
 		asking = true
+		-- Second Chance only buys here: it never goes in the tray.
+		local trayable = left > 0 and not good.secondChance
 		ConfirmBox.ask({
 			icon = good.icon :: Icons.Kind,
 			title = good.displayName,
 			text = `{good.text}. In your stock: {left}`,
-			action = if left > 0 then "To tray" else `{price} Cogs`,
-			onConfirm = if left > 0 then take else buy,
-			alt = if left > 0 then { text = `Buy · {price} Cogs`, color = COLOR.Brass, onPick = buy } else nil,
+			action = if trayable then "To tray" else `{price} Cogs`,
+			onConfirm = if trayable then take else buy,
+			alt = if trayable then { text = `Buy · {price} Cogs`, color = COLOR.Brass, onPick = buy } else nil,
 			onCancel = function()
 				asking = false
 			end,

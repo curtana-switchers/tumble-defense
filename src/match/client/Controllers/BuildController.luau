@@ -80,6 +80,7 @@ local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
 local ModifierRules = require(ReplicatedStorage.Shared.ModifierRules)
+local OfferRules = require(ReplicatedStorage.Shared.OfferRules)
 local TestRules = require(ReplicatedStorage.Shared.TestRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
@@ -737,10 +738,12 @@ function BuildController.start()
 			humanoid.MaxHealth,
 			repairable,
 			strongest,
-			player:GetAttribute(ShopRules.ATTR.AutoRepair) == true
+			player:GetAttribute(ShopRules.ATTR.AutoRepair) == true,
+			stats.helper ~= nil
+				and OfferRules.helperProblem(stats.helper, player:GetAttributes(), ShopRules.ATTR.AutoRepair) ~= nil
 		)
 		if problem == "AlreadyOn" then
-			Ui.toast("Auto Repair is already on this run")
+			Ui.toast(`{stats.displayName} is already on this run`)
 			Sounds.play("PlaceDenied")
 		elseif problem == "FullHp" then
 			Ui.toast("You're at full HP")

@@ -530,6 +530,8 @@ export type Good = {
 	cogs: number?,
 	stockOnly: boolean?,
 	autoRepair: boolean?,
+	helper: string?,
+	secondChance: boolean?,
 }
 
 -- Which way a defense's hit launches enemies: along its arrow, straight out of its surface, away from its

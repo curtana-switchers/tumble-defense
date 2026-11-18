@@ -5,7 +5,8 @@
 -- The first time the Core falls, the wave is cleared and the team gets the defeat buy-in offer instead (phase
 -- BuyIn, MatchRules.buyInEndsAt): one Config.PRODUCTS.BuyIn purchase (Marketplace) puts the Core back to its HP
 -- at the wave's start (and the checkpoint gates, CheckpointService) and retries the wave after a fresh build
--- phase; the offer running out loses. Each checkpoint gate standing at a wave's clear pays Config.CHECKPOINT.holdCoins.
+-- phase; so does a Second Chance from a player's stock or bought with Cogs there (RequestSecondChance); the offer
+-- running out loses. Each checkpoint gate standing at a wave's clear pays Config.CHECKPOINT.holdCoins.
 -- Each won round but the last opens the Perk phase: every player picks a perk card (PerkService) before the
 -- next build phase, which starts Config.PERK_LOCK_TIME after all have picked (MatchRules.perkLockEndsAt). In a
 -- party the rest have Config.PERK_PICK_TIME after the first pick (MatchRules.perkEndsAt; a perk product's purchase
@@ -45,7 +46,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local AccountLevel = require(ServerScriptService.Common.AccountLevel)
 local Analytics = require(ServerScriptService.Common.Analytics)
+local Stock = require(ServerScriptService.Common.Stock)
+local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
 local AuraService = require(script.Parent.AuraService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
@@ -1213,6 +1217,16 @@ function MatchService.start(setup: Types.MatchSetup)
 			end
 		end)
 		debugEnd.Parent = game:GetService("ServerStorage")
+		-- Studio: ServerStorage.DebugCoreHit (damage) hits the Core in combat as an enemy reaching it would (the
+		-- defeat buy-in's test).
+		local debugCore = Instance.new("BindableEvent")
+		debugCore.Name = "DebugCoreHit"
+		debugCore.Event:Connect(function(damage: unknown)
+			if type(damage) == "number" and damage > 0 then
+				onReachedCore(damage)
+			end
+		end)
+		debugCore.Parent = game:GetService("ServerStorage")
 	end
 	local function canBuild(player: Player): boolean
 		return buildTime() and table.find(match.players, player) ~= nil
@@ -1570,6 +1584,23 @@ function MatchService.start(setup: Types.MatchSetup)
 		refreshCounts()
 	end)
 	Marketplace.onPurchase("BuyIn", buyIn)
+	-- The free path (user 2026-11-17): a Second Chance from the player's stock, or bought with its Cogs and used at once.
+	RemoteService.listen("RequestSecondChance", {}, function(player)
+		-- Not while someone's Robux prompt for it is open: one buyer at a time.
+		if match.phase ~= "BuyIn" or not table.find(match.players, player) or Marketplace.pending("BuyIn") then
+			return
+		end
+		local from = if Stock.consume(player, "SecondChance")
+			then "Stock"
+			elseif
+				AccountLevel.spendCogs(player, StockRules.cogPrice("SecondChance") :: number, "Stock:SecondChance")
+			then "Cogs"
+			else nil
+		if from then
+			Analytics.event(player, "SecondChanceUsed", match.wave, { from })
+			buyIn(player)
+		end
+	end)
 
 	-- The Studio sandbox's Dummies tab (SandboxMenu).
 	local ids = RangeRules.spawnIds()

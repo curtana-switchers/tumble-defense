@@ -277,19 +277,21 @@ end
 -- of its kind in its group (ModifierRules.strongest and groupOf: round-long or Enduring; neutral for none), or nil
 -- when it can. One round-long and one Enduring potion of a kind stack, with other buffs too; a potion isn't drunk
 -- while one of its own group at least as strong is active (itself included). Auto Repair isn't used while
--- `autoRepairOn`.
+-- `autoRepairOn`, nor a helper good (Speed Boots, Regen Tonic) while `helperOn` (on already this run). Second Chance
+-- is never used from the tray.
 function ShopRules.useProblem(
 	good: string?,
 	hp: number,
 	maxHp: number,
 	repairable: number,
 	strongest: number,
-	autoRepairOn: boolean?
+	autoRepairOn: boolean?,
+	helperOn: boolean?
 ): UseProblem?
 	local stats = if good then Config.GOODS[good] else nil
-	if not stats or stats.kind == "Patch" then
+	if not stats or stats.kind == "Patch" or stats.secondChance then
 		return "Empty" :: UseProblem
-	elseif stats.autoRepair and autoRepairOn then
+	elseif (stats.autoRepair and autoRepairOn) or (stats.helper and helperOn) then
 		return "AlreadyOn" :: UseProblem
 	elseif stats.heal and hp >= maxHp then
 		return "FullHp" :: UseProblem

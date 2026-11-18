@@ -50,14 +50,34 @@ DailyBoxRules.KINDS = table.freeze({
 	Cogs = { name = "Cogs", icon = "Cog" },
 } :: { [RewardKind]: { name: string, icon: string } })
 
--- The kits a roll may give, in stock order (Auto Repair among them).
+-- The kits a roll may give, in stock order (Auto Repair and the helpers among them), each by its BOX.kits weight.
 local kits: { string } = {}
+local kitWeight = 0
 for _, id in StockRules.STOCKABLE do
 	if Config.GOODS[id].kind == "Kit" then
 		table.insert(kits, id)
+		kitWeight += BOX.kits[id] or 0
 	end
 end
 DailyBoxRules.KITS = table.freeze(kits)
+
+-- The chance a Kit roll gives kit `id` (0 to 1).
+function DailyBoxRules.kitChance(id: string): number
+	return if table.find(kits, id) then (BOX.kits[id] or 0) / kitWeight else 0
+end
+
+-- A kit picked by weight with `random`.
+local function pickKit(random: Random): string
+	local pick = random:NextNumber() * kitWeight
+	for _, id in kits do
+		local weight = BOX.kits[id] or 0
+		if pick < weight then
+			return id
+		end
+		pick -= weight
+	end
+	return kits[#kits]
+end
 
 local function count(value: unknown): number
 	return if type(value) == "number"
@@ -160,7 +180,7 @@ function DailyBoxRules.roll(pieces: Pieces, random: Random): Reward
 		local pool = if #enduring > 0 and random:NextNumber() < BOX.enduring then enduring else PlaytimeRules.POTIONS
 		return { kind = kind, good = pool[random:NextInteger(1, #pool)] }
 	elseif kind == "Kit" then
-		return { kind = kind, good = kits[random:NextInteger(1, #kits)] }
+		return { kind = kind, good = pickKit(random) }
 	elseif kind == "XpBoost" then
 		return { kind = kind, seconds = BOX.xpBoost }
 	elseif kind == "Piece" then
@@ -299,6 +319,9 @@ end
 -- Asserts the config is usable: kits to roll, the set's cosmetics boxed and unique, rolls weighted.
 do
 	assert(#kits > 0, "DailyBoxRules: no kits to roll")
+	for _, id in kits do
+		assert((BOX.kits[id] or 0) > 0, `DailyBoxRules: kit {id} has no box weight (Config.DAILY_BOX.kits)`)
+	end
 	local seen = {}
 	for _, id in BOX.set do
 		assert(DailyBoxRules.need(id) > 0, `DailyBoxRules: {id} has no box pieces`)

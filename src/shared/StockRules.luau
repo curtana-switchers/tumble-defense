@@ -10,7 +10,7 @@ local Config = require(script.Parent.Config)
 
 export type Stock = { [string]: number }
 export type BuyProblem = "NotStockable" | "TooPoor"
-export type WithdrawProblem = "NotStockable" | "NoneLeft" | "TrayFull"
+export type WithdrawProblem = "NotStockable" | "DefeatOnly" | "NoneLeft" | "TrayFull"
 
 local StockRules = {}
 
@@ -136,7 +136,7 @@ function StockRules.buyProblem(id: string, cogs: number): BuyProblem?
 end
 
 -- Why one of good `id` can't be taken from `stock` into `tray` (slot -> good; `taken`: its stocked slots), or nil
--- when it can.
+-- when it can. Second Chance never goes in the tray: the defeat screen uses it straight from the stock.
 function StockRules.withdrawProblem(
 	id: string,
 	stock: Stock,
@@ -145,6 +145,8 @@ function StockRules.withdrawProblem(
 ): WithdrawProblem?
 	if not table.find(stockable, id) then
 		return "NotStockable" :: WithdrawProblem
+	elseif Config.GOODS[id].secondChance then
+		return "DefeatOnly" :: WithdrawProblem
 	elseif StockRules.left(stock, id, taken) <= 0 then
 		return "NoneLeft" :: WithdrawProblem
 	end

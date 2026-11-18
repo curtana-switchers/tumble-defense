@@ -15,7 +15,8 @@
 -- snapshot) and two buttons: its Cog price (a confirm, then RequestKeepIt) and its Robux unlock (RobuxUnlock); its X
 -- or keeping the form closes it.
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
--- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
+-- or decline ([N]); a player with a Second Chance in stock or its Cogs gets that first ([Y], RequestSecondChance;
+-- Robux moves to [R]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
 -- The score shares its line with the run's kind (Casual or Competitive, MatchRules.ATTR.RunKind; hold its icon for why).
 -- When the result shows, its score tallies up with ticks, then the rewards' XP and Cogs, then their bars fill
 -- (RewardsView, UiJuice.tally). Phone-first: the result and highlights on the left, the XP on the right, the countdown and Stats along the bottom.
@@ -28,6 +29,9 @@ local AccountRules = require(ReplicatedStorage.Shared.AccountRules)
 local BoostRules = require(ReplicatedStorage.Shared.BoostRules)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local StockRules = require(ReplicatedStorage.Shared.StockRules)
 local EmblemRules = require(ReplicatedStorage.Shared.EmblemRules)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local FormTile = require(ReplicatedStorage.Shared.FormTile)
@@ -71,6 +75,11 @@ local OFFER_Y = SCORE_Y + 2
 local OFFER_BUTTONS_Y = OFFER_Y + 30
 local BUY_WIDTH = 330
 local DECLINE_WIDTH = 170
+-- With the free path shown (a stocked Second Chance, or the Cogs for one) the row is free, Robux, Decline.
+local FREE_WIDTH = 250
+local ROBUX_WIDTH = 230
+local DECLINE_SMALL_WIDTH = 150
+local ROBUX_KEY = Enum.KeyCode.R
 local STATS_WIDTH = 180
 -- The Keep It pop-up: its width, the form's tile, the stats row, and its Cog and Robux buttons.
 local KEEP_WIDTH = 420
@@ -290,11 +299,33 @@ function EndScreen.start()
 	-- Held or hovered, it says what Second Chance does (IconTips).
 	buyButton:SetAttribute("Product", "BuyIn")
 	local declineButton = Ui.button(panel, "Decline")
-	local buttonsX = (WIDTH - BUY_WIDTH - DECLINE_WIDTH - Ui.GAP) / 2
-	buyButton.Position = UDim2.fromOffset(buttonsX, OFFER_BUTTONS_Y)
-	buyButton.Size = UDim2.fromOffset(BUY_WIDTH, Ui.TOUCH)
-	declineButton.Position = UDim2.fromOffset(buttonsX + BUY_WIDTH + Ui.GAP, OFFER_BUTTONS_Y)
-	declineButton.Size = UDim2.fromOffset(DECLINE_WIDTH, Ui.TOUCH)
+	-- The free path (user 2026-11-17): a stocked Second Chance, or one bought with Cogs and used at once.
+	local freeButton = Ui.button(panel, "Free")
+	-- Coloured as Keep It's Cog button.
+	Ui.paint(freeButton, COLOR.Good)
+	freeButton.Size = UDim2.fromOffset(FREE_WIDTH, Ui.TOUCH)
+	-- Lays the offer's buttons out in a centred row: with the free path first, or Robux and Decline alone.
+	local function placeOfferButtons(free: boolean)
+		local row: { { button: TextButton, width: number } } = if free
+			then {
+				{ button = freeButton, width = FREE_WIDTH },
+				{ button = buyButton, width = ROBUX_WIDTH },
+				{ button = declineButton, width = DECLINE_SMALL_WIDTH },
+			}
+			else { { button = buyButton, width = BUY_WIDTH }, { button = declineButton, width = DECLINE_WIDTH } }
+		local total = (#row - 1) * Ui.GAP
+		for _, entry in row do
+			total += entry.width
+		end
+		local x = (WIDTH - total) / 2
+		for _, entry in row do
+			entry.button.Position = UDim2.fromOffset(x, OFFER_BUTTONS_Y)
+			entry.button.Size = UDim2.fromOffset(entry.width, Ui.TOUCH)
+			x += entry.width + Ui.GAP
+		end
+		freeButton.Visible = free
+	end
+	placeOfferButtons(false)
 	local statusLabel = Ui.line(panel, "Status", OFFER_BUTTONS_Y + Ui.TOUCH + 6, 22, nil, "Small")
 	local offerHeight = OFFER_BUTTONS_Y + Ui.TOUCH + 6 + 22 + Ui.PAD
 	local resultHeight = 0
@@ -472,6 +503,23 @@ function EndScreen.start()
 			buyIn:FireServer(buy)
 		end
 	end
+	-- The free path open to this player: "Stock" with how many are stocked, "Cogs" when they can buy one, or nil.
+	local secondChance = Remotes.get("RequestSecondChance")
+	local function freePath(): (string?, number)
+		local stocked = StockRules.decode(player:GetAttribute(StockRules.ATTR.Stock)).SecondChance or 0
+		if stocked > 0 then
+			return "Stock", stocked
+		end
+		local cogs = player:GetAttribute(AccountRules.ATTR.Cogs) :: number? or 0
+		return if cogs >= (StockRules.cogPrice("SecondChance") :: number) then "Cogs" else nil, 0
+	end
+	local function chooseFree()
+		if offering() and freePath() then
+			secondChance:FireServer()
+			Sounds.play("ShopBuy")
+		end
+	end
+	freeButton.Activated:Connect(chooseFree)
 	buyButton.Activated:Connect(function()
 		choose(true)
 	end)
@@ -482,6 +530,13 @@ function EndScreen.start()
 		if processed then
 			return
 		elseif input.KeyCode == BUY_KEY then
+			-- The first button's key: the free path when shown, else Robux.
+			if freePath() then
+				chooseFree()
+			else
+				choose(true)
+			end
+		elseif input.KeyCode == ROBUX_KEY and freePath() then
 			choose(true)
 		elseif input.KeyCode == DECLINE_KEY then
 			choose(false)
@@ -594,13 +649,24 @@ function EndScreen.start()
 		buyButton.Visible = offer
 		declineButton.Visible = offer
 		statusLabel.Visible = offer
+		local from, stocked = freePath()
+		placeOfferButtons(offer and from ~= nil)
 		if offer then
 			titleLabel.Text = "THE CORE FELL"
 			titleLabel.TextColor3 = COLOR.Low
 			detailLabel.Text = `Retry wave {wave} from its start?`
-			offerLabel.Text = "One purchase saves the whole team"
+			offerLabel.Text = "One Second Chance saves the whole team"
 			local declined = player:GetAttribute(ATTR.BuyInDeclined) == true
-			buyButton.Text = `{Ui.key(BUY_KEY.Name)}Second Chance · {Products.priceText("Product", "BuyIn")}`
+			local price = Products.priceText("Product", "BuyIn")
+			if from then
+				local cogs = CosmeticRules.formatCount(StockRules.cogPrice("SecondChance") :: number)
+				freeButton.Text = if from == "Stock"
+					then `{Ui.key(BUY_KEY.Name)}Use one · {stocked} left`
+					else `{Ui.key(BUY_KEY.Name)}{cogs} Cogs`
+				buyButton.Text = `{Ui.key(ROBUX_KEY.Name)}{price}`
+			else
+				buyButton.Text = `{Ui.key(BUY_KEY.Name)}Second Chance · {price}`
+			end
 			declineButton.Text = if declined then "Declined" else `{Ui.key(DECLINE_KEY.Name)}Decline`
 			Ui.paint(declineButton, if declined then COLOR.Off else COLOR.Bad, not declined)
 			local players = 0

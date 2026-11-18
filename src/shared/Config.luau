@@ -5068,10 +5068,60 @@ Config.GOODS = table.freeze((function()
 			autoRepair = true,
 			text = "For the rest of the run, your defenses repair themselves as each build phase starts (repair coins still paid)",
 		},
+		-- The Robux helpers' free path (user 2026-11-17): `helper` gives that product's effect when used from the
+		-- tray (OfferService); Second Chance is used on the defeat screen only, never from the tray.
+		SpeedBoots = {
+			displayName = "Speed Boots",
+			kind = "Kit",
+			order = 14,
+			icon = "Speed",
+			color = Color3.fromRGB(90, 190, 110),
+			cost = 0,
+			cogs = 300,
+			stockOnly = true,
+			helper = "SpeedBoots",
+			text = "20% faster for the rest of the run",
+		},
+		RegenTonic = {
+			displayName = "Regen Tonic",
+			kind = "Kit",
+			order = 15,
+			icon = "Heart",
+			color = Color3.fromRGB(215, 70, 70),
+			cost = 0,
+			cogs = 250,
+			stockOnly = true,
+			helper = "RegenTonic",
+			text = "You heal twice as fast for the rest of the run",
+		},
+		Overclock = {
+			displayName = "Overclock",
+			kind = "Kit",
+			order = 16,
+			icon = "Clock",
+			color = Color3.fromRGB(235, 190, 70),
+			cost = 0,
+			cogs = 350,
+			stockOnly = true,
+			helper = "Overclock",
+			text = "All the team's defenses fire 43% faster for 90 s of combat",
+		},
+		SecondChance = {
+			displayName = "Second Chance",
+			kind = "Kit",
+			order = 17,
+			icon = "Heart",
+			color = Color3.fromRGB(240, 200, 90),
+			cost = 0,
+			cogs = 1000,
+			stockOnly = true,
+			secondChance = true,
+			text = "Used on the defeat screen: the whole team retries the wave",
+		},
 		CorePatch = {
 			displayName = "Core Patch",
 			kind = "Patch",
-			order = 14,
+			order = 18,
 			icon = "Core",
 			color = Color3.fromRGB(90, 225, 245),
 			cost = 0,
@@ -5204,8 +5254,9 @@ Config.AD_XP_RUN = 2
 -- player gave input in the last `idle` seconds; the clock carries across teleports and rejoins, and starts over after
 -- `away` seconds out of the game. Gifts on the `ladder` in turn, then `repeats` each time: `boost` seconds of the
 -- Playtime Boost (form XP times `boost`, minor, multiplying with the other boosts like the XP Boost) and `potions`
--- random potions into the stock, each an Enduring one with chance `enduring`. No Cogs (M8: they pile up).
--- Provisional.
+-- random potions into the stock, each an Enduring one with chance `enduring`; with chance `helper` one of them is a
+-- random helper good instead (Speed Boots, Regen Tonic or Overclock; never Second Chance; user 2026-11-17). No Cogs
+-- (M8: they pile up). Provisional.
 Config.PLAYTIME = table.freeze({
 	steps = table.freeze({ 300, 600, 900 }),
 	every = 1800,
@@ -5217,7 +5268,7 @@ Config.PLAYTIME = table.freeze({
 		table.freeze({ goods = table.freeze({}) :: { [string]: number }, boost = 600 }),
 		table.freeze({ goods = table.freeze({ RepairKit = 1, Swiftness = 1 }) :: { [string]: number }, boost = 0 }),
 	}),
-	repeats = table.freeze({ boost = 900, potions = 2, enduring = 0.1 }),
+	repeats = table.freeze({ boost = 900, potions = 2, enduring = 0.1, helper = 0.2 }),
 }) :: {
 	steps: { number },
 	every: number,
@@ -5225,7 +5276,7 @@ Config.PLAYTIME = table.freeze({
 	away: number,
 	boost: number,
 	ladder: { { goods: { [string]: number }, boost: number } },
-	repeats: { boost: number, potions: number, enduring: number },
+	repeats: { boost: number, potions: number, enduring: number, helper: number },
 }
 -- The daily box (user 2026-11-15; DailyBoxRules, Common.DailyBox): each UTC day everyone opens the free box (the hub's
 -- chest) and, once Roblox serves them rewarded ads, a second roll from an ad (AdDailyBox; the VIP chest went in the
@@ -5235,7 +5286,9 @@ Config.PLAYTIME = table.freeze({
 -- roll drops out) or Cogs from `cogs.min` to `cogs.max` in steps of `cogs.step` (only a little: they pile up). The
 -- odds are shown at the chest. Settled in the 0.9.44.3 Balance pass (were 45/20/15/12/8): with one roll a day the
 -- first box cosmetic (5 pieces) takes about 33 days and all three (25) about 5-6 months, half that with a second
--- roll (an ad); Cogs average 10 a roll (tests/Economy.luau counts them).
+-- roll (an ad); Cogs average 10 a roll (tests/Economy.luau counts them). A Kit roll picks a kit by its `kits` weight
+-- (every stockable kit needs one): the helpers a quarter of them (about 5% of rolls; Second Chance about 1%; user
+-- 2026-11-17).
 Config.DAILY_BOX = table.freeze({
 	rolls = table.freeze({
 		table.freeze({ kind = "Potion", weight = 40 }),
@@ -5244,12 +5297,24 @@ Config.DAILY_BOX = table.freeze({
 		table.freeze({ kind = "Piece", weight = 15 }),
 		table.freeze({ kind = "Cogs", weight = 10 }),
 	}),
+	kits = table.freeze({
+		RepairKit = 15,
+		TeamRepairKit = 15,
+		BarricadeBundle = 15,
+		BarricadeCrate = 15,
+		AutoRepair = 15,
+		SpeedBoots = 7,
+		RegenTonic = 7,
+		Overclock = 6,
+		SecondChance = 5,
+	}),
 	enduring = 0.1,
 	xpBoost = 900,
 	cogs = table.freeze({ min = 50, max = 150, step = 10 }),
 	set = table.freeze({ "ClockworkConfetti", "ClockworkCore", "ClockworkFlail" }),
 }) :: {
 	rolls: { { kind: string, weight: number } },
+	kits: { [string]: number },
 	enduring: number,
 	xpBoost: number,
 	cogs: { min: number, max: number, step: number },

@@ -48,6 +48,15 @@ end
 PlaytimeRules.POTIONS = table.freeze(plain)
 PlaytimeRules.ENDURING = table.freeze(enduring)
 
+-- Helper goods a repeat gift may swap a potion for (Speed Boots, Regen Tonic, Overclock; Second Chance isn't one).
+local helpers: { string } = {}
+for _, id in StockRules.STOCKABLE do
+	if Config.GOODS[id].helper then
+		table.insert(helpers, id)
+	end
+end
+PlaytimeRules.HELPERS = table.freeze(helpers)
+
 function PlaytimeRules.newClock(): Clock
 	return { seconds = 0, claimed = 0, last = 0 }
 end
@@ -114,7 +123,12 @@ function PlaytimeRules.gift(n: number, random: Random): Gift
 	end
 	local repeats = PLAYTIME.repeats
 	local goods: { [string]: number } = {}
-	for _ = 1, repeats.potions do
+	local potions = repeats.potions
+	if potions > 0 and #helpers > 0 and random:NextNumber() < repeats.helper then
+		goods[helpers[random:NextInteger(1, #helpers)]] = 1
+		potions -= 1
+	end
+	for _ = 1, potions do
 		local pool = if #enduring > 0 and random:NextNumber() < repeats.enduring then enduring else plain
 		local id = pool[random:NextInteger(1, #pool)]
 		goods[id] = (goods[id] or 0) + 1

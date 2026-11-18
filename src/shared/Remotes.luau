@@ -43,6 +43,8 @@ Remotes.NAMES = table.freeze({
 	-- (buy) While the buy-in is on offer: buy = true prompts the BuyIn Robux product (its receipt saves the
 	-- team), false declines.
 	"RequestBuyIn",
+	-- () While the buy-in is on offer: save the team with a Second Chance from the stock, or bought with its Cogs.
+	"RequestSecondChance",
 	-- (choice) Match, on the end screen: "Lobby" goes back now; "NextStage" (the leader, MatchRules.ATTR.Leader, after
 	-- a won run that offers MatchRules.ATTR.NextStage) sends the team to a new match on that stage; "Tutorial" (after
 	-- a first lost match, TutorialRules.ATTR.Offer) sends the player to the tutorial match again.
