@@ -261,6 +261,38 @@ function Effects.burst(position: Vector3, color: Color3, count: number, speed: n
 	Debris:AddItem(part, BURST_LIFETIME + 0.2)
 end
 
+-- A themed weapon's hit (Config.THEME_WEAPON): its theme's particles (Config.SKIN_PARTICLES `particle`: texture,
+-- colours, glow) flying out of `position` like a burst, under the same budget. Nothing for an unknown key.
+function Effects.themeBurst(position: Vector3, particle: string)
+	local look = Config.SKIN_PARTICLES[particle]
+	if not look then
+		return
+	end
+	local second = math.floor(os.clock())
+	if second ~= burstSecond then
+		burstSecond, burstsThisSecond = second, 0
+	end
+	if burstsThisSecond >= (if Detail.low() then BURSTS_PER_SECOND_LOW else BURSTS_PER_SECOND) then
+		return
+	end
+	burstsThisSecond += 1
+	local tuning = Config.THEME_WEAPON
+	local part = anchor(position)
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = part
+	local emitter = sparkEmitter(attachment, look.colors[1], tuning.hitSpeed, look.size * tuning.hitSize)
+	emitter.Texture = look.texture
+	emitter.Color = ColorSequence.new(look.colors[1], look.colors[#look.colors])
+	emitter.LightEmission = look.light
+	emitter.RotSpeed = NumberRange.new(-180, 180)
+	emitter.Rotation = NumberRange.new(0, 360)
+	-- The theme's drift (snow falls, embers rise) instead of a spark's drop.
+	emitter.Acceleration = Vector3.new(0, look.rise * 4, 0)
+	local count = tuning.hitCount
+	emitter:Emit(if Detail.low() then math.max(1, math.round(count * Config.LOW_DETAIL_BURST)) else count)
+	Debris:AddItem(part, BURST_LIFETIME + 0.2)
+end
+
 local function effectPart(
 	size: Vector3,
 	cframe: CFrame,

@@ -50,6 +50,7 @@ local EnemyPops = require(script.Parent.Parent.EnemyPops)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
 local MultiKill = require(script.Parent.Parent.MultiKill)
+local Skins = require(ReplicatedStorage.Shared.Skins)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WeaponSounds = require(ReplicatedStorage.Shared.WeaponSounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -802,7 +803,19 @@ return function(instance: Instance): Types.Cleanup
 			else
 				Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
 			end
-			Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
+			local weapon, by = attributes[ATTR.HitWeapon], attributes[ATTR.HitBy]
+			local hitter = if typeof(by) == "number" then Players:GetPlayerByUserId(by) else nil
+			-- A themed weapon skin's hit bursts its theme's particles instead (Config.THEME_WEAPON).
+			local themed = if typeof(weapon) == "string"
+					and newHp < hp
+					and hitter
+				then Skins.heldLook(hitter.Character)
+				else nil
+			if themed then
+				Effects.themeBurst(center, themed.particle)
+			else
+				Effects.burst(center, if newHp < hp then stats.color else ARMOR_COLOR, 6, 20, 0.6)
+			end
 			local echoAt = attributes[ATTR.EchoAt]
 			local echo = echoAt ~= echoSeen
 			if echo then
@@ -814,8 +827,6 @@ return function(instance: Instance): Types.Cleanup
 			end
 			-- A weapon's own hit sound where it hurts (also on the defeating blow); armor still clanks. A crit plays it
 			-- higher and louder, on armor too.
-			local weapon, by = attributes[ATTR.HitWeapon], attributes[ATTR.HitBy]
-			local hitter = if typeof(by) == "number" then Players:GetPlayerByUserId(by) else nil
 			local hitSound = if typeof(weapon) == "string" and (newHp < hp or crit)
 				then WeaponSounds.of(weapon, hitter).hit
 				else nil

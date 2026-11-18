@@ -139,6 +139,34 @@ function Skins.particles(root: Instance, id: string?)
 	end
 end
 
+-- A themed weapon skin's effect look (Config.THEME_WEAPON): the theme's brass swap colour and its particle key; nil
+-- for nil, an unknown id or an untheme'd skin.
+function Skins.weaponLook(id: string?): { color: Color3, particle: string }?
+	local cosmetic = skinOf(id)
+	local theme = if cosmetic
+			and cosmetic.kind == "WeaponSkin"
+			and cosmetic.theme
+		then Config.COSMETIC_THEMES[cosmetic.theme]
+		else nil
+	if not theme then
+		return nil
+	end
+	local color = theme.main
+	for _, swap in theme.swaps do
+		if swap.from == Config.SKIN_TRIM.brass then
+			color = swap.to
+		end
+	end
+	return { color = color, particle = theme.particle }
+end
+
+-- The themed look of the weapon `character` holds (its Tool's Skin attribute), or nil.
+function Skins.heldLook(character: Instance?): { color: Color3, particle: string }?
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	local skin = tool and tool:GetAttribute("Skin")
+	return if typeof(skin) == "string" then Skins.weaponLook(skin) else nil
+end
+
 -- True when `id` is a skin for `form`.
 function Skins.fits(id: string?, form: string): boolean
 	return skinOf(id, form) ~= nil

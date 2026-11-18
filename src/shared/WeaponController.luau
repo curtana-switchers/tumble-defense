@@ -23,6 +23,7 @@ local CameraController = require(script.Parent.CameraController)
 local Config = require(ReplicatedStorage.Shared.Config)
 local TweenService = game:GetService("TweenService")
 local Effects = require(script.Parent.Effects)
+local Skins = require(ReplicatedStorage.Shared.Skins)
 local Sounds = require(script.Parent.Sounds)
 local WeaponSounds = require(script.Parent.WeaponSounds)
 local TouchControls = require(script.Parent.TouchControls)
@@ -89,6 +90,110 @@ local function flash(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.P
 			part:Destroy()
 		else
 			part.Transparency = 0.3 + 0.7 * alpha
+		end
+	end)
+end
+
+type ThemeLook = { color: Color3, particle: string }
+
+-- A themed weapon skin's look (Skins.weaponLook) for `stats`: a copy in the theme's colour, or `stats` itself.
+local function themedStats(stats: Types.WeaponStats, look: ThemeLook?): Types.WeaponStats
+	if not look then
+		return stats
+	end
+	local copy = table.clone(stats)
+	copy.color = look.color
+	return copy
+end
+
+-- A glowing Trail in `color` between attachments `a` and `b` (in place), fading over `lifetime` seconds.
+local function glowTrail(a: Attachment, b: Attachment, color: Color3, lifetime: number): Trail
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a, b
+	trail.Color = ColorSequence.new(color)
+	trail.Transparency = NumberSequence.new(0.15, 1)
+	trail.Lifetime = lifetime
+	-- Low glow, so pale floors don't wash the theme's colour out to white.
+	trail.LightEmission = 0.3
+	trail.FaceCamera = true
+	trail.Parent = a.Parent
+	return trail
+end
+
+-- A themed trail behind a flying copy's `part`, across its longest side.
+local function flightTrail(part: BasePart, look: ThemeLook?)
+	if not look then
+		return
+	end
+	local size = part.Size
+	local half = math.max(size.X, size.Y, size.Z) / 2
+	local axis = if size.X >= size.Y and size.X >= size.Z
+		then Vector3.xAxis
+		elseif size.Y >= size.Z then Vector3.yAxis
+		else Vector3.zAxis
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Position, b.Position = axis * half, -axis * half
+	a.Parent, b.Parent = part, part
+	glowTrail(a, b, look.color, Config.THEME_WEAPON.arcLifetime)
+end
+
+-- A themed melee swing arc (Config.THEME_WEAPON): a trail from the grip to the blade's (or head's) far end, on for
+-- `seconds`; made once per tool, on this client only.
+local arcs: { [Tool]: { trail: Trail, token: number } } = {}
+local function swingArc(character: Model, look: ThemeLook, seconds: number)
+	local tool = character:FindFirstChildOfClass("Tool")
+	if not tool then
+		return
+	end
+	local arc = arcs[tool]
+	if not arc then
+		local handle = tool:FindFirstChild("Handle")
+		local tip = tool:FindFirstChild("Blade", true) or tool:FindFirstChild("Head", true)
+		-- Else the visible part farthest from the grip (a flail's ball), not the off-hand dagger.
+		local offHand = tool:FindFirstChild("OffHand", true)
+		if not tip and handle and handle:IsA("BasePart") then
+			local best = 0
+			for _, part in tool:GetDescendants() do
+				local distance = if part:IsA("BasePart") then (part.Position - handle.Position).Magnitude else 0
+				local skip = offHand ~= nil and (part == offHand or part:IsDescendantOf(offHand))
+				if part:IsA("BasePart") and part.Transparency < 1 and not skip and distance > best then
+					tip, best = part, distance
+				end
+			end
+		end
+		if not handle or not handle:IsA("BasePart") or not tip or not tip:IsA("BasePart") or tip == handle then
+			return
+		end
+		-- The tip's far end: along its longest side, away from the grip.
+		local size = tip.Size
+		local axis = if size.X >= size.Y and size.X >= size.Z
+			then Vector3.xAxis
+			elseif size.Y >= size.Z then Vector3.yAxis
+			else Vector3.zAxis
+		local away = tip.CFrame:PointToObjectSpace(handle.Position)
+		local far = axis * (math.max(size.X, size.Y, size.Z) / 2) * (if away:Dot(axis) > 0 then -1 else 1)
+		local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+		a.Name, b.Name = "ThemeArcGrip", "ThemeArcTip"
+		b.Position = far
+		a.Parent, b.Parent = handle, tip
+		local trail = glowTrail(a, b, look.color, Config.THEME_WEAPON.arcLifetime)
+		trail.Name = "ThemeArc"
+		trail.FaceCamera = false
+		trail.Enabled = false
+		arc = { trail = trail, token = 0 }
+		arcs[tool] = arc
+		tool.Destroying:Connect(function()
+			arcs[tool] = nil
+		end)
+	end
+	local current = arc :: { trail: Trail, token: number }
+	current.token += 1
+	local token = current.token
+	current.trail.Color = ColorSequence.new(look.color)
+	current.trail.Enabled = true
+	task.delay(seconds, function()
+		if current.token == token then
+			current.trail.Enabled = false
 		end
 	end)
 end
@@ -234,6 +339,9 @@ local function flyThrown(character: Model, stats: Types.WeaponStats, aim: Vector
 		part.Transparency = 1
 	end
 	flying.PrimaryPart = flying:FindFirstChild(held.Name) :: BasePart?
+	if flying.PrimaryPart then
+		flightTrail(flying.PrimaryPart, Skins.heldLook(character))
+	end
 	flying.Parent = effects
 	thrownOut[character] = true
 	local boomerang = WeaponRules.newBoomerang(origin, aim)
@@ -618,13 +726,18 @@ local function flyArrow(character: Model, stats: Types.WeaponStats, aim: Vector3
 	local back = Instance.new("Attachment")
 	back.Position = Vector3.new(0, -0.05, 0)
 	back.Parent = shaft
-	local trail = Instance.new("Trail")
-	trail.Attachment0, trail.Attachment1 = front, back
-	trail.Color = ColorSequence.new(Color3.new(1, 1, 1))
-	trail.Transparency = NumberSequence.new(0.5, 1)
-	trail.Lifetime = 0.15
-	trail.FaceCamera = true
-	trail.Parent = shaft
+	local look = Skins.heldLook(character)
+	if look then
+		glowTrail(front, back, look.color, Config.THEME_WEAPON.arcLifetime)
+	else
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = front, back
+		trail.Color = ColorSequence.new(Color3.new(1, 1, 1))
+		trail.Transparency = NumberSequence.new(0.5, 1)
+		trail.Lifetime = 0.15
+		trail.FaceCamera = true
+		trail.Parent = shaft
+	end
 	local function pose(at: Vector3, velocity: Vector3)
 		local forward = if velocity.Magnitude > 1e-3 then velocity.Unit else heading
 		arrow:PivotTo(CFrame.lookAt(at - forward * half, at))
@@ -760,7 +873,13 @@ function WeaponController.start(options: Options)
 			local aim = other:GetAttribute(WeaponRules.ATTR.Aim)
 			local hit = if stats then WeaponRules.framework(stats).hit else nil
 			local flies = hit == "Thrown" or hit == "Missile" or hit == "Arrow"
+			local look = Skins.heldLook(other.Character)
+			if stats and look and hit == "Arc" and other.Character then
+				local last = stats.strikes[#stats.strikes].at
+				swingArc(other.Character, look, last + Config.THEME_WEAPON.arcTime)
+			end
 			if weapon and stats and flies and typeof(aim) == "Vector3" then
+				stats = themedStats(stats, look)
 				task.delay(stats.strikes[1].at, function()
 					local character = other.Character
 					if character and stats.bomb then
@@ -907,6 +1026,12 @@ function WeaponController.start(options: Options)
 		local aim, target, picked = takeAim(character, root, stats.range, reach, not ray, lead)
 		local origin = WeaponRules.aimOrigin(root.Position)
 		requestAttack:FireServer(aim, origin)
+		-- A themed skin: its colour on every flight, tracer and beam, and a swing arc on melee.
+		local look = Skins.heldLook(character)
+		stats = themedStats(stats, look)
+		if look and hitShape == "Arc" then
+			swingArc(character, look, link.strikes[#link.strikes].at + Config.THEME_WEAPON.arcTime)
+		end
 		local flat = Vector3.new(aim.X, 0, aim.Z)
 		local sounds = WeaponSounds.of(weapon, player)
 		local function strikeSound(at: Vector3)

@@ -3933,6 +3933,11 @@ local TRIM = table.freeze({
 	iron = Color3.fromRGB(70, 70, 80),
 	steel = Color3.fromRGB(190, 195, 200),
 })
+Config.SKIN_TRIM = TRIM
+-- A themed weapon skin's effects (Skins.weaponLook, 0.10.16.0): its projectiles, tracers, beams and the melee swing
+-- arc take the theme's brass swap colour, and its hits burst `hitCount` of the theme's particles (in place of the
+-- enemy's spark) at up to `hitSpeed` studs a second. The arc trails the blade for `arcTime` seconds after each strike.
+Config.THEME_WEAPON = table.freeze({ hitCount = 8, hitSpeed = 14, hitSize = 2.4, arcLifetime = 0.16, arcTime = 0.18 })
 -- Mastery skins (0.4.13.0, provisional, for the user's review): every form with a model gets a Silver skin at
 -- `stars` 3 and a Gold one at 5: its trims turned silver or gold and every other part tinted toward it.
 Config.MASTERY_SKINS =
