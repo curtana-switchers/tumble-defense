@@ -3,7 +3,8 @@
 -- `fly` sends an icon from one button to another, which `pulse`s when it lands (a shop buy into the tray). `pulse`
 -- swells a button and flashes it white. `confetti` bursts paper flakes out of a button, `spin` turns a tile once round
 -- with a gold glow (a form unlocked). `target`/`setTarget`: a place another module flies things to (BuildController's
--- tray, by the slot a good lands in). Fewer flakes in low detail (Detail). Everything cleans itself up.
+-- tray, by the slot a good lands in). `tally` counts a number up with rising ticks (the end screen's score, XP, Cogs).
+-- Fewer flakes in low detail (Detail). Everything cleans itself up.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 
 local Detail = require(ReplicatedStorage.Shared.Detail)
 local Icons = require(ReplicatedStorage.Shared.Icons)
+local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local UiJuice = {}
 
@@ -36,6 +38,9 @@ local CONFETTI_COLORS = {
 local SPIN_TIME = 0.6
 local GLOW_COLOR = Color3.fromRGB(255, 214, 60)
 local GLOW_TIME = 1.2
+-- A tally: seconds between ticks, and how far up the last tick's pitch goes.
+local TICK_GAP = 0.055
+local TICK_RISE = 0.5
 
 local root: Frame? = nil
 -- The full-screen frame everything's drawn on (made when first needed).
@@ -238,6 +243,46 @@ function UiJuice.spin(object: GuiObject)
 		over:Destroy()
 	end)
 	tween:Play()
+end
+
+-- Counts from 0 up to `target` over `seconds` (easing out), calling `show` with each new whole number and ticking
+-- higher as it goes; then `done`. A target of 0 or less calls `done` straight away.
+function UiJuice.tally(target: number, seconds: number, show: (value: number) -> (), done: (() -> ())?)
+	target = math.floor(target)
+	if target <= 0 then
+		show(math.max(target, 0))
+		if done then
+			done()
+		end
+		return
+	end
+	show(0)
+	local began = os.clock()
+	local shown = 0
+	local ticked = -math.huge
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local alpha = math.clamp((now - began) / seconds, 0, 1)
+		local value = math.floor(target * TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+		if alpha >= 1 then
+			value = target
+		end
+		if value ~= shown then
+			shown = value
+			show(value)
+			if now - ticked >= TICK_GAP or value == target then
+				ticked = now
+				Sounds.play("TallyTick", nil, 1 + TICK_RISE * value / target)
+			end
+		end
+		if alpha >= 1 then
+			connection:Disconnect()
+			if done then
+				done()
+			end
+		end
+	end)
 end
 
 local targets: { [string]: (key: unknown) -> GuiObject? } = {}

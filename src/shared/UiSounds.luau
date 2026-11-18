@@ -3,7 +3,10 @@
 -- (UiHover), pressing one a soft click (UiClick; none when the press opened or closed a menu, which plays its own:
 -- Sounds.menu), and a press on drawn UI that isn't a button a fainter tap (UiTap). Nothing for a press on the world,
 -- while the cursor is locked to the crosshair (combat aiming) or under a NoUiSound attribute (TouchControls).
+-- A pressed button also dips (DIP) while held and springs back on release, unless it has its own UIScale (a scaled
+-- panel); it shares UiJuice.pulse's JuicePulse scale.
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CameraController = require(script.Parent.CameraController)
@@ -13,6 +16,9 @@ local HOVER_GAP = 0.06 -- seconds between hover ticks, so sweeping over a list d
 local CLICK_GAP = 0.05
 local TAP_GAP = 0.08
 local DRAWN = 0.95 -- a frame with a background less transparent than this counts as drawn UI
+local DIP = 0.92
+local DIP_TIME = 0.06
+local RELEASE_TIME = 0.25
 
 local UiSounds = {}
 
@@ -27,7 +33,55 @@ local function quiet(object: Instance): boolean
 	return CameraController.isMouseLocked()
 end
 
+-- The button's JuicePulse scale (made if missing), or nil when it has a scale of its own.
+local function dipScale(button: GuiButton): UIScale?
+	local scale = button:FindFirstChildOfClass("UIScale")
+	if not scale then
+		local made = Instance.new("UIScale")
+		made.Name = "JuicePulse"
+		made.Parent = button
+		return made
+	end
+	return if scale.Name == "JuicePulse" then scale else nil
+end
+
 local function hook(button: GuiButton)
+	local dipped: UIScale? = nil
+	local function release()
+		local scale = dipped
+		dipped = nil
+		if scale and scale.Parent then
+			TweenService
+				:Create(
+					scale,
+					TweenInfo.new(RELEASE_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				)
+				:Play()
+		end
+	end
+	button.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if
+			(kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch)
+			and button.Interactable
+			and button.Active
+			and not quiet(button)
+		then
+			local scale = dipScale(button)
+			if scale then
+				dipped = scale
+				TweenService:Create(scale, TweenInfo.new(DIP_TIME, Enum.EasingStyle.Quad), { Scale = DIP }):Play()
+			end
+		end
+	end)
+	button.InputEnded:Connect(function(input)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+			release()
+		end
+	end)
+	button.MouseLeave:Connect(release)
 	button.MouseEnter:Connect(function()
 		if
 			button.Interactable

@@ -17,7 +17,8 @@
 -- While the defeat buy-in is on offer (phase BuyIn) it shows the offer instead: buy ([Y], RequestBuyIn true)
 -- or decline ([N]), the declines so far and the offer's timer. Reads the attributes MatchService sets (MatchRules.ATTR).
 -- The score shares its line with the run's kind (Casual or Competitive, MatchRules.ATTR.RunKind; hold its icon for why).
--- Phone-first: the result and highlights on the left, the XP on the right, the countdown and Stats along the bottom.
+-- When the result shows, its score tallies up with ticks, then the rewards' XP and Cogs, then their bars fill
+-- (RewardsView, UiJuice.tally). Phone-first: the result and highlights on the left, the XP on the right, the countdown and Stats along the bottom.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -43,6 +44,7 @@ local TutorialWin = require(script.Parent.TutorialWin)
 local TutorialRules = require(ReplicatedStorage.Shared.TutorialRules)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 local UnlockRules = require(ReplicatedStorage.Shared.UnlockRules)
+local UiJuice = require(ReplicatedStorage.Shared.UiJuice)
 
 local ATTR = MatchRules.ATTR
 local BOOSTS = { "XpBoost", "PartyXpBoost" }
@@ -76,6 +78,9 @@ local KEEP_TILE = 96
 local KEEP_TAGS_HEIGHT = 26
 local KEEP_COGS_WIDTH = 150
 local KEEP_ROBUX_WIDTH = 110
+-- Seconds the score takes to tally, and the pause before the rewards' tally follows.
+local SCORE_TALLY = 0.8
+local TALLY_PAUSE = 0.15
 
 local EndScreen = {}
 
@@ -199,6 +204,8 @@ function EndScreen.start()
 	-- Closed with its X (once a run), and when the result first showed (the pop-up waits Config.KEEP_IT_DELAY).
 	local keepClosed = false
 	local resultSince: number? = nil
+	-- The score as tallied so far (nil: the real one).
+	local scoreShown: number? = nil
 	keepClose.Activated:Connect(function()
 		keepClosed = true
 		keepGui.Enabled = false
@@ -419,7 +426,9 @@ function EndScreen.start()
 		else
 			local reveal = not revealed and state:GetAttribute(ATTR.Phase) == "Ended"
 			revealed = revealed or reveal
-			rightHeight = rewardsView.show(inbox, reveal, formsTitle())
+			-- After the score's tally (it starts when the result shows).
+			local after = math.max(0, (resultSince or os.clock()) + SCORE_TALLY + TALLY_PAUSE - os.clock())
+			rightHeight = rewardsView.show(inbox, reveal, formsTitle(), after)
 		end
 		layoutResult()
 	end
@@ -490,6 +499,7 @@ function EndScreen.start()
 		if not gui.Enabled then
 			keepGui.Enabled = false
 			resultSince = nil
+			scoreShown = nil
 			return
 		end
 		if not offer and not asked then
@@ -530,8 +540,19 @@ function EndScreen.start()
 		end
 		if offer then
 			resultSince = nil
+			scoreShown = nil
 		elseif not resultSince then
 			resultSince = os.clock()
+			local since = resultSince
+			UiJuice.tally(state:GetAttribute(ATTR.Score) :: number? or 0, SCORE_TALLY, function(value)
+				if resultSince == since then
+					scoreShown = value
+				end
+			end, function()
+				if resultSince == since then
+					scoreShown = nil
+				end
+			end)
 		end
 		local keep = not offer
 			and keeping()
@@ -603,7 +624,7 @@ function EndScreen.start()
 			elseif won then `All {wave} waves cleared`
 			elseif result == "Lost" then `The Core fell on wave {wave}`
 			else `The team gave up on wave {wave}`
-		scoreTag.set("Trophy", tostring(state:GetAttribute(ATTR.Score) or 0))
+		scoreTag.set("Trophy", tostring(scoreShown or state:GetAttribute(ATTR.Score) or 0))
 		-- With the next stage on offer there's no countdown: say who picks it.
 		local leader = Players:GetPlayerByUserId(state:GetAttribute(ATTR.Leader) :: number? or 0)
 		returnLabel.Text = if leaving

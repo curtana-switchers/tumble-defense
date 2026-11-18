@@ -3,7 +3,8 @@
 -- XP (a title, a bar that fills up, and on a level-up a gold LEVEL UP! line with the reward track's payout and a
 -- chime), the Tumble Pass (tier, XP into the next and gained, gold when a tier was reached), then the forms (each form's
 -- bar, level and XP gained, most gained first; past the cap the bar fills toward the next mastery star; a chime when
--- one rose). The match end screen and the lobby's rewards panel show it.
+-- one rose). The match end screen and the lobby's rewards panel show it. A reveal tallies the XP gained, then the
+-- Cogs (UiJuice.tally), then fills the bar; a level-up bursts confetti from its LEVEL UP! line.
 local Icons = require(script.Parent.Icons)
 local LevelRules = require(script.Parent.LevelRules)
 local AccountRules = require(script.Parent.AccountRules)
@@ -13,6 +14,7 @@ local StatsRules = require(script.Parent.StatsRules)
 local TumblePassRules = require(script.Parent.TumblePassRules)
 local TweenService = game:GetService("TweenService")
 local Ui = require(script.Parent.Ui)
+local UiJuice = require(script.Parent.UiJuice)
 
 local COLOR = Ui.COLOR
 local TITLE = 18
@@ -21,11 +23,13 @@ local GAP = 4
 local REWARD = 34
 -- How long the account bar takes to fill.
 local FILL_TIME = 0.8
+-- How long the XP and the Cogs each take to tally.
+local TALLY_TIME = 0.6
 
 export type View = {
-	-- Draws `inbox` (`formsTitle`: the forms' title, "FORMS" for nil); `reveal` plays the fills and chimes. Returns
-	-- the height used.
-	show: (inbox: RewardRules.Inbox, reveal: boolean, formsTitle: string?) -> number,
+	-- Draws `inbox` (`formsTitle`: the forms' title, "FORMS" for nil); `reveal` plays the tallies, fills and chimes,
+	-- `pause` seconds from now (the end screen's score tallies first). Returns the height used.
+	show: (inbox: RewardRules.Inbox, reveal: boolean, formsTitle: string?, pause: number?) -> number,
 	setVisible: (on: boolean) -> (),
 }
 
@@ -75,8 +79,18 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 		tag.frame.Position = UDim2.fromOffset(x + width / 2, at + TITLE / 2)
 	end
 
-	local function show(inbox: RewardRules.Inbox, reveal: boolean, title: string?): number
+	-- The running reveal (a newer show stops the old one's steps).
+	local running: {}? = nil
+	local function show(inbox: RewardRules.Inbox, reveal: boolean, title: string?, pause: number?): number
 		local at = y
+		local token = {}
+		running = token
+		local function live(): boolean
+			return running == token
+		end
+		-- The forms' chime waits for the account's tally when there is one.
+		local formChime: (() -> ())? = nil
+		local accountRevealed = false
 		-- The account.
 		local gain = RewardRules.accountGain(inbox)
 		local rewarded = false
@@ -85,37 +99,77 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 			local before, intoBefore, needBefore = AccountRules.level(gain.xp - gain.gained)
 			local after, into, need = AccountRules.level(gain.xp)
 			rewarded = after > before or #gain.rewards > 0
-			local tags: { Icons.TagRow } = if after > before
-				then { { icon = "Level", text = `{before} → {after}` } }
-				else { { icon = "Level", text = tostring(after) }, { text = `{into}/{need}` } }
-			table.insert(tags, { icon = "Xp", text = `+{gain.gained}` })
-			if gain.cogs > 0 then
-				table.insert(tags, { icon = "Cog", text = `+{gain.cogs}` })
+			-- The tags with the XP and Cogs shown so far.
+			local function setTags(xp: number, cogs: number)
+				local tags: { Icons.TagRow } = if after > before
+					then { { icon = "Level", text = `{before} → {after}` } }
+					else { { icon = "Level", text = tostring(after) }, { text = `{into}/{need}` } }
+				table.insert(tags, { icon = "Xp", text = `+{xp}` })
+				if gain.cogs > 0 then
+					table.insert(tags, { icon = "Cog", text = `+{cogs}` })
+				end
+				accountTags.set(tags)
 			end
-			accountTags.set(tags)
+			setTags(gain.gained, gain.cogs)
 			accountFill.BackgroundColor3 = if rewarded then COLOR.Coin else COLOR.Build
 			local payout = AccountRules.describe(gain.rewards)
 			local levelText = if payout ~= "" then `LEVEL UP! {payout}` else "LEVEL UP!"
 			if reveal then
+				accountRevealed = true
 				accountFill.Size = UDim2.fromScale(intoBefore / needBefore, 1)
+				rewardLabel.Text = if after > before then "" else levelText
+				setTags(0, 0)
 				local info = TweenInfo.new(FILL_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-				if after > before then
-					local top = TweenService:Create(accountFill, info, { Size = UDim2.fromScale(1, 1) })
-					top.Completed:Connect(function()
-						accountFill.Size = UDim2.fromScale(0, 1)
+				local function fill()
+					if not live() then
+						return
+					end
+					if formChime then
+						formChime()
+					end
+					if after > before then
+						local top = TweenService:Create(accountFill, info, { Size = UDim2.fromScale(1, 1) })
+						top.Completed:Connect(function()
+							if not live() then
+								return
+							end
+							accountFill.Size = UDim2.fromScale(0, 1)
+							TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
+							rewardLabel.Text = levelText
+							rewardLabel.Rotation = 4
+							TweenService
+								:Create(rewardLabel, TweenInfo.new(0.5, Enum.EasingStyle.Elastic), { Rotation = 0 })
+								:Play()
+							Sounds.play("LevelUp")
+							if UiJuice.shown(rewardLabel) then
+								UiJuice.confetti(rewardLabel)
+								UiJuice.pulse(accountTrough)
+							end
+						end)
+						top:Play()
+					else
 						TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
-						rewardLabel.Text = levelText
-						rewardLabel.Rotation = 4
-						TweenService:Create(rewardLabel, TweenInfo.new(0.5, Enum.EasingStyle.Elastic), { Rotation = 0 })
-							:Play()
-						Sounds.play("LevelUp")
-					end)
-					rewardLabel.Text = ""
-					top:Play()
-				else
-					rewardLabel.Text = levelText
-					TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
+					end
 				end
+				task.delay(pause or 0, function()
+					if not live() then
+						return
+					end
+					UiJuice.tally(gain.gained, TALLY_TIME, function(xp)
+						if live() then
+							setTags(xp, 0)
+						end
+					end, function()
+						if not live() then
+							return
+						end
+						UiJuice.tally(gain.cogs, TALLY_TIME, function(cogs)
+							if live() then
+								setTags(gain.gained, cogs)
+							end
+						end, fill)
+					end)
+				end)
 			else
 				accountFill.Size = UDim2.fromScale(into / need, 1)
 				rewardLabel.Text = levelText
@@ -183,7 +237,13 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 			end
 		end
 		if reveal and anyRaised then
-			Sounds.play("FormLevelUp")
+			if accountRevealed then
+				formChime = function()
+					Sounds.play("FormLevelUp")
+				end
+			else
+				Sounds.play("FormLevelUp")
+			end
 		end
 		return at - y
 	end

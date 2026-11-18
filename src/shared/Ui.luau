@@ -13,7 +13,8 @@
 -- controls. A device with both touch and a keyboard switches with the last input it got.
 -- Studio tests can force the touch layout and the scale with the LocalPlayer's UiTouchTest (boolean) and
 -- UiScaleTest (number, the phone-first scale before the setting) attributes. `toast` says why an action was
--- refused, mid-screen; `newsToast` shows good news over the match's loadout bar (`setNewsAnchor`). While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off).
+-- refused, mid-screen; `newsToast` shows good news over the match's loadout bar (`setNewsAnchor`). While a menu (`menu`, `blurs`) shows, the world behind it is blurred (`setBlur` turns that off); a scaled one
+-- pops in with an overshoot and shrinks out when its own Visible hides it (shown, unclickable, POP_CLOSE s longer).
 -- A place can reserve a band along the top of the screen (`setTopReserve`: the match's top bar); menus placed
 -- with `belowTop` are centred and fitted under it, and `fitHeight` leaves it out. Roblox's top bar strip (outside
 -- the safe area) is free between its corner buttons: where a MENU_WIDTH menu clears them, menus too tall for the
@@ -163,6 +164,14 @@ local TOAST_HEIGHT = 40
 -- The blur behind open menus: its size, and how fast it eases in and out (higher is faster).
 local BLUR_SIZE = 16
 local BLUR_EASE = 12
+-- A menu (`blurs`, scaled) opening scales in from POP_FROM with a slight overshoot as its backdrop fades in; closing
+-- it shrinks back to POP_FROM and fades out first, unclickable, then hides (seconds).
+local POP_FROM = 0.85
+local POP_OPEN = 0.15
+local POP_CLOSE = 0.1
+-- A slide-in toast (good news) rises TOAST_SLIDE screen pixels into place with a bounce, in TOAST_SLIDE_TIME s.
+local TOAST_SLIDE = 36
+local TOAST_SLIDE_TIME = 0.35
 -- The top right bar's screen (Settings, TEST), over the HUD and under menus.
 local TOP_RIGHT_ORDER = 6
 -- A check box's box, in panel pixels.
@@ -187,6 +196,13 @@ local keyHints = true
 local blurOn = true
 -- Panels that blur the world while they show (menus).
 local blurring: { [GuiObject]: true } = {}
+-- Each scaled panel's UIScale by panel; menus that showed last frame; menus opening or closing (`closing`: kept
+-- on screen by `hold` until it ends) since `began`.
+local scaleOf: { [GuiObject]: UIScale } = {}
+local wasShown: { [GuiObject]: boolean } = {}
+local pops: { [GuiObject]: { began: number, closing: boolean } } = {}
+-- True while Ui itself sets a closing menu's Visible.
+local holding = false
 local blur: BlurEffect? = nil
 local topRight: Frame? = nil
 -- Screen pixels the top right bar is raised into Roblox's top bar strip (`topLift`).
@@ -276,6 +292,95 @@ local function updateBlur(dt: number)
 	shown.Enabled = shown.Size > 0
 end
 
+-- Whether what `object` sits in shows (`object`'s own Visible aside).
+local function parentShowing(object: GuiObject): boolean
+	local parent = object.Parent
+	if parent and parent:IsA("GuiObject") then
+		return showing(parent)
+	elseif parent and parent:IsA("ScreenGui") then
+		return parent.Enabled and parent.Parent ~= nil and parent.Parent:IsA("PlayerGui")
+	end
+	return false
+end
+
+-- Ends a menu's close: hides it for real.
+local function endClose(object: GuiObject)
+	pops[object] = nil
+	wasShown[object] = false
+	holding = true
+	object.Visible = false
+	holding = false
+	object.Interactable = true
+end
+
+-- Starts `object`'s shrink: shown again, unclickable, until it ends.
+local function startClose(object: GuiObject)
+	pops[object] = { began = os.clock(), closing = true }
+	object.Interactable = false
+	holding = true
+	object.Visible = true
+	holding = false
+end
+
+-- Starts `object`'s pop, at its start size now (it may open after this frame's rescale).
+local function startOpen(object: GuiObject)
+	pops[object] = { began = os.clock(), closing = false }
+	local uiScale = scaleOf[object]
+	if uiScale then
+		uiScale.Scale *= POP_FROM
+	end
+	local backdrop = backdrops[object]
+	if backdrop then
+		backdrop.BackgroundTransparency = 1
+	end
+end
+
+-- Starts a scaled menu's pop when it opens, and its shrink when its own Visible hid it (shown again, unclickable,
+-- until the shrink ends); ends finished pops.
+local function updatePops()
+	local now = os.clock()
+	for object in blurring do
+		local pop = pops[object]
+		if pop and now - pop.began >= (if pop.closing then POP_CLOSE else POP_OPEN) then
+			if pop.closing then
+				endClose(object)
+			else
+				pops[object] = nil
+			end
+		end
+		local shown = showing(object)
+		if shown ~= (wasShown[object] == true) and not (pops[object] and pops[object].closing) then
+			wasShown[object] = shown
+			if scaleOf[object] then
+				if shown then
+					startOpen(object)
+				elseif not object.Visible and parentShowing(object) then
+					startClose(object)
+				else
+					pops[object] = nil
+				end
+			end
+		end
+	end
+end
+
+-- How far through its pop `object` is: its scale's multiplier and its backdrop's share of full darkness.
+local function popAt(object: GuiObject): (number, number)
+	local pop = pops[object]
+	if not pop then
+		return 1, 1
+	end
+	local t = os.clock() - pop.began
+	if pop.closing then
+		local alpha = math.clamp(t / POP_CLOSE, 0, 1)
+		return 1 - (1 - POP_FROM) * TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			1 - alpha
+	end
+	local alpha = math.clamp(t / POP_OPEN, 0, 1)
+	return POP_FROM + (1 - POP_FROM) * TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		alpha
+end
+
 -- Each panel's scale: `base` (a full-screen menu's own), shrunk (down to `floor`) so one with a fixed pixel size
 -- fits `room` (`belowTop` panels: under the reserved band).
 local function fitAll(shared: number, floor: number, room: Vector2)
@@ -294,7 +399,7 @@ local function fitAll(shared: number, floor: number, room: Vector2)
 		if size.X.Offset > 0 and size.X.Scale == 0 then
 			fitted = math.min(fitted, math.floor(room.X / size.X.Offset * 100) / 100)
 		end
-		fitted = math.max(fitted, math.min(floor, base))
+		fitted = math.max(fitted, math.min(floor, base)) * (popAt(object))
 		if uiScale.Scale ~= fitted then
 			uiScale.Scale = fitted
 		end
@@ -302,6 +407,7 @@ local function fitAll(shared: number, floor: number, room: Vector2)
 end
 
 local function rescale(dt: number)
+	updatePops()
 	updateBlur(dt)
 	local size = if probe then probe.AbsoluteSize else Vector2.zero
 	if size.X <= 0 or size.Y <= 0 then
@@ -366,6 +472,8 @@ local function rescale(dt: number)
 	local room = Vector2.new(size.X - 2 * Ui.MARGIN, size.Y - 2 * Ui.MARGIN - plaqueRoom)
 	for object, backdrop in backdrops do
 		backdrop.Visible = object.Visible
+		local _, dark = popAt(object)
+		backdrop.BackgroundTransparency = 1 - (1 - BACKDROP_TRANSPARENCY) * dark
 	end
 	for object, full in fullPanels do
 		local most = full.most
@@ -609,8 +717,12 @@ end
 function Ui.scaled(object: GuiObject): UIScale
 	local uiScale = Instance.new("UIScale")
 	scales[uiScale] = object
+	scaleOf[object] = uiScale
 	uiScale.Destroying:Connect(function()
 		scales[uiScale] = nil
+		if scaleOf[object] == uiScale then
+			scaleOf[object] = nil
+		end
 	end)
 	watchSize()
 	uiScale.Scale = scale
@@ -710,8 +822,40 @@ end
 -- Blurs the world behind `object` while it shows (menus do this already).
 function Ui.blurs(object: GuiObject)
 	blurring[object] = true
+	-- Starts the pop or shrink as its own Visible changes (the per-frame check catches the rest). Hidden again by
+	-- its own code while it shrinks: it closes now. A hide waits for the end of the current step, so code that hides
+	-- and shows it again in one go doesn't close it.
+	object:GetPropertyChangedSignal("Visible"):Connect(function()
+		if holding then
+			return
+		end
+		local pop = pops[object]
+		if object.Visible then
+			if scaleOf[object] and not wasShown[object] and showing(object) then
+				wasShown[object] = true
+				startOpen(object)
+			end
+		elseif pop and pop.closing then
+			endClose(object)
+		else
+			task.defer(function()
+				if
+					not holding
+					and not object.Visible
+					and wasShown[object]
+					and scaleOf[object]
+					and parentShowing(object)
+					and not (pops[object] and pops[object].closing)
+				then
+					startClose(object)
+				end
+			end)
+		end
+	end)
 	object.Destroying:Connect(function()
 		blurring[object] = nil
+		wasShown[object] = nil
+		pops[object] = nil
 	end)
 	watchSize()
 end
@@ -1172,8 +1316,8 @@ function Ui.tile(parent: Instance, name: string, text: string): Tile
 end
 
 -- A toast's pill: `count` counts its toasts, so an old one's fade-out leaves a newer one alone; `fades` is the
--- running fade of the last one.
-type Toast = { label: TextLabel, stroke: UIStroke, count: number, fades: { Tween } }
+-- running fade of the last one; `slideFrom` when the last one began sliding in (nil: none slides).
+type Toast = { label: TextLabel, stroke: UIStroke, count: number, fades: { Tween }, slideFrom: number? }
 
 local toastScreen: ScreenGui? = nil
 local refusalToast: Toast? = nil
@@ -1211,10 +1355,24 @@ local function makeToast(name: string): Toast
 	padding.PaddingRight = UDim.new(0, 18)
 	padding.Parent = label
 	Ui.scaled(label)
-	return { label = label, stroke = stroke, count = 0, fades = {} }
+	return { label = label, stroke = stroke, count = 0, fades = {}, slideFrom = nil }
 end
 
--- Shows `text` on `toast` in `color` for a moment, with a little shake; a new one replaces it.
+-- Screen pixels `toast` sits under its place while it slides in.
+local function slideDown(toast: Toast): number
+	local from = toast.slideFrom
+	if not from then
+		return 0
+	end
+	local alpha = math.clamp((os.clock() - from) / TOAST_SLIDE_TIME, 0, 1)
+	if alpha >= 1 then
+		toast.slideFrom = nil
+	end
+	return TOAST_SLIDE * (1 - TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+end
+
+-- Shows `text` on `toast` in `color` for a moment, a new one replacing it: a refusal (COLOR.Bad) with a little
+-- shake, good news sliding up into place with a bounce.
 local function showToast(toast: Toast, text: string, color: Color3)
 	local shown, stroke = toast.label, toast.stroke
 	toast.count += 1
@@ -1234,8 +1392,14 @@ local function showToast(toast: Toast, text: string, color: Color3)
 	shown.TextTransparency = 0
 	shown.TextStrokeTransparency = if gold then 1 else TEXT_OUTLINE
 	stroke.Transparency = 0.4
-	shown.Rotation = 4
-	TweenService:Create(shown, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+	if color == COLOR.Bad then
+		toast.slideFrom = nil
+		shown.Rotation = 4
+		TweenService:Create(shown, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+	else
+		shown.Rotation = 0
+		toast.slideFrom = os.clock()
+	end
 	task.delay(TOAST_TIME, function()
 		if toast.count ~= mine then
 			return
@@ -1263,9 +1427,19 @@ end
 -- Shows `text` (why an action was refused: "Not enough coins · need 90") in a red pill in the middle of the screen,
 -- just above the crosshair (user 2026-11-11: not over the Core's HP at the top), for a moment, over every menu, with a little shake; a new one replaces it. `color` paints good news instead.
 function Ui.toast(text: string, color: Color3?)
-	local toast = refusalToast or makeToast("Toast")
-	refusalToast = toast
-	showToast(toast, text, color or COLOR.Bad)
+	local toast = refusalToast
+	if not toast then
+		local made = makeToast("Toast")
+		local label = made.label
+		RunService.RenderStepped:Connect(function()
+			if label.Visible then
+				label.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE + slideDown(made))
+			end
+		end)
+		refusalToast = made
+		toast = made
+	end
+	showToast(toast :: Toast, text, color or COLOR.Bad)
 end
 
 -- Where news toasts sit: `anchor` gives the screen Y they sit just over and the X they centre on (the match's
@@ -1300,11 +1474,11 @@ function Ui.newsToast(text: string, color: Color3)
 					math.min(half + Ui.MARGIN, size.X / 2),
 					math.max(size.X - half - Ui.MARGIN, size.X / 2)
 				)
-				label.Position = UDim2.fromOffset(x, top - Ui.GAP - offset.Y)
+				label.Position = UDim2.fromOffset(x, top - Ui.GAP - offset.Y + slideDown(made))
 			else
 				local refusal = refusalToast
 				local lift = if refusal and refusal.label.Visible then refusal.label.AbsoluteSize.Y + Ui.GAP else 0
-				label.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE - lift)
+				label.Position = UDim2.new(0.5, 0, 0.5, -TOAST_ABOVE - lift + slideDown(made))
 			end
 		end)
 		newsToast = made

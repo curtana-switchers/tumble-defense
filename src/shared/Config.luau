@@ -5870,6 +5870,8 @@ Config.SOUNDS = {
 	-- UiSounds: the pointer reaching a button, and a click on something that does nothing.
 	UiHover = { id = "86401212317505", volume = 0.06, pitch = 1 },
 	UiTap = { id = "99284005994838", volume = 0.08, pitch = 1 },
+	-- A number ticking up on the end screen (UiJuice.tally; its pitch rises as it counts).
+	TallyTick = { id = "72069736832767", volume = 0.12, pitch = 1.1 },
 	-- A Tumble Pass tier reached (TumblePassToasts).
 	PassTier = { id = "80046877094119", volume = 0.6, pitch = 1 },
 	StatusRooted = { id = "115787760852568", volume = 0.4, pitch = 1 },
