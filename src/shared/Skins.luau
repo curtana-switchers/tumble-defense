@@ -13,6 +13,16 @@ local function key(color: Color3): string
 	return color:ToHex()
 end
 
+local function darken(color: Color3, amount: number): Color3
+	return color:Lerp(Color3.new(0, 0, 0), amount)
+end
+
+-- The builders' cog colours (Config.SKIN_TRIM.gear, its pinions and pawls darkened 0.3) and how much darker a cog is
+-- than the brass trim, by brightness.
+local GEAR = Config.SKIN_TRIM.gear
+local PINION = darken(GEAR, 0.3)
+local GEAR_DARKEN = 0.3
+
 -- The skin cosmetic `id` for a form (nil for none, an unknown id or a non-skin).
 local function skinOf(id: string?, form: string?): Types.Cosmetic?
 	local cosmetic: Types.Cosmetic? = if id then Config.COSMETICS[id] else nil
@@ -48,6 +58,15 @@ function Skins.paint(root: Instance, id: string?)
 	local list: { Types.ColorSwap } = cosmetic.swaps or {}
 	for _, swap in list do
 		swaps[key(swap.from)] = swap
+	end
+	-- The cogs follow the brass trim's swap, darkened as GEAR is from BRASS (pinions darker again); a glowing trim's
+	-- cogs are metal, so only the trim glows.
+	local brass = swaps[key(Config.SKIN_TRIM.brass)]
+	if brass then
+		local material = if brass.material == Enum.Material.Neon then Enum.Material.Metal else brass.material
+		local gear = darken(brass.to, GEAR_DARKEN)
+		swaps[key(GEAR)] = swaps[key(GEAR)] or { from = GEAR, to = gear, material = material }
+		swaps[key(PINION)] = swaps[key(PINION)] or { from = PINION, to = darken(gear, 0.3), material = material }
 	end
 	local parts: { BasePart } = {}
 	if root:IsA("BasePart") then

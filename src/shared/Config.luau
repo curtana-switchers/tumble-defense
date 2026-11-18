@@ -3932,6 +3932,9 @@ local TRIM = table.freeze({
 	darkWood = Color3.fromRGB(90, 60, 40),
 	iron = Color3.fromRGB(70, 70, 80),
 	steel = Color3.fromRGB(190, 195, 200),
+	-- The clockwork cogs (DefenseModel/WeaponModel GEAR; pinions and pawls are it darkened 0.3). Skins don't swap it
+	-- by hand: Skins.paint derives it from the brass swap (Cosmetic review, user 2026-11-18).
+	gear = Color3.fromRGB(170, 125, 45),
 })
 Config.SKIN_TRIM = TRIM
 -- A themed weapon skin's effects (Skins.weaponLook, 0.10.16.0): its projectiles, tracers, beams and the melee swing
