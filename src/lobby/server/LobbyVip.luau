@@ -1,7 +1,7 @@
 --!strict
--- The daily box's chests and the VIP lounge's DJ booth (user 2026-11-15; Common.DailyBox, DjService), built by
--- LobbyMap. A chest is a Model tagged DailyChest (attribute Box: "Free" or "Vip"; the client's DailyChest adds its
--- prompt, and floats and spins the VIP one) on a plinth outside the model. The booth's desk is tagged DjBooth (the
+-- The daily box's chest and the VIP lounge's DJ booth (user 2026-11-15; Common.DailyBox, DjService), built by
+-- LobbyMap. The chest is a Model tagged DailyChest (attribute Box "Free"; the client's DailyChest adds its prompt) on
+-- a plinth outside the model (the VIP chest went, user 2026-11-17). The booth's desk is tagged DjBooth (the
 -- client's DjBooth adds its prompt and spins the disco ball, `DiscoBall`). No two faces share a plane.
 local LobbyVip = {}
 
@@ -16,8 +16,6 @@ local WOOD_DARK = look("5E3E24", Enum.Material.Wood)
 local BRASS = look("CE9C42", Enum.Material.Metal)
 local GOLD = look("E2B84A", Enum.Material.Metal)
 local STONE = look("8E8578", Enum.Material.Slate)
-local MARBLE = look("F2E6C8", Enum.Material.Marble)
-local VELVET = look("6A2C9A", Enum.Material.Fabric)
 local DESK = look("2A2430", Enum.Material.SmoothPlastic)
 local DECK = look("16141A", Enum.Material.Metal)
 local SPEAKER = look("1E1C22", Enum.Material.Fabric)
@@ -75,80 +73,27 @@ local function disc(
 	)
 end
 
--- Box `box`'s chest at `frame` (its -Z, the lock's side, toward the players; Y its floor): a plinth, and on it the
--- chest model (a body, a rounded lid, bands and a lock; the VIP one bigger, velvet and gold with neon gems, floating
--- over a marble and gold plinth).
-function LobbyVip.chest(parent: Instance, frame: CFrame, box: "Free" | "Vip"): Model
-	local vip = box == "Vip"
-	local s = if vip then 1.3 else 1
-	local plinthTop = if vip then 1.2 else 0.6
-	if vip then
-		disc(parent, "ChestPlinth", frame, 0.5, 0.55, 4.4, GOLD)
-		disc(parent, "ChestPlinthTop", frame, plinthTop, 0.8, 3.8, MARBLE)
-	else
-		disc(parent, "ChestPlinth", frame, 0.3, 0.35, 3.8, STONE)
-		disc(parent, "ChestPlinthTop", frame, plinthTop, 0.4, 3.3, STONE)
-	end
+-- The daily box's chest at `frame` (its -Z, the lock's side, toward the players; Y its floor): a stone plinth, and on
+-- it the chest model (a body, a rounded lid, bands and a lock), sunk a little into the plinth.
+function LobbyVip.chest(parent: Instance, frame: CFrame): Model
+	local plinthTop = 0.6
+	disc(parent, "ChestPlinth", frame, 0.3, 0.35, 3.8, STONE)
+	disc(parent, "ChestPlinthTop", frame, plinthTop, 0.4, 3.3, STONE)
 	local model = Instance.new("Model")
-	model.Name = if vip then "VipChest" else "DailyChest"
-	-- The VIP chest floats (the client bobs and turns it).
-	-- (The free one sinks a little into its plinth.)
-	local base = frame * CFrame.new(0, plinthTop + (if vip then 1.5 else -0.05), 0)
-	local w, h, d = 4 * s, 2.2 * s, 2.6 * s
-	local bodyLook = if vip then VELVET else WOOD
-	local bandLook = if vip then GOLD else BRASS
-	local body = part(model, "Body", base * CFrame.new(0, h / 2, 0), Vector3.new(w, h, d), bodyLook)
+	model.Name = "DailyChest"
+	local base = frame * CFrame.new(0, plinthTop - 0.05, 0)
+	local w, h, d = 4, 2.2, 2.6
+	local body = part(model, "Body", base * CFrame.new(0, h / 2, 0), Vector3.new(w, h, d), WOOD)
 	-- The lid: a cylinder along X whose lower half sits inside the body, its ends just inside the body's sides.
-	cylinder(model, "Lid", base * CFrame.new(0, h, 0), w - 0.04, d - 0.04, if vip then VELVET else WOOD_DARK)
+	cylinder(model, "Lid", base * CFrame.new(0, h, 0), w - 0.04, d - 0.04, WOOD_DARK)
 	for _, x in { -0.3, 0.3 } do
-		part(model, "Band", base * CFrame.new(x * w, h / 2, 0), Vector3.new(0.35 * s, h + 0.1, d + 0.1), bandLook)
+		part(model, "Band", base * CFrame.new(x * w, h / 2, 0), Vector3.new(0.35, h + 0.1, d + 0.1), BRASS)
 		-- A hair narrower than the band under it, so their sides don't share a plane.
-		cylinder(model, "LidBand", base * CFrame.new(x * w, h, 0), 0.35 * s - 0.03, d + 0.08, bandLook)
+		cylinder(model, "LidBand", base * CFrame.new(x * w, h, 0), 0.35 - 0.03, d + 0.08, BRASS)
 	end
-	part(
-		model,
-		"Lock",
-		base * CFrame.new(0, h - 0.35 * s, -d / 2 - 0.055),
-		Vector3.new(0.7 * s, 0.8 * s, 0.15),
-		if vip then neon("FFD24A") else GOLD
-	)
-	if vip then
-		-- Gems half sunk into the lid's front between the bands, a hot pink seam where the lid shuts and a crown
-		-- of neon spikes on top.
-		local gems = { "FF4FA3", "4FE3FF", "7CFF6B", "FFB13B", "B57BFF" }
-		local radius = (d - 0.04) / 2
-		local tilt = math.rad(50)
-		for index, hex in gems do
-			local x = (index - 3) * 0.55
-			local ball = part(
-				model,
-				"Gem",
-				base * CFrame.new(x, h + radius * math.cos(tilt), -radius * math.sin(tilt)),
-				Vector3.new(0.5, 0.5, 0.5),
-				neon(hex)
-			) :: Part
-			ball.Shape = Enum.PartType.Ball
-		end
-		part(model, "Seam", base * CFrame.new(0, h - 0.1, 0), Vector3.new(w + 0.08, 0.16, d + 0.08), neon("FF4FA3"))
-		for index = 1, 3 do
-			local x = (index - 2) * 1.2
-			part(
-				model,
-				"Spike",
-				base * CFrame.new(x, h + d / 2 + 0.3, 0) * CFrame.Angles(0, math.rad(45), 0),
-				Vector3.new(0.5, 0.9, 0.5),
-				neon(gems[index + 1])
-			)
-		end
-		part(model, "Base", base * CFrame.new(0, 0.08, 0), Vector3.new(w + 0.3, 0.3, d + 0.3), GOLD)
-	end
-	for _, each in model:GetDescendants() do
-		if each:IsA("BasePart") then
-			each.CanCollide = not vip or each.Name == "Body"
-		end
-	end
+	part(model, "Lock", base * CFrame.new(0, h - 0.35, -d / 2 - 0.055), Vector3.new(0.7, 0.8, 0.15), GOLD)
 	model.PrimaryPart = body
-	model:SetAttribute("Box", box)
+	model:SetAttribute("Box", "Free")
 	model:AddTag("DailyChest")
 	model.Parent = parent
 	return model

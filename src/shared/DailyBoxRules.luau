@@ -1,7 +1,7 @@
 --!strict
 -- The daily box (user 2026-11-15; Config.DAILY_BOX, Common.DailyBox): each UTC day (DailyRules.day) a player opens
--- the free box once, a VIP the VIP chest once more, and anyone else, when Roblox serves them an ad, an ad's roll
--- once. A roll pays one reward by weight: a potion or a kit into the stock, XP Boost time, a piece of the next
+-- the free box once and, when Roblox serves them an ad, an ad's roll once (the VIP chest went in the free/paid
+-- audit, user 2026-11-17: a paid pass's random roll is a paid random item). A roll pays one reward by weight: a potion or a kit into the stock, XP Boost time, a piece of the next
 -- box-only cosmetic (Config.DAILY_BOX.set) or a few Cogs. Saved in the profile as `dailyBox` (the last day each box
 -- was opened) and `boxPieces` (pieces per cosmetic, kept after it's finished). Pure logic, testable through MCP.
 local Config = require(script.Parent.Config)
@@ -11,10 +11,10 @@ local StockRules = require(script.Parent.StockRules)
 
 local BOX = Config.DAILY_BOX
 
-export type Box = "Free" | "Vip" | "Ad"
+export type Box = "Free" | "Ad"
 export type RewardKind = "Potion" | "Kit" | "XpBoost" | "Piece" | "Cogs"
 -- The last UTC day (DailyRules.day) each box was opened (0: never).
-export type State = { day: number, vipDay: number, adDay: number }
+export type State = { day: number, adDay: number }
 export type Pieces = { [string]: number }
 -- One roll's reward: `good` for a potion or kit, `seconds` of XP Boost, `piece` (a cosmetic id, `finished` when this
 -- piece completed it) or `cogs`.
@@ -30,10 +30,10 @@ export type Odds = { kind: RewardKind, chance: number }
 
 local DailyBoxRules = {}
 
-DailyBoxRules.BOXES = table.freeze({ "Free", "Vip", "Ad" } :: { string })
+DailyBoxRules.BOXES = table.freeze({ "Free", "Ad" } :: { string })
 
 DailyBoxRules.ATTR = table.freeze({
-	-- Player: "day,vipDay,adDay" (`encodeState`).
+	-- Player: "day,adDay" (`encodeState`).
 	State = "DailyBox",
 	-- Player: pieces per box cosmetic (`encodePieces`).
 	Pieces = "BoxPieces",
@@ -69,13 +69,13 @@ local function count(value: unknown): number
 end
 
 function DailyBoxRules.newState(): State
-	return { day = 0, vipDay = 0, adDay = 0 }
+	return { day = 0, adDay = 0 }
 end
 
--- A saved state made safe (missing or broken fields read 0).
+-- A saved state made safe (missing or broken fields read 0; the retired VIP chest's `vipDay` is dropped).
 function DailyBoxRules.clean(raw: unknown): State
 	local state: { [string]: unknown } = if type(raw) == "table" then raw :: any else {}
-	return { day = count(state.day), vipDay = count(state.vipDay), adDay = count(state.adDay) }
+	return { day = count(state.day), adDay = count(state.adDay) }
 end
 
 -- Saved pieces made safe: box cosmetics only, whole counts above 0.
@@ -95,7 +95,7 @@ end
 
 -- The field of `state` that box `box` was last opened on.
 local function field(box: Box): string
-	return if box == "Vip" then "vipDay" elseif box == "Ad" then "adDay" else "day"
+	return if box == "Ad" then "adDay" else "day"
 end
 
 -- Whether box `box` may be opened on UTC day `today` (DailyRules.day).
@@ -213,7 +213,7 @@ function DailyBoxRules.today(now: number): number
 end
 
 function DailyBoxRules.encodeState(state: State): string
-	return `{state.day},{state.vipDay},{state.adDay}`
+	return `{state.day},{state.adDay}`
 end
 
 function DailyBoxRules.decodeState(value: unknown): State?
@@ -221,11 +221,11 @@ function DailyBoxRules.decodeState(value: unknown): State?
 		return nil
 	end
 	local parts = string.split(value, ",")
-	local day, vipDay, adDay = tonumber(parts[1]), tonumber(parts[2]), tonumber(parts[3])
-	if not (day and vipDay and adDay) then
+	local day, adDay = tonumber(parts[1]), tonumber(parts[2])
+	if not (day and adDay) then
 		return nil
 	end
-	return { day = day, vipDay = vipDay, adDay = adDay }
+	return { day = day, adDay = adDay }
 end
 
 function DailyBoxRules.encodePieces(pieces: Pieces): string

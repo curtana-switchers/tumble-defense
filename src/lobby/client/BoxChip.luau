@@ -1,6 +1,6 @@
 --!strict
 -- Lobby: the daily box's button in the top right bar (user 2026-11-15; DailyBoxRules, BoxMenu), beside the
--- playtime gift. While a box of the player's is ready (the free one, or a VIP's VIP chest) its glowing dot shows and
+-- playtime gift. While the player's daily box is ready its glowing dot shows and
 -- the gold arrow stands over that chest (LobbyGuide.setChest) and a tap sends it there (pointAt); otherwise it shows the time to the next box
 -- ("5h") and a tap says when. Resting the mouse on it or holding it explains the box.
 local CollectionService = game:GetService("CollectionService")
@@ -31,15 +31,11 @@ local function chestOf(box: string): BasePart?
 	return nil
 end
 
--- The box ready for the local player now ("Free", then "Vip"), or nil.
+-- The box ready for the local player now ("Free"), or nil.
 local function readyBox(): DailyBoxRules.Box?
-	local state, today, vip = BoxMenu.state()
-	if not state then
-		return nil
-	elseif DailyBoxRules.ready(state, "Free", today) then
+	local state, today = BoxMenu.state()
+	if state and DailyBoxRules.ready(state, "Free", today) then
 		return "Free"
-	elseif vip and DailyBoxRules.ready(state, "Vip", today) then
-		return "Vip"
 	end
 	return nil
 end
@@ -88,13 +84,10 @@ function BoxChip.start()
 		end
 		local ready = readyBox()
 		local chest = ready and chestOf(ready)
-		if ready and chest then
-			LobbyGuide.pointAt(chest)
-			Ui.toast(
-				if ready == "Vip" then "Your VIP chest waits in the VIP lounge" else "Your daily box is ready!",
-				COLOR.Good
-			)
-		elseif ready then
+		if ready then
+			if chest then
+				LobbyGuide.pointAt(chest)
+			end
 			Ui.toast("Your daily box is ready!", COLOR.Good)
 		else
 			local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))
@@ -110,7 +103,6 @@ function BoxChip.start()
 				{
 					text = "A free box every day at the chest in the hub: a potion, a kit, XP Boost, a cosmetic piece or Cogs.",
 				},
-				{ text = "VIPs open a second one in the VIP lounge.", color = COLOR.Vip },
 				{ text = "Tap: an arrow to your box when it's ready.", color = COLOR.Build },
 			},
 		}

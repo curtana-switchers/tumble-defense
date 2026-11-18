@@ -634,7 +634,7 @@ function LobbyHud.openEmote(id: string)
 	shopEmote(id)
 end
 
--- Opens the daily box menu at box `box` ("Free" or "Vip"; a chest, DailyChest).
+-- Opens the daily box menu at box `box` ("Free"; the chest, DailyChest).
 function LobbyHud.openBox(box: string)
 	boxOf(box)
 	openMenu("Box")

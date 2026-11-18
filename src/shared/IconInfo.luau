@@ -108,7 +108,7 @@ local INFO: { [string]: Info } = {
 	-- Menus.
 	Gift = { name = "Reward track", text = "What each account level pays" },
 	Chest = { name = "Rewards", text = "What your runs and levels earned, waiting to be claimed" },
-	DailyBox = { name = "Daily box", text = "A free box every day at the lobby's chest; VIPs open a second one" },
+	DailyBox = { name = "Daily box", text = "A free box every day at the lobby's chest" },
 	Music = { name = "Music", text = "The VIP lounge's DJ booth: VIPs pick the lobby's music for everyone" },
 	Piece = { name = "Cosmetic piece", text = "Pieces from daily boxes build box-only cosmetics" },
 	Lock = { name = "Unlocks", text = "Unlock weapons and traps for good" },

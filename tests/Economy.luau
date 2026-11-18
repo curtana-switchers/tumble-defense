@@ -150,7 +150,7 @@ local out = {
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
 	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount, 1 in {DEAL_EVERY} on a daily deal at {CogPrices.dealShare()} of its price) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
 	"",
-	"| Runs a day | Win rate | Buys | First unlock | First map | Every form | Every map | Everything | Account 10 | Account 30 | Stage 10 | Every stage |",
+	"| Runs a day | Win rate | Buys | First unlock | Second map | Every form | Every map | Everything | Account 10 | Account 30 | Stage 10 | Every stage |",
 	"|---|---|---|---|---|---|---|---|---|---|---|---|",
 }
 local MARKS = { 25, 50, 100, 200, 300 }

@@ -2,9 +2,8 @@
 -- Lobby: the daily box menu (user 2026-11-15; DailyBoxRules, Common.DailyBox), opened at a chest (DailyChest) as
 -- one of LobbyHud's menus ("Box"), phone-first. The box's picture beside its state (ready, or the time to the next
 -- one) and Open (RequestOpenBox); its odds as icon chips (the piece drops out once every box cosmetic is finished);
--- the next box cosmetic's pieces. Under them, one line for the second roll: on the free box a VIP is sent to the
--- lounge's VIP chest, anyone else shown the VIP pass (RequestBuyPass) or, once they've opened today's box and Roblox
--- has an ad for them (AdAvailability), an ad's roll (RequestOpenBox "Ad"). The VIP chest shows the pass to a guest.
+-- the next box cosmetic's pieces. Under them, once they've opened today's box and Roblox has an ad for them
+-- (AdAvailability), one line for an ad's roll (RequestOpenBox "Ad"). (The VIP chest went, user 2026-11-17.)
 -- Opening shakes the chest, then the reward pops up over the menu (Nice! closes it); a roll opened with the menu
 -- shut (an ad's) toasts instead.
 local Players = game:GetService("Players")
@@ -17,7 +16,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
-local Products = require(ReplicatedStorage.Shared.Products)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -53,18 +51,17 @@ function BoxMenu.timeText(seconds: number): string
 	return `{math.max(math.ceil(seconds), 0)}s`
 end
 
--- The local player's box state, today and whether they own VIP.
-function BoxMenu.state(): (DailyBoxRules.State?, number, boolean)
+-- The local player's box state and today.
+function BoxMenu.state(): (DailyBoxRules.State?, number)
 	local player = Players.LocalPlayer
 	local state = DailyBoxRules.decodeState(player:GetAttribute(ATTR.State))
 	local today = DailyBoxRules.today(math.floor(workspace:GetServerTimeNow()))
-	return state, today, player:GetAttribute(Products.passAttr("Vip")) == true
+	return state, today
 end
 
 function BoxMenu.new(gui: ScreenGui): Menu
 	local player = Players.LocalPlayer
 	local openRemote = Remotes.get("RequestOpenBox")
-	local buyPass = Remotes.get("RequestBuyPass")
 	local inner = WIDTH - 2 * Ui.PAD
 
 	local menu = Ui.menu(gui, "DailyBox", "DAILY BOX")
@@ -73,7 +70,6 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	Ui.belowTop(menu)
 	Ui.scaled(menu)
 	local close = Ui.closeButton(menu)
-	local plaque = menu:FindFirstChild("Title") :: TextLabel
 
 	local y = Ui.HEADER
 	local picture = Instance.new("Frame")
@@ -173,27 +169,19 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	local onExtra: (() -> ())? = nil
 
 	local function refresh()
-		local state, today, vip = BoxMenu.state()
+		local state, today = BoxMenu.state()
 		local pieces = DailyBoxRules.decodePieces(player:GetAttribute(ATTR.Pieces))
-		plaque.Text = if box == "Vip" then "VIP CHEST" else "DAILY BOX"
-		pictureStroke.Color = if box == "Vip" then COLOR.Vip else COLOR.Brass
-		local guest = box == "Vip" and not vip
-		local ready = state ~= nil and DailyBoxRules.ready(state, box, today) and not guest
+		local ready = state ~= nil and DailyBoxRules.ready(state, box, today)
 		local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))
 		-- One line each (the status has room for one beside the picture).
-		if guest then
-			status.Text = "For VIPs, every day"
-			status.TextColor3 = COLOR.Vip
-		elseif ready then
+		if ready then
 			status.Text = "Ready to open!"
 			status.TextColor3 = COLOR.Coin
 		else
 			status.Text = `Next box in {BoxMenu.timeText(left)}`
 			status.TextColor3 = COLOR.Cream
 		end
-		openButton.Text = if guest then `Get VIP · {Products.priceText("Pass", "Vip")}` else "Open"
-		Ui.paint(openButton, if guest then COLOR.Vip elseif ready and not waiting then COLOR.Good else COLOR.Off)
-		openButton.TextColor3 = if guest then COLOR.Ink else COLOR.Cream
+		Ui.paint(openButton, if ready and not waiting then COLOR.Good else COLOR.Off)
 
 		local rows = {}
 		for _, entry in DailyBoxRules.odds(pieces) do
@@ -215,31 +203,16 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		yy += LINE + Ui.GAP
 
 		onExtra = nil
-		extra.Visible = true
 		extra.Position = UDim2.fromOffset(Ui.PAD, yy)
 		local adReady = state ~= nil and DailyBoxRules.ready(state, "Ad", today)
-		if
-			box == "Vip" or (box == "Free" and vip and state ~= nil and not DailyBoxRules.ready(state, "Vip", today))
-		then
-			extra.Visible = false
-		elseif vip then
-			extra.Text = "Your VIP chest waits in the VIP lounge"
-			Ui.paint(extra, COLOR.WoodDark)
-			extra.TextColor3 = COLOR.Vip
-		elseif not ready and adReady and AdAvailability.available() then
+		extra.Visible = not ready and adReady and AdAvailability.available()
+		if extra.Visible then
 			extra.Text = "Watch an ad: open one more box"
 			Ui.paint(extra, COLOR.Blue)
 			extra.TextColor3 = COLOR.Cream
 			onExtra = function()
 				AdAvailability.used()
 				openRemote:FireServer("Ad")
-			end
-		else
-			extra.Text = `VIP: a second box every day · {Products.priceText("Pass", "Vip")}`
-			Ui.paint(extra, COLOR.WoodDark)
-			extra.TextColor3 = COLOR.Vip
-			onExtra = function()
-				buyPass:FireServer("Vip")
 			end
 		end
 		if extra.Visible then
@@ -250,10 +223,8 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	end
 
 	openButton.Activated:Connect(function()
-		local state, today, vip = BoxMenu.state()
-		if box == "Vip" and not vip then
-			buyPass:FireServer("Vip")
-		elseif waiting then
+		local state, today = BoxMenu.state()
+		if waiting then
 			return
 		elseif state and DailyBoxRules.ready(state, box, today) then
 			waiting = true
@@ -293,7 +264,6 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			AchievementToasts.push(`Daily box: {text}`, COLOR.Good, "Unlock")
 			return
 		end
-		box = opened :: DailyBoxRules.Box
 		local shake = TweenService:Create(
 			chest,
 			TweenInfo.new(SHAKE / 8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true),
@@ -306,7 +276,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			waiting = false
 			Icons.paint(revealIcon, DailyBoxRules.icon(reward) :: any)
 			revealText.Text = text
-			revealStroke.Color = if opened == "Vip" then COLOR.Vip else COLOR.Coin
+			revealStroke.Color = COLOR.Coin
 			reveal.Visible = menu.Visible
 			if menu.Visible then
 				Sounds.play(if reward.finished then "Achievement" else "Unlock")
@@ -317,7 +287,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			refresh()
 		end)
 	end)
-	for _, attribute in { ATTR.State, ATTR.Pieces, Products.passAttr("Vip") } do
+	for _, attribute in { ATTR.State, ATTR.Pieces } do
 		player:GetAttributeChangedSignal(attribute):Connect(function()
 			if menu.Visible then
 				refresh()

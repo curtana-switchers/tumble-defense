@@ -570,8 +570,7 @@ end
 
 -- The VIP lounge (0.8.16.0; layout user 2026-11-15: everything out of the way): the VIP pad against the left wall
 -- by its near window (a map pad slot's spot and signs), the DJ booth's back against the right wall between its
--- windows, facing the pad, a seat either side by the far windows, the VIP chest in the far right corner beside the
--- Core statue.
+-- windows, facing the pad, a seat either side by the far windows, the Core statue at the far end.
 local function vipLounge(parent: Instance, frame: CFrame)
 	queuePad(parent, frame, "Vip", Color3.fromRGB(226, 184, 74), -SLOT_SIDE, WINDOW_OUT[1], nil, true)
 	-- The booth's deck reaches 1.4 behind its middle: 0.3 clear of the wall's inner face. Its speaker towers (5.3
@@ -584,14 +583,6 @@ local function vipLounge(parent: Instance, frame: CFrame)
 			frame:VectorToWorldSpace(-Vector3.xAxis)
 		),
 		HEIGHT
-	)
-	LobbyVip.chest(
-		parent,
-		CFrame.lookAlong(
-			at(frame, wallFace - 4.5, SPOKE_FLOOR + 0.1, 110.5).Position,
-			frame:VectorToWorldSpace(Vector3.new(-0.5, 0, 1))
-		),
-		"Vip"
 	)
 	part(
 		parent,
@@ -964,7 +955,7 @@ local function hub()
 	-- Each stall's boiler stands on the side away from its counter's clutter (LobbyClutter).
 	stall(model, "LoadoutStall", facing(-22.5, 0), 0, "Loadout", "LoadoutStall", "LOADOUT", "Loadout", 1)
 	-- 22.5 (the Unlocks kiosk's spot until 0.8.3.0): the daily box's chest, facing the spawn (LobbyVip).
-	LobbyVip.chest(model, facing(22.5, 0), "Free")
+	LobbyVip.chest(model, facing(22.5, 0))
 	stall(model, "DailyKiosk", facing(-157.5, 0), 0, "Daily", "LobbyKiosk", "DAILY GOALS", "Calendar", -1)
 	stall(model, "PassKiosk", facing(-112.5, 0), 0, "Pass", "LobbyKiosk", "TUMBLE PASS", "Pass", 1)
 	local board = part(model, "LeaderboardBoard", facing(157.5, 8), Vector3.new(16, 12, 0.8), BEAM)

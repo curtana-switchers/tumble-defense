@@ -2,7 +2,7 @@
 -- Lobby: unlocking a locked weapon or trap for good, from the loadout menu (LoadoutMenu: a locked form tapped, on any
 -- subtab or DEALS): a confirm (ConfirmBox) with its Cog price at its best discount (UnlockRules.price: a first buy or
 -- today's deal), then RequestUnlockForm, or its Robux price beside it (RobuxUnlock, user 2026-11-14); short of Cogs,
--- the confirm says how many it needs and offers Robux alone. A toast and
+-- the confirm says how many more it needs and where Cogs come from, Robux beside it. A toast and
 -- a sound say when a form joined your forms (a new trap fills a free slot of the loadout by itself). Reads the
 -- player attributes UnlockRules.ATTR and AccountRules.ATTR.Cogs. Replaced the lobby's unlock viewer (0.8.3.0).
 local Players = game:GetService("Players")
@@ -49,15 +49,21 @@ function UnlockAsk.ask(id: string)
 	local robux = RobuxUnlock.priceText(id)
 	if problem == "TooPoor" then
 		Sounds.play("PlaceDenied")
+		-- The Cog path first (free/paid audit, user 2026-11-17: never Robux as the only way on); Robux beside it.
 		ConfirmBox.ask({
 			icon = "Cog",
 			title = nameOf(id),
-			text = `Not enough Cogs: {price}{UnlockRules.discountNote(id, unlocks, deals, kept)}, you have {cogs}. Unlock it with Robux?`,
-			action = robux,
-			color = Ui.COLOR.Robux,
-			onConfirm = function()
-				RobuxUnlock.buy(id)
-			end,
+			text = `{price} Cogs{UnlockRules.discountNote(id, unlocks, deals, kept)}, you have {cogs}: {price - cogs} more. Runs, daily goals and the daily box earn Cogs`,
+			action = "Keep playing",
+			color = Ui.COLOR.Blue,
+			onConfirm = function() end,
+			alt = {
+				text = robux,
+				color = Ui.COLOR.Robux,
+				onPick = function()
+					RobuxUnlock.buy(id)
+				end,
+			},
 		})
 		return
 	end

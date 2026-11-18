@@ -14,13 +14,29 @@ Answer inline or in chat; Claude removes items once settled. Defaults up to 0.4.
 - 0.9.43.0 More daily deals defaults (reversible, review at the M9 playtest): late on, when fewer than 6 (+2 VIP) forms are left to buy, every form left is simply on a deal (no bigger cut or Cog make-up); the roll tops up with extra weapons once traps run short (1 weapon first, as before). The economy sim now assumes 1 buy in 2 lands on a deal (was 1 in 3); with -15% the forms cost about 3% more in all than with 2 at -30%.
 - 0.9.44.0+ Balance pass defaults (reversible, review at the M9 playtest): stage HP retuned (x0.8 to x1.22) with a per-group trim (`Config.MAP_GROUP_RUNS` `hp`) so every map's stage 10 asks 3.4-3.6x its stage 1 in smooth steps (docs/ttk-tables.md, Stage curve); thread steps 60/80/100% (you set 50/75/100% in 0.9.34.0; a run fills few slots twice, so at 50% most number Commons gave half what they did before tiers; to undo, `Config.THREAD_STEPS`). 0.9.44.1: Castle Keep's Castle and Garden 8 up (were 6, ramps 4 cells) and its hedges 8 high, Cathedral's Stage 8 up (was 6, ramps cut 1 cell into it): their lane-side faces take 2x2 wall traps (1x1-only wall cells: Castle 100 -> 62, the rest one-cell door jambs; Cathedral 36 -> 20, thin posts). Night Market's Stage left at 4: its 1-row faces (sides and back) face no lane (every route meets the ramp's north end), and raising it needs a 4-cell ramp that cuts the plaza's side routes off. 0.9.44.2 (2x2 follow-ups): Icicle Tiles add 2 Chilled a hit (`elementStacks`); Chakram Launcher x1.5 cost and upgrades (210; its 8-stud line hits about twice as many); Mana Crystal reach 12 / 16 (was 10 / 13: a quarter as many 2x2 traps fit in reach); the Healing Flower also mends damaged defenses in reach (Thorn Hedges, Decoys, boss-hit traps) at 1.5x its heal, whole HP (`Config.SUPPORT.flowerDefenses`); Snare, Jinx Sigil, Lava Cauldron and the towers keep their stats (single target, radius or reach-based, so the footprint doesn't change what one does); no in-run coin change: a lane still has far more 2x2 slots than a run's coins fill (Millbrook about 130 wall and more floor slots against some 12 fully upgraded traps a run), so coins only pile up when players crowd one kill box, where upgrades and the shop take them; play it and say if runs feel too rich. 0.9.44.3: the daily box odds settled at Potion 40, Kit 20, XP Boost 15, Piece 15, Cogs 10 (were 45/20/15/12/8; pieces 5 / 8 / 12 kept): the first box cosmetic in about 33 days of free rolls, all three in about 5-6 months (half with a second roll); the economy sim now counts the Challenges' first-win bonuses and the box's Cogs: nothing else changed (every form at about 185-210 runs, everything 184-260; the bonuses are about 15% of a 3-runs-a-day player's Cogs).
 
-## To do on the Creator dashboard (before launch)
-- 45 developer products, ids into `Config.PRODUCTS`: the theme products (9 themes x Bundle, Confetti, Core, Weapons, Traps; suggested Confetti 49, Core 79, Weapon Skins 99, Trap Skins 199, Bundle 299) into `themeIds`. The 6 emote products wait for emotes (`Config.EMOTES_ON`, After launch).
-- 3 Robux unlock products into `Config.PRODUCTS`: UnlockSmall, UnlockMedium, UnlockLarge (suggested 75 / 100 / 150 R$; forms by base price, `Config.ROBUX_UNLOCK`). The old Keep It product is gone (it never had an id).
-- 3 supply crate products into `Config.PRODUCTS`: SupplySmall, SupplyMedium, SupplyLarge (suggested 49 / 99 / 199 R$; contents in `Config.SUPPLY_CRATES`). The Repair All product is now AutoRepair (it never had an id).
-- 2 Robux title effect products into `Config.PRODUCTS` as `titleIds`: TitleShimmer and TitleRainbow (suggested 99 / 149 R$; 0.9.36.0, Config.TITLE_LOOKS).
-- 1 Starter Pack product into `Config.PRODUCTS` as StarterPack (suggested 99 R$; once per player, the game refuses a second).
-- 1 game pass, the Tumble Pass, into `Config.PASSES.TumblePass` (suggested 399 R$; replaces the old `Season1` pass, never made).
+## Launch manifest (free/paid audit, user 2026-11-17)
+Every pass and product, its key, suggested price (Managed Pricing sets the real one) and whether it sells at launch. Held-back items are hidden everywhere (never "Not for sale yet"). The Cosmetic review adds the themes on sale; the Robux products step creates the launch ones and puts the ids in `Config.PASSES` / `Config.PRODUCTS`. About 9,600 R$ in all at these prices.
+
+**Passes** (one-time)
+- `Vip` VIP 399, launch. A pass, not a subscription (a subscription later would be a new perk set; the pass's perks never move). No VIP chest (dropped 2026-11-17).
+- `TumblePass` Tumble Pass 399, launch. Its free track is final as of today (50 Cogs a tier, Hush Confetti at 10, Quiet Keeper at 20, 300 Cogs at 30): after launch it only grows.
+- `LoadoutPresets` Loadout Presets 99, launch.
+- `AllWeapons` 999, `AllTraps` 1,499, `AllMaps` 1,499, launch (built in Catalog changes; prices raised for new buyers as content is added).
+
+**Products**
+- Unlock Everything: three products at falling prices from 4,500 by how much the player owns, launch (Catalog changes).
+- `StarterPack` 99, launch (once per player).
+- `UnlockSmall` / `UnlockMedium` / `UnlockLarge` 75 / 100 / 150, launch.
+- In-run helpers, launch (Casual runs only): `BuyIn` Second Chance 49, `CoinPouch` 25, `TeamPouch` 75, `Overclock` 35, `SpeedBoots` 25, `RegenTonic` 25, `AutoRepair` 25, `XpBoost` 49, `PartyXpBoost` 149 (suggested by Claude, not yet reviewed).
+- `SupplySmall` / `SupplyMedium` / `SupplyLarge` 49 / 99 / 199, launch.
+- Title effects 6 x `Title<id>`: Shimmer 99, Rainbow 149, Sunset, Lagoon, Royal, Lantern Glow (prices with Catalog changes; 248 R$ is Shimmer + Rainbow), launch.
+- Themes: 3 products per theme, `<Theme>Bundle` 299, `<Theme>Confetti` 49, `<Theme>Weapons` 99 (27 for 9 themes, was 45: Trap Skins and the Core only in the Bundle). Which themes sell at launch: the Cosmetic review.
+- `AdXpRun`, `AdDailyBox`: ad rewards, never sold; only once Roblox serves ads.
+- Emotes `Emote<id>`: held back (`Config.EMOTES_ON`, After launch).
+
+**Settings on the dashboard**
+- Private servers: priced low, about 50-100 R$ a month (they can go free later, never back).
+- Cog prices and earn rates stay at today's values as the ceiling: after launch they only get more generous (Config and `CogPrices`). The second map (Millbrook Farm, 2,500 Cogs at the first-buy discount) takes about 6 runs when saved for (tests/Economy.luau, Second map column).
 
 ## Playtests
 - One combined M5 + M6 checklist, in ROADMAP (M6). The 2026-11-09 list was played at the 2026-11-12 checkpoint.

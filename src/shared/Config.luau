@@ -5228,14 +5228,14 @@ Config.PLAYTIME = table.freeze({
 	repeats: { boost: number, potions: number, enduring: number },
 }
 -- The daily box (user 2026-11-15; DailyBoxRules, Common.DailyBox): each UTC day everyone opens the free box (the hub's
--- chest), VIPs a second roll from the VIP chest in their lounge, and others, once Roblox serves them rewarded ads,
--- a second roll from an ad (AdDailyBox). A roll pays one reward, picked by `weight` from `rolls`: a potion into the
--- stock (an Enduring one with chance `enduring`), a kit (or Auto Repair), `xpBoost` seconds of the XP Boost, a
+-- chest) and, once Roblox serves them rewarded ads, a second roll from an ad (AdDailyBox; the VIP chest went in the
+-- free/paid audit, user 2026-11-17: a paid pass's random roll is a paid random item). A roll pays one reward, picked
+-- by `weight` from `rolls`: a potion into the stock (an Enduring one with chance `enduring`), a kit (or Auto Repair), `xpBoost` seconds of the XP Boost, a
 -- piece of the next box-only cosmetic (`set`, in order: `box` pieces finish each; once all are finished the piece
 -- roll drops out) or Cogs from `cogs.min` to `cogs.max` in steps of `cogs.step` (only a little: they pile up). The
 -- odds are shown at the chest. Settled in the 0.9.44.3 Balance pass (were 45/20/15/12/8): with one roll a day the
 -- first box cosmetic (5 pieces) takes about 33 days and all three (25) about 5-6 months, half that with a second
--- roll (VIP or an ad); Cogs average 10 a roll (tests/Economy.luau counts them).
+-- roll (an ad); Cogs average 10 a roll (tests/Economy.luau counts them).
 Config.DAILY_BOX = table.freeze({
 	rolls = table.freeze({
 		table.freeze({ kind = "Potion", weight = 40 }),

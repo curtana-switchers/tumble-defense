@@ -95,7 +95,7 @@ Remotes.NAMES = table.freeze({
 	"RequestClaimPlaytime",
 	-- () Lobby: watch a rewarded ad that doubles the next run's form XP (Common.XpBoosts).
 	"RequestAdXpRun",
-	-- (box: "Free" | "Vip" | "Ad") Lobby: open today's daily box of that kind; "Ad" shows a rewarded ad first
+	-- (box: "Free" | "Ad") Lobby: open today's daily box of that kind; "Ad" shows a rewarded ad first
 	-- (Common.DailyBox).
 	"RequestOpenBox",
 	-- (track: index into Config.DJ.tracks) Lobby, VIPs: the lobby's music for everyone (DjService).

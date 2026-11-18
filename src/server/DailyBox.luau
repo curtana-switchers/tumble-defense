@@ -1,7 +1,7 @@
 --!strict
 -- The daily box (user 2026-11-15; DailyBoxRules, Config.DAILY_BOX): RequestOpenBox("Free") opens today's free box
--- (the hub's chest), ("Vip") a VIP pass owner's VIP chest, ("Ad") shows a rewarded ad (AdService) to a player
--- without VIP, whose reward (product AdDailyBox, Marketplace) opens their ad roll. Each once a UTC day, saved in the
+-- (the hub's chest), ("Ad") shows a rewarded ad (AdService), whose reward (product AdDailyBox, Marketplace) opens
+-- the player's ad roll (VIPs too since the VIP chest went, user 2026-11-17). Each once a UTC day, saved in the
 -- profile (`dailyBox`). A roll's goods go into the stock (Common.Stock), its XP Boost time onto the XP Boost
 -- (Common.XpBoosts), its Cogs through AccountLevel, its piece into `boxPieces`, the cosmetic saved as owned once
 -- its pieces are all in (Common.Cosmetics). Mirrored as the player attributes DailyBoxRules.ATTR. The lobby only,
@@ -36,10 +36,6 @@ end
 local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(ATTR.State, DailyBoxRules.encodeState(data.dailyBox))
 	player:SetAttribute(ATTR.Pieces, DailyBoxRules.encodePieces(data.boxPieces))
-end
-
-local function isVip(player: Player): boolean
-	return Marketplace.ownsPass(player, "Vip")
 end
 
 -- Opens box `box` for `player` if it's ready today: rolls, pays, saves and reveals. True when it did.
@@ -85,12 +81,8 @@ function DailyBox.start()
 			return
 		elseif box == "Free" then
 			open(player, "Free")
-		elseif box == "Vip" then
-			if isVip(player) then
-				open(player, "Vip")
-			end
-		elseif not isVip(player) and DailyBoxRules.ready(data.dailyBox, "Ad", today()) then
-			-- The ad's roll is for players without VIP (theirs is the VIP chest); the grant comes as AdDailyBox.
+		elseif DailyBoxRules.ready(data.dailyBox, "Ad", today()) then
+			-- The grant comes as AdDailyBox.
 			AdService.show(player, "AdDailyBox")
 		end
 	end)
@@ -99,10 +91,9 @@ function DailyBox.start()
 		if not data then
 			return false
 		end
-		-- Only an ad opens it: nothing random is sold for Robux (a client can prompt any product), and a VIP's
-		-- second roll is the VIP chest. Already opened today (a retried grant): nothing more. Either way the receipt
-		-- is settled.
-		if source ~= "Ad" or isVip(player) then
+		-- Only an ad opens it: nothing random is sold for Robux (a client can prompt any product). Already opened
+		-- today (a retried grant): nothing more. Either way the receipt is settled.
+		if source ~= "Ad" then
 			warn(`[DailyBox] {player.Name}'s AdDailyBox from {source} opens nothing`)
 		else
 			open(player, "Ad")
