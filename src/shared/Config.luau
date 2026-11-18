@@ -3618,18 +3618,22 @@ Config.TITLES = table.freeze({
 	Hexmaster = "Hexmaster",
 	Armsmaster = "Armsmaster",
 	Elementalist = "Elementalist",
+	Threadweaver = "Threadweaver",
 	-- The Starter Pack's (Config.STARTER_PACK).
 	Starter = "Starter",
 } :: { [string]: string })
 -- Codex discovery (CodexRules, user 2026-11-12): each entry found pays `cogs` once; finding a whole tab earns its
--- title (TitleIds). Provisional (flagged on the economy rerun task).
+-- title (TitleIds). Provisional (flagged on the economy rerun task). A thread (the Threads tab, user 2026-11-18)
+-- pays `threadCogs`: there are some 160, dealt often.
 Config.CODEX = table.freeze({
 	cogs = 25,
+	threadCogs = 10,
 	titles = table.freeze({
 		Enemies = "MonsterHunter",
 		Statuses = "Hexmaster",
 		Forms = "Armsmaster",
 		Combos = "Elementalist",
+		Threads = "Threadweaver",
 	}) :: { [string]: string },
 })
 -- The equipped title over a player's head (Common.Titles): its height above the head's middle and its size in

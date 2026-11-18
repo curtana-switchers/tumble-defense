@@ -13,7 +13,7 @@
 -- Clients read the Perks, PerkOffers and PerkPicked player attributes and MatchState's
 -- Dares (PerkRules.ATTR).
 -- In Studio, ServerStorage.DebugGivePerk (BindableEvent: player, card text as PerkRules.encodeCard) gives a
--- player a card that fits, outside the Perk phase too, for tests.
+-- player a card that fits, outside the Perk phase too, and DebugDealPerks (player) deals them a hand now, for tests.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -65,8 +65,11 @@ local state: Instance
 local loadoutOf: Loadout
 local roundOf: () -> number
 local specsListener: ((player: Player, form: Types.DefenseId) -> ())?
--- Players who may use the Threads tab without cheat mode (the Testing Range: `openThreads`).
+local dealtListener: ((player: Player, cards: { Types.PerkCard }) -> ())?
+-- Players who may use the Threads tab without cheat mode (the Testing Range, the Practice Yard: `openThreads`), and
+-- the threads each may pick there (the Practice Yard: those their Codex has found), nil for all.
 local threadsOpen: ((player: Player) -> boolean)?
+local threadUsable: ((player: Player, perk: Types.PerkId) -> boolean)?
 
 local function show(player: Player, holder: Holder)
 	player:SetAttribute(ATTR.Perks, PerkRules.encodeSet(holder.set))
@@ -266,6 +269,9 @@ function PerkService.deal(players: { Player })
 		holder.picked = #holder.offers == 0
 		holder.choice, holder.choiceBack = nil, false
 		show(player, holder)
+		if dealtListener then
+			dealtListener(player, holder.offers)
+		end
 	end
 end
 
@@ -334,9 +340,19 @@ function PerkService.specs(player: Player, form: Types.DefenseId): string?
 	return if specs and #specs > 0 then table.concat(specs, ",") else nil
 end
 
--- The Testing Range: players `allowed` says are in it add and remove threads and Boons freely (RequestRangePerk).
-function PerkService.openThreads(allowed: (player: Player) -> boolean)
-	threadsOpen = allowed
+-- The Testing Range and the Practice Yard: players `allowed` says are in it add and remove threads and Boons freely
+-- (RequestRangePerk; RequestClearPerks takes them all off), those `usable` allows (nil: any) for their weapon and
+-- loadout forms.
+function PerkService.openThreads(
+	allowed: (player: Player) -> boolean,
+	usable: ((player: Player, perk: Types.PerkId) -> boolean)?
+)
+	threadsOpen, threadUsable = allowed, usable
+end
+
+-- Calls `listener` with the threads on the cards' fronts each time `player` is dealt a hand (the Codex finds them).
+function PerkService.onDealt(listener: (player: Player, cards: { Types.PerkCard }) -> ())
+	dealtListener = listener
 end
 
 -- Calls `listener` when `player` takes a thread for `form`.
@@ -421,12 +437,18 @@ function PerkService.start(
 	-- The Threads tab (SandboxMenu): cheat mode anywhere, or the Testing Range (`openThreads`).
 	local function toggle(player: Player, text: unknown)
 		local holder, card = holders[player], PerkRules.decodeCard(text :: string)
-		local weapon = loadoutOf(player)
+		local weapon, placed, bar = loadoutOf(player)
 		if not holder or not card or not weapon then
 			return
 		end
-		if not TestRules.cheating(player) and not (threadsOpen and threadsOpen(player)) then
-			return
+		if not TestRules.cheating(player) then
+			if not (threadsOpen and threadsOpen(player)) or Config.PERKS[card.perk].kind == "Dare" then
+				return
+			elseif threadUsable and not threadUsable(player, card.perk) then
+				return
+			elseif card.form and not table.find(formsFor(placed, bar), card.form) then
+				return
+			end
 		end
 		if PerkRules.toggle(holder.set, card, weapon) then
 			local stats = Config.PERKS[card.perk]
@@ -446,6 +468,27 @@ function PerkService.start(
 		end
 	end
 	RemoteService.listen("RequestRangePerk", { Validate.string(64, 1) }, toggle)
+	-- Every thread and Boon off at once (the Practice Yard's Clear all).
+	RemoteService.listen("RequestClearPerks", {}, function(player)
+		local holder = holders[player]
+		if not holder or not (threadsOpen and threadsOpen(player)) then
+			return
+		end
+		for _, perk in holder.set.boons do
+			BuffService.remove(player, `Perk:{perk}`)
+		end
+		local forms: { Types.DefenseId } = {}
+		for form in holder.set.specs do
+			table.insert(forms, form)
+		end
+		holder.set = PerkRules.newSet()
+		show(player, holder)
+		if specsListener then
+			for _, form in forms do
+				specsListener(player, form)
+			end
+		end
+	end)
 	if Config.TEST_BUILD then
 		RemoteService.listen("RequestCheatPerk", { Validate.string(64, 1) }, toggle)
 		-- Adds a stack of a team Dare, or takes all of its stacks away when it has Config.DARE_STACKS.
@@ -489,6 +532,15 @@ function PerkService.start(
 			end
 		end)
 		debugGive.Parent = ServerStorage
+		-- Deals `player` a hand now, as after a won round (the Codex's thread finds; `finish` isn't called).
+		local debugDeal = Instance.new("BindableEvent")
+		debugDeal.Name = "DebugDealPerks"
+		debugDeal.Event:Connect(function(player: unknown)
+			if typeof(player) == "Instance" and player:IsA("Player") then
+				PerkService.deal({ player })
+			end
+		end)
+		debugDeal.Parent = ServerStorage
 	end
 end
 

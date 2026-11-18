@@ -1,18 +1,20 @@
 --!strict
 -- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means (names
--- and lines from IconInfo, as the tooltips). Seven tabs in the header row left of the X: Icons (money, families,
--- stats, perk conditions, shop, match, progress, match stats, perks, menus), Statuses (all 17, by what they do),
--- Combos (surfaces, reactions and surface combos, each with its recipe row: what makes it, or the statuses a surface
--- gives; and how they stack), Enemies (the bestiary, traits and kinds), Forms (every weapon and trap) and
--- Strategies (how to beat each kind of enemy), then Odds (the daily box's odds for the local player, BoxOddsList, user
--- 2026-11-18); each but Odds a scrolling list of groups of entries in two columns, each an
--- icon, its name and a line. The bestiary, statuses, combos and forms are found by playing (CodexRules, the local
--- player's CodexRules.ATTR.Found): until then an entry reads "???" with a hint and its Cogs, an enemy or form as a
--- dark silhouette, a status or combo as a lock (a combo keeps its recipe row, so it hints what to try);
+-- and lines from IconInfo, as the tooltips). Eight tabs in the header row left of the X, each as wide as its name
+-- needs plus a share of the rest: Icons (money, families, stats, perk conditions, shop, match, progress, match stats,
+-- perks, menus), Statuses (all 17, by what they do), Combos (surfaces, reactions and surface combos, each with its
+-- recipe row: what makes it, or the statuses a surface gives; and how they stack), Enemies (the bestiary, traits and
+-- kinds), Forms (every weapon and trap), Threads (every Common, Boon and Rare, user 2026-11-18: a trading-card binder,
+-- ThreadBinder, under four index tabs, each with its finds: Commons, Boons, weapon Rares, trap Rares) and Strategies (how to beat each kind of enemy), then Odds (the daily box's odds for the local player,
+-- BoxOddsList, user 2026-11-18); each but Odds a scrolling list of groups of entries in two columns, each an
+-- icon, its name and a line. The bestiary, statuses, combos, forms and threads are found by playing (CodexRules, the
+-- local player's CodexRules.ATTR.Found): until then an entry reads "???" with a hint and its Cogs, an enemy or form as
+-- a dark silhouette, a status, combo or thread as a lock (a combo keeps its recipe row, so it hints what to try);
 -- each such group's title counts its finds. Enemies and forms show their models (EnemyLook, Thumbnail), built the
 -- first time their tab shows; holding a found form reads it in words (IconTips). The shop's size (Ui.fullScreen,
 -- LoadoutMenu.SIZE) over a backdrop, the X inside its corner.
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
 
 local BoxOddsList = require(script.Parent.BoxOddsList)
 local BuildRules = require(script.Parent.BuildRules)
@@ -23,6 +25,7 @@ local IconInfo = require(script.Parent.IconInfo)
 local Icons = require(script.Parent.Icons)
 local LoadoutMenu = require(script.Parent.LoadoutMenu)
 local Sounds = require(script.Parent.Sounds)
+local ThreadBinder = require(script.Parent.ThreadBinder)
 local Thumbnail = require(script.Parent.Thumbnail)
 local Types = require(script.Parent.Types)
 local Ui = require(script.Parent.Ui)
@@ -51,14 +54,15 @@ local RECIPE_ICON = 22
 local ICON = 36
 -- An enemy's or form's picture.
 local PICTURE = 50
--- Seven tabs fit left of the X (52 wide) in the shop's width (620), their names in Small.
-local TAB_WIDTH = 72
+-- The tabs' names (in Small) at least this far from their edges.
+local TAB_MARGIN = 2
 -- How a not yet found entry asks to be found, by tab.
 local HINTS: { [string]: string } = {
 	Enemies = "Meet it in a run",
 	Statuses = "Cause it in a run",
 	Forms = "Use it in a run",
 	Combos = "Make it in a run",
+	Threads = "Get it on a perk card in a run",
 }
 -- The way an enemy's picture looks at it (as the range's spawner).
 local ENEMY_LOOK = Vector3.new(0.45, 0.3, -1).Unit
@@ -155,6 +159,16 @@ table.insert(
 )
 
 local FORMS = codexGroups("Forms")
+
+-- The Threads binder's index tabs: CodexRules' thread groups in order, each its icon and word.
+local THREAD_SECTIONS: { { icon: string, word: string } } = {
+	{ icon = "Common", word = "Commons" },
+	{ icon = "Boon", word = "Boons" },
+	{ icon = "Weapon", word = "Weapons" },
+	{ icon = "Trap", word = "Traps" },
+}
+local THREAD_GROUPS = codexGroups("Threads")
+assert(#THREAD_GROUPS == #THREAD_SECTIONS, "the Codex's thread sections and CodexRules' thread groups differ")
 
 local COMBOS = codexGroups("Combos")
 table.insert(COMBOS, {
@@ -268,12 +282,14 @@ local STRATEGIES: { Group } = {
 
 -- `height`: its entries' (ENTRY_HEIGHT when nil).
 -- `odds`: the daily box's odds (BoxOddsList) instead of groups.
-local TABS: { { name: string, groups: { Group }, height: number?, odds: boolean? } } = {
+-- `binder`: the threads' binder (ThreadBinder) instead of groups.
+local TABS: { { name: string, groups: { Group }, height: number?, odds: boolean?, binder: boolean? } } = {
 	{ name = "Icons", groups = ICONS },
 	{ name = "Statuses", groups = STATUSES },
 	{ name = "Combos", groups = COMBOS, height = COMBO_HEIGHT },
 	{ name = "Enemies", groups = ENEMIES },
 	{ name = "Forms", groups = FORMS },
+	{ name = "Threads", groups = {}, binder = true },
 	{ name = "Strategies", groups = STRATEGIES },
 	{ name = "Odds", groups = {}, odds = true },
 }
@@ -424,7 +440,7 @@ type CodexEntry = { frame: Frame, key: string, paint: (found: boolean) -> () }
 local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): CodexEntry
 	local key = CodexRules.key(tab, id)
 	local frame = makeTile(list, key)
-	local drawn = tab == "Statuses" or tab == "Combos"
+	local drawn = tab == "Statuses" or tab == "Combos" or tab == "Threads"
 	local size = if drawn then ICON else PICTURE
 	local holder = Instance.new("Frame")
 	holder.Name = "Picture"
@@ -442,7 +458,7 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 	local reward = Icons.tag(frame, "Reward", "Small")
 	reward.frame.AnchorPoint = Vector2.new(1, 0)
 	reward.frame.Position = UDim2.new(1, -Ui.PAD, 0, 4)
-	reward.set("Cog", `+{Config.CODEX.cogs}`)
+	reward.set("Cog", `+{CodexRules.cogs(key)}`)
 	reward.label.TextColor3 = COLOR.Brass
 	-- A found Setup form's tag, where the reward was.
 	local defense = if tab == "Forms" then (Config.DEFENSES :: any)[id] :: Types.DefenseStats? else nil
@@ -478,7 +494,11 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 			if icon then
 				icon:Destroy()
 			end
-			local own = if recipe then recipe.icon else id
+			local thread = if tab == "Threads" then (Config.PERKS :: any)[id] :: Types.PerkStats else nil
+			local own = if recipe
+				then recipe.icon
+				elseif thread then (if thread.applies == "You" then "Boon" else thread.kind)
+				else id
 			local made = Icons.make(holder, (if found then own else "Lock") :: any, ICON)
 			made.Position = UDim2.fromScale(0.5, 0.5)
 			icon = made
@@ -492,6 +512,7 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 				then CodexRules.ENEMIES[id].text
 				elseif tab == "Forms" then formLine(id)
 				elseif tab == "Combos" then CodexRules.comboText(id)
+				elseif tab == "Threads" then (Config.PERKS :: any)[id].line
 				else entryOf(id).text
 		else
 			name.Text = "???"
@@ -505,6 +526,39 @@ local function makeCodexEntry(list: Instance, tab: CodexRules.Tab, id: string): 
 		frame:SetAttribute("Form", if found and tab == "Forms" then id else nil)
 	end
 	return { frame = frame, key = key, paint = paint }
+end
+
+-- What a thread goes on, in a few words.
+local function threadTarget(stats: Types.PerkStats): string
+	local names = {}
+	local weapons: { Types.WeaponId } = stats.weapons or {}
+	local forms: { Types.DefenseId } = stats.forms or {}
+	for _, weapon in weapons do
+		table.insert(names, Config.WEAPONS[weapon].displayName)
+	end
+	for _, form in forms do
+		table.insert(names, Config.DEFENSES[form].displayName)
+	end
+	if #names > 0 then
+		return table.concat(names, ", ")
+	end
+	return if stats.applies == "You"
+		then "For you"
+		elseif stats.applies == "Trap" then "Traps"
+		elseif stats.applies == "Weapon" then "Weapons"
+		else "Traps and weapons"
+end
+
+-- Thread `id` as a binder item, `found` or not.
+local function threadItem(id: string, found: boolean): ThreadBinder.Item
+	local stats = (Config.PERKS :: any)[id] :: Types.PerkStats
+	return {
+		card = { perk = id, form = if stats.forms then stats.forms[1] else nil },
+		found = found,
+		target = threadTarget(stats),
+		slot = "",
+		weapon = if stats.weapons then stats.weapons[1] else nil,
+	}
 end
 
 -- Builds the Codex, closed. Call once.
@@ -530,17 +584,34 @@ function CodexMenu.start(options: Options?)
 		codex: { [number]: { group: CodexRules.Group, entries: { CodexEntry } } },
 		height: number,
 		odds: BoxOddsList.List?,
+		-- The Threads tab: its binder and its index tabs.
+		binder: ThreadBinder.Binder?,
+		sections: { TextButton }?,
 	}
 	local views: { TabView } = {}
 	local current = 1
+	-- The Threads binder's index tab shown, and what repaints it (set once the tabs are built).
+	local threadSection = 1
+	local refreshThreads: () -> () = function() end
 	local player = Players.LocalPlayer
+	-- The tab row runs from PAD to the X (TOUCH wide, PAD in from the right): each tab its name's width, plus an
+	-- equal share of what's left.
+	local names: { number } = {}
+	local spare = LoadoutMenu.SIZE.X - 2 * Ui.PAD - Ui.TOUCH - #TABS * Ui.GAP
 	for at, tab in TABS do
+		names[at] = TextService:GetTextSize(tab.name, Ui.TEXT.Small, Ui.FONT, Vector2.new(1000, 100)).X + 2 * TAB_MARGIN
+		spare -= names[at]
+	end
+	local tabX = Ui.PAD
+	for at, tab in TABS do
+		local width = math.floor(names[at] + math.max(spare, 0) / #TABS)
 		local button = Ui.button(panel, tab.name, tab.name, "Small")
-		button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
-		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
+		button.Position = UDim2.fromOffset(tabX, Ui.TAB_Y)
+		button.Size = UDim2.fromOffset(width, Ui.TOUCH)
+		tabX += width + Ui.GAP
 		local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
-		padding.PaddingLeft = UDim.new(0, 2)
-		padding.PaddingRight = UDim.new(0, 2)
+		padding.PaddingLeft = UDim.new(0, TAB_MARGIN)
+		padding.PaddingRight = UDim.new(0, TAB_MARGIN)
 		local odds = if tab.odds then BoxOddsList.new(panel, `{tab.name}List`) else nil
 		local list = if odds then odds.list else Ui.scroller(panel, `{tab.name}List`)
 		list.Position = UDim2.fromOffset(if odds then Ui.PAD else 0, Ui.TAB_HEADER)
@@ -553,6 +624,29 @@ function CodexMenu.start(options: Options?)
 			height = tab.height or ENTRY_HEIGHT,
 			odds = odds,
 		}
+		if tab.binder then
+			list.ScrollingEnabled = false
+			local binder =
+				ThreadBinder.new(list, "Binder", `Get it on a perk card in a run. +{Config.CODEX.threadCogs} Cogs`)
+			view.binder = binder
+			local sections: { TextButton } = {}
+			for index, section in THREAD_SECTIONS do
+				local chip = Ui.button(list, `Section{index}`, "", "Small")
+				local icon = Icons.make(chip, section.icon :: any, 26)
+				icon.Position = UDim2.new(0, 17, 0.5, 0)
+				local word = Ui.label(chip, "Word", section.word, "Small")
+				word.Position = UDim2.fromOffset(34, 0)
+				word.Size = UDim2.new(1, -38, 1, 0)
+				word.TextXAlignment = Enum.TextXAlignment.Left
+				chip.Activated:Connect(function()
+					threadSection = index
+					binder.first()
+					refreshThreads()
+				end)
+				table.insert(sections, chip)
+			end
+			view.sections = sections
+		end
 		for index, group in tab.groups do
 			local title = Ui.label(list, `Group{index}`, group.title, "Small")
 			title.TextXAlignment = Enum.TextXAlignment.Left
@@ -583,10 +677,43 @@ function CodexMenu.start(options: Options?)
 		views[at] = view
 	end
 
+	-- The Threads tab: each index tab's finds, the shown one's threads in the binder.
+	refreshThreads = function()
+		for _, view in views do
+			local binder = view.binder
+			if not binder then
+				continue
+			end
+			local found = CodexRules.decode(player:GetAttribute(CodexRules.ATTR.Found))
+			local items: { ThreadBinder.Item } = {}
+			local sections: { TextButton } = view.sections or {}
+			for index, chip in sections do
+				local group = THREAD_GROUPS[index].codex :: CodexRules.Group
+				local have = 0
+				for _, id in group.ids do
+					local isFound = table.find(found, CodexRules.key("Threads", id)) ~= nil
+					have += if isFound then 1 else 0
+					if index == threadSection then
+						table.insert(items, threadItem(id, isFound))
+					end
+				end
+				local word = chip:FindFirstChild("Word") :: TextLabel
+				word.Text = `{THREAD_SECTIONS[index].word} {have}/{#group.ids}`
+				Ui.select(chip, index == threadSection)
+				word.TextColor3 = if index == threadSection then COLOR.Ink else COLOR.Cream
+			end
+			binder.set(items, { set = { threads = {}, specs = {}, boons = {} }, dares = {} })
+		end
+	end
+
 	-- Paints the shown tab's found-by-playing entries and their groups' counts (only the shown tab's, so its
 	-- models are built the first time it shows).
 	local function refresh()
 		local view = views[current]
+		if view and view.binder then
+			refreshThreads()
+			return
+		end
 		if not view or next(view.codex) == nil then
 			return
 		end
@@ -628,6 +755,19 @@ function CodexMenu.start(options: Options?)
 			if odds then
 				view.list.Size = UDim2.fromOffset(size.X - Ui.PAD, size.Y - Ui.TAB_HEADER - Ui.PAD)
 				odds.refresh(size.X - Ui.PAD)
+				continue
+			end
+			local binder = view.binder
+			if binder then
+				local height = size.Y - Ui.TAB_HEADER - Ui.PAD
+				view.list.Size = UDim2.fromOffset(size.X, height)
+				view.list.CanvasSize = UDim2.fromOffset(0, 0)
+				local sections: { TextButton } = view.sections or {}
+				for index, chip in sections do
+					Ui.placeInRow(chip, size.X, index, #sections, 0, Ui.TOUCH)
+				end
+				binder.frame.Position = UDim2.fromOffset(Ui.PAD, Ui.TOUCH + Ui.GAP)
+				binder.layout(Vector2.new(size.X - 2 * Ui.PAD, height - Ui.TOUCH - Ui.GAP))
 				continue
 			end
 			view.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.TAB_HEADER - Ui.PAD)

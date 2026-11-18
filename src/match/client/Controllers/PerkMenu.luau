@@ -42,8 +42,8 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local BuildController = require(script.Parent.BuildController)
-local PerkCard = require(script.Parent.Parent.PerkCard)
-local PerkRows = require(script.Parent.Parent.PerkRows)
+local PerkCard = require(ReplicatedStorage.Shared.PerkCard)
+local PerkRows = require(ReplicatedStorage.Shared.PerkRows)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 
 local ATTR = MatchRules.ATTR

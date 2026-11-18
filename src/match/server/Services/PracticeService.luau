@@ -11,6 +11,9 @@
 -- (the map's Still lanes, in alcoves) face the nearest player within FACE_RANGE, else the spawn (EnemyRules.ATTR.FaceAt;
 -- user 2026-11-13); the button in front of each (a PracticeDummyButton's prompt, anyone's) turns it to the next of
 -- Config.PRACTICE.kinds (the boss dummy's PracticeBossButton, of Config.PRACTICE.bosses), then rests Config.PRACTICE.dummyCooldown seconds (its prompt off meanwhile).
+-- The lane menu's THREADS tab (user 2026-11-17) sets a player's threads and Boons through the run's perk path
+-- (PerkService.openThreads: RequestRangePerk, RequestClearPerks), only those their Codex has found; they last until
+-- the player leaves the yard, and nothing here counts.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -22,6 +25,7 @@ local DefenseService = require(script.Parent.DefenseService)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local EnemyService = require(script.Parent.EnemyService)
 local MapService = require(script.Parent.MapService)
+local PerkService = require(script.Parent.PerkService)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local RangeRules = require(ReplicatedStorage.Shared.RangeRules)
 local RangeService = require(script.Parent.RangeService)
@@ -161,6 +165,12 @@ function PracticeService.start(stateFolder: Folder, arena: Model)
 	end
 	DefenseService.limitTo(function(player)
 		return PracticeRules.area(state, player)
+	end)
+	PerkService.openThreads(function()
+		return true
+	end, function(player, perk)
+		local key = CodexRules.threadKey(perk)
+		return key ~= nil and Codex.has(player, key)
 	end)
 	RangeService.capEnemies(Config.PRACTICE.maxEnemies)
 	EnemyService.capSplits(Config.PRACTICE.maxEnemies)

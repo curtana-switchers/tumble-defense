@@ -1,5 +1,6 @@
 --!strict
--- One perk card's face, shared by the perk pick (PerkMenu) and the Testing menu's Threads tab (SandboxMenu): a
+-- One perk card's face, shared by the perk pick (PerkMenu), the Testing menu's Threads tab (SandboxMenu) and the thread
+-- binders (ThreadBinder: the Codex, the Practice Yard's lane menu): a
 -- trading card with its rarity ribbon (Common, Rare or Dare: the ribbon, rim and colour) and slot text, a picture
 -- (the trap or weapon it goes on, else its icon) with its name and what it goes on beside it, then the big number,
 -- the plain sentence and the rows it changes on that item, before and after (PerkRows), cut at the card's bottom.

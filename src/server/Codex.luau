@@ -1,6 +1,6 @@
 --!strict
 -- Each player's Codex finds (CodexRules) from their profile (Profiles, `codex`): `discover` saves a new find and
--- pays its Cogs (Config.CODEX, AccountLevel.grantCogs), and the tab's title once the whole tab is found (Titles).
+-- pays its Cogs (CodexRules.cogs, AccountLevel.grantCogs), and the tab's title once the whole tab is found (Titles).
 -- The match finds them (CodexService). Mirrored to clients in the player attribute CodexRules.ATTR.Found when the
 -- profile loads and after each find; clients toast new ones (AchievementToasts).
 -- Studio: ServerStorage.DebugCodex (player, key or "all") finds an entry, or every entry.
@@ -36,7 +36,7 @@ function Codex.discover(player: Player, key: string): boolean
 		return false
 	end
 	table.insert(data.codex, key)
-	AccountLevel.grantCogs(player, Config.CODEX.cogs, `Codex:{key}`)
+	AccountLevel.grantCogs(player, CodexRules.cogs(key), `Codex:{key}`)
 	local title = Config.CODEX.titles[tab]
 	if CodexRules.complete(data.codex, tab) and not table.find(data.titles, title) then
 		table.insert(data.titles, title)

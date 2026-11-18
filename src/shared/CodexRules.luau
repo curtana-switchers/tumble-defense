@@ -1,11 +1,12 @@
 --!strict
--- Codex discovery (DESIGN: Codex): four of the Codex's tabs start as "???" and fill in by playing. Enemies are found
+-- Codex discovery (DESIGN: Codex): five of the Codex's tabs start as "???" and fill in by playing. Enemies are found
 -- by meeting them in a run (any kind that spawns while you're there; a boss by any of its phases), statuses by
 -- causing them, forms (traps and weapons) by using them (placing a trap, or any hit or status a form lands), combos
--- by making them (a surface your forms put down, a reaction or surface combo they set off).
--- Each find pays Config.CODEX.cogs once, and a whole tab its title. Entries are saved by key ("Enemy:Goblin",
--- "Status:Burning", "Form:SpringPad", "Combo:Steam", "Combo:ThawBurst", "Combo:Puddle+Ice") in the profile's
--- `codex`, never renamed. Pure logic, testable through MCP.
+-- by making them (a surface your forms put down, a reaction or surface combo they set off), threads (user
+-- 2026-11-18: every Common, Boon and Rare, not Dares or Coin Purse) by being dealt them on a perk card.
+-- Each find pays its Cogs once (`cogs`), and a whole tab its title. Entries are saved by key ("Enemy:Goblin",
+-- "Status:Burning", "Form:SpringPad", "Combo:Steam", "Combo:ThawBurst", "Combo:Puddle+Ice", "Thread:Sharpened") in
+-- the profile's `codex`, never renamed. Pure logic, testable through MCP.
 -- The server (Common.Codex) mirrors a player's finds in ATTR.Found.
 local BuildRules = require(script.Parent.BuildRules)
 local Config = require(script.Parent.Config)
@@ -13,7 +14,7 @@ local IconInfo = require(script.Parent.IconInfo)
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
 
-export type Tab = "Enemies" | "Statuses" | "Forms" | "Combos"
+export type Tab = "Enemies" | "Statuses" | "Forms" | "Combos" | "Threads"
 -- A group of entries under one title, by raw id (an enemy's bestiary id, a StatusId, a form id, a combo id).
 export type Group = { title: string, tab: Tab, ids: { string } }
 
@@ -24,9 +25,10 @@ CodexRules.ATTR = table.freeze({
 	Found = "CodexFound",
 })
 
-CodexRules.TABS = table.freeze({ "Enemies", "Statuses", "Forms", "Combos" } :: { Tab })
+CodexRules.TABS = table.freeze({ "Enemies", "Statuses", "Forms", "Combos", "Threads" } :: { Tab })
 
-local PREFIX: { [string]: string } = { Enemies = "Enemy", Statuses = "Status", Forms = "Form", Combos = "Combo" }
+local PREFIX: { [string]: string } =
+	{ Enemies = "Enemy", Statuses = "Status", Forms = "Form", Combos = "Combo", Threads = "Thread" }
 
 -- A Combos entry's recipe row (Icons kinds): `icon` is the entry's own, `inputs` what makes it (a reaction's status
 -- and hit, a surface combo's surface and hit or surface) and `gives` the statuses a surface gives. A not yet found
@@ -187,10 +189,43 @@ end
 table.insert(groups, { title = "SURFACES", tab = "Combos", ids = SURFACE_ORDER })
 table.insert(groups, { title = "REACTIONS", tab = "Combos", ids = REACTION_ORDER })
 table.insert(groups, { title = "SURFACE COMBOS", tab = "Combos", ids = SURFACE_COMBO_ORDER })
+-- Threads (the Codex's binder sections): Commons, Boons, weapon Rares by name, then trap Rares by the family of the
+-- first form each names (FAMILIES' order) and name.
+local commons, boons, weaponRares, trapRares = {}, {}, {}, {}
+local familyOf: { [string]: number } = {}
+for id, stats in Config.PERKS :: { [string]: Types.PerkStats } do
+	if stats.kind == "Common" and stats.applies == "You" then
+		if not stats.repeats then
+			table.insert(boons, id)
+		end
+	elseif stats.kind == "Common" then
+		table.insert(commons, id)
+	elseif stats.kind == "Rare" and stats.weapons then
+		table.insert(weaponRares, id)
+	elseif stats.kind == "Rare" then
+		local form = assert(stats.forms and stats.forms[1], `Rare thread {id} names no weapon or form`)
+		familyOf[id] = assert(table.find(FAMILIES, Config.DEFENSES[form].family), `Rare thread {id}: family unknown`)
+		table.insert(trapRares, id)
+	end
+end
+local function byName(list: { string }): { string }
+	table.sort(list, function(one, two)
+		local a, b = familyOf[one] or 0, familyOf[two] or 0
+		if a ~= b then
+			return a < b
+		end
+		return (Config.PERKS :: any)[one].displayName < (Config.PERKS :: any)[two].displayName
+	end)
+	return list
+end
+table.insert(groups, { title = "COMMONS", tab = "Threads", ids = byName(commons) })
+table.insert(groups, { title = "BOONS", tab = "Threads", ids = byName(boons) })
+table.insert(groups, { title = "WEAPON RARES", tab = "Threads", ids = byName(weaponRares) })
+table.insert(groups, { title = "TRAP RARES", tab = "Threads", ids = byName(trapRares) })
 
 -- Every key, the tab each is in, and each tab's keys in order.
 local tabOf: { [string]: Tab } = {}
-local byTab: { [Tab]: { string } } = { Enemies = {}, Statuses = {}, Forms = {}, Combos = {} }
+local byTab: { [Tab]: { string } } = { Enemies = {}, Statuses = {}, Forms = {}, Combos = {}, Threads = {} }
 for _, group in groups do
 	for _, id in group.ids do
 		local key = `{PREFIX[group.tab]}:{id}`
@@ -252,9 +287,22 @@ function CodexRules.name(key: string): string
 		return IconInfo.name(id)
 	elseif tab == "Combos" then
 		return combos[id].name
+	elseif tab == "Threads" then
+		return (Config.PERKS :: any)[id].displayName
 	end
 	local stats = (Config.WEAPONS :: any)[id] or (Config.DEFENSES :: any)[id]
 	return if stats then stats.displayName else id
+end
+
+-- The thread key for perk `perk`, or nil when it is no entry (a Dare, Coin Purse).
+function CodexRules.threadKey(perk: string): string?
+	local key = CodexRules.key("Threads", perk)
+	return if tabOf[key] then key else nil
+end
+
+-- The Cogs entry `key` pays when found (Config.CODEX: a thread pays less, there are many).
+function CodexRules.cogs(key: string): number
+	return if tabOf[key] == "Threads" then Config.CODEX.threadCogs else Config.CODEX.cogs
 end
 
 -- A Combos entry's line, by its id.

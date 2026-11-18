@@ -45,6 +45,7 @@ local BOX_COGS = (function(): number
 	return cogs / total * (range.min + range.max) / 2
 end)()
 local CODEX_RUNS = 10 -- runs over which every enemy and status is found
+local THREAD_RUNS = 30 -- runs over which every thread is dealt (about 45 cards a run; Rares need their form)
 local MAIN_SHARE = 0.25 -- share of the player's kill XP each main form gets
 -- The main forms' level a player needs to win a stage (stage tuning 0.6.16.0: stage 7 asks about +12% over stage 6,
 -- stage 10 about +20% plus good threads); stages not listed need none.
@@ -141,6 +142,7 @@ end
 local _, enemyEntries = CodexRules.count({}, "Enemies")
 local _, statusEntries = CodexRules.count({}, "Statuses")
 local _, formEntries = CodexRules.count({}, "Forms")
+local _, threadEntries = CodexRules.count({}, "Threads")
 local stagesInAll = #MAPS * #Config.STAGES
 
 local out = {
@@ -149,7 +151,7 @@ local out = {
 	`- Stages are climbed in order, stage 1 on every owned map first, then stage 2, and so on. A stage needs the main forms at level {GATE[7]} (stage 7), {GATE[8]} (8), {GATE[9]} (9-10); with nothing to climb the player replays their top stage on the first map`,
 	`- {math.floor(MAIN_SHARE * 100)}% of the player's form XP goes to each main form (4 main forms)`,
 	`- The day's pool goals (about {math.round(poolCogs)} Cogs) take {GOAL_RUNS} runs; the form goal ({Config.DAILY.formGoal.cogs} Cogs) is met by the day's first win; the streak is never broken`,
-	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought`,
+	`- Codex: the {enemyEntries + statusEntries} enemies and statuses found over the first {CODEX_RUNS} runs, a form ({formEntries} in all) each time one is picked or bought, the {threadEntries} threads over the first {THREAD_RUNS} runs at {Config.CODEX.threadCogs} each`,
 	"- Achievements from wins, waves, kills, Elites, bosses, stages (top, top solo, all), Cog unlocks and account level; not flawless wins, pits, slams, juggles, reactions, mastered forms or stars",
 	`- No level picks; forms ({#order}, {total} Cogs, cheapest first, the first weapon and trap at the first-buy discount, 1 in {DEAL_EVERY} on a daily deal at {CogPrices.dealShare()} of its price) and maps ({#MAPS - 1} bought, {mapTotal} Cogs, cheapest at the time first, the first of each group discounted: {MAPS[1]} free), {total + mapTotal} Cogs in all, bought as soon as affordable. Forms first: the cheaper of the next form and map; maps first: forms only with the Cogs above the next map's price`,
 	"",
@@ -285,6 +287,9 @@ for _, scenario in SIMS do
 			end
 			if runs <= CODEX_RUNS then
 				addCogs("codex", (enemyEntries + statusEntries) / CODEX_RUNS * Config.CODEX.cogs)
+			end
+			if runs <= THREAD_RUNS then
+				addCogs("codex", threadEntries / THREAD_RUNS * Config.CODEX.threadCogs)
 			end
 			counters.level = AccountRules.level(xp)
 			-- Buy forms and maps by the scenario's order (ORDERS) while anything is affordable.

@@ -84,7 +84,11 @@ function AchievementToasts.start()
 			end
 			what = table.concat(names, " and ")
 		end
-		AchievementToasts.push(`Codex: {what} found! +{#keys * Config.CODEX.cogs} Cogs`, Ui.COLOR.Brass, "Achievement")
+		local cogs = 0
+		for _, key in keys do
+			cogs += CodexRules.cogs(key)
+		end
+		AchievementToasts.push(`Codex: {what} found! +{cogs} Cogs`, Ui.COLOR.Brass, "Achievement")
 		local found = CodexRules.decode(player:GetAttribute(codexAttr))
 		for _, tab in CodexRules.TABS do
 			local before = 0

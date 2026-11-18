@@ -1,8 +1,12 @@
 --!strict
 -- The Practice Yard's lane menu (PracticeRules; phone-first), opened from the prompt this client puts on its own
 -- lane's post (its PracticeReset button; no one else sees it), as the shop stall's prompt is made (ShopStall).
--- Wide and short, to fit a phone sideways (2026-11-16: it ran off the screen). Two tabs (user 2026-11-13: test
--- counters to warded, armored and other packs), with the check box and Reset lane right of them. PRESETS:
+-- Wide and short, to fit a phone sideways (2026-11-16: it ran off the screen). Three tabs (user 2026-11-13: test
+-- counters to warded, armored and other packs; THREADS user 2026-11-17), with the check box and Reset lane right of
+-- them. THREADS: a chip for each thing threads go on (the weapon, each loadout trap, Boons; its picture and how many
+-- it holds), Clear all (RequestClearPerks), and under them that thing's threads in a binder (ThreadBinder): found
+-- ones first, Commons then Rares, a tap adds one, raises its step or at its last step takes it off (RequestRangePerk,
+-- PerkRules.toggle, as the run's perk path); threads the Codex hasn't found are card backs (???). PRESETS:
 -- Config.PRACTICE.presets, one tap each (a name and what it sends). BUILD: a row of enemies (None first, user
 -- 2026-11-15: nothing walks the lane and your traps stay), then how many at once (with an Elite toggle) beside the
 -- armor set, then the aura. Every tap sends the whole lane spec (RequestPracticeEnemies) and the lane starts
@@ -21,20 +25,25 @@ local CodexRules = require(ReplicatedStorage.Shared.CodexRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ConfirmBox = require(ReplicatedStorage.Shared.ConfirmBox)
 local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
+local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local Keys = require(ReplicatedStorage.Shared.Keys)
+local LoadoutRules = require(ReplicatedStorage.Shared.LoadoutRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ThreadBinder = require(ReplicatedStorage.Shared.ThreadBinder)
 local Thumbnail = require(ReplicatedStorage.Shared.Thumbnail)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
+local WeaponRules = require(ReplicatedStorage.Shared.WeaponRules)
 
 local COLOR = Ui.COLOR
 local MENU = "PracticeMenu"
 local PRACTICE = Config.PRACTICE
 local WIDTH = 720
-local TAB_WIDTH = 140
+local TAB_WIDTH = 92
 local COLUMNS = 3
 -- The header row right of the tabs: the check box, then Reset lane, clear of the close button.
 local CHECK_WIDTH = 196
@@ -58,6 +67,12 @@ local PRESET = 64
 local PRESET_ROWS = math.ceil(#PRACTICE.presets / COLUMNS)
 local PRESETS_END = Ui.TAB_HEADER + PRESET_ROWS * (PRESET + Ui.GAP)
 local HEIGHT = math.max(BUILD_END, PRESETS_END) - Ui.GAP + Ui.PAD
+-- Threads: a chip per thing they go on (its picture and count), Clear all at the row's end, the binder under them.
+local ITEM_CHIP = 64
+local ITEM_PICTURE = 40
+local CLEAR_WIDTH = 120
+local BOONS = "Boons"
+local BINDER_Y = Ui.TAB_HEADER + Ui.TOUCH + Ui.GAP
 -- The prompt's reach, and the menu closes once you are REACH from the post.
 local PROMPT_DISTANCE = 10
 local REACH = 16
@@ -112,7 +127,7 @@ function PracticeMenu.start()
 	-- The two tabs, each a page filling the menu.
 	local pages: { [string]: Frame } = {}
 	local tabButtons: { [string]: TextButton } = {}
-	for i, name in { "PRESETS", "BUILD" } do
+	for i, name in { "PRESETS", "BUILD", "THREADS" } do
 		local button = Ui.button(menu, `Tab{name}`, name, "Body")
 		button.Position = UDim2.fromOffset(Ui.PAD + (i - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
@@ -234,7 +249,19 @@ function PracticeMenu.start()
 		auraButtons[aura] = chip
 	end
 
-	-- Right of the tabs, both tabs: a check box for whether only you may hit the lane's enemies (user 2026-11-13),
+	-- THREADS: the item chips (built as the loadout changes), Clear all, and the binder.
+	local clearButton = Ui.button(pages.THREADS, "ClearAll", "Clear all", "Body")
+	clearButton.Position = UDim2.fromOffset(WIDTH - Ui.PAD - CLEAR_WIDTH, Ui.TAB_HEADER)
+	clearButton.Size = UDim2.fromOffset(CLEAR_WIDTH, Ui.TOUCH)
+	local binder = ThreadBinder.new(pages.THREADS, "Binder", "Find it in the Codex: get it on a perk card in a run")
+	binder.frame.Position = UDim2.fromOffset(Ui.PAD, BINDER_Y)
+	binder.layout(Vector2.new(WIDTH - 2 * Ui.PAD, HEIGHT - BINDER_Y - Ui.PAD))
+	type ItemChip = { button: TextButton, count: TextLabel }
+	local itemChips: { [string]: ItemChip } = {}
+	local itemOrder: { string } = {}
+	local threadsFor = ""
+
+	-- Right of the tabs, every tab: a check box for whether only you may hit the lane's enemies (user 2026-11-13),
 	-- and Reset lane.
 	local privateCheck = Ui.check(menu, "Private", "Only you hit it", "Body")
 	local privateButton = privateCheck.button
@@ -292,12 +319,155 @@ function PracticeMenu.start()
 		change(copy)
 		return copy
 	end
+	-- What threads can go on now: the weapon, each loadout trap, then Boons.
+	local function threadItems(): (Types.WeaponId?, { string })
+		local attributes = player:GetAttributes()
+		local weapon = WeaponRules.toWeapon(attributes[WeaponRules.ATTR.Weapon])
+		local slots = LoadoutRules.readSlots(attributes)
+		local list: { string } = {}
+		if weapon then
+			table.insert(list, weapon)
+		end
+		for index = 1, Config.LOADOUT_SLOTS do
+			local form = slots[index]
+			if form and not table.find(list, form) then
+				table.insert(list, form)
+			end
+		end
+		table.insert(list, BOONS)
+		return weapon, list
+	end
+	local refreshThreads: () -> ()
+	-- Rebuilds the item chips when what threads go on changed.
+	local function buildChips(list: { string })
+		for _, chip in itemChips do
+			chip.button:Destroy()
+		end
+		itemChips = {}
+		itemOrder = list
+		for at, key in list do
+			local button = Ui.button(pages.THREADS, `For{key}`, "", "Small")
+			button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (ITEM_CHIP + Ui.GAP), Ui.TAB_HEADER)
+			button.Size = UDim2.fromOffset(ITEM_CHIP, Ui.TOUCH)
+			if key == BOONS then
+				local icon = Icons.make(button, "Boon", 32)
+				icon.Position = UDim2.fromScale(0.5, 0.5)
+			else
+				local picture = Thumbnail.new(button)
+				picture.AnchorPoint = Vector2.new(0.5, 0.5)
+				picture.Position = UDim2.fromScale(0.5, 0.5)
+				picture.Size = UDim2.fromOffset(ITEM_PICTURE, ITEM_PICTURE)
+				Thumbnail.show(picture, key)
+			end
+			local count = Ui.label(button, "Count", "", "Small")
+			count.AnchorPoint = Vector2.new(1, 1)
+			count.Position = UDim2.new(1, -2, 1, 0)
+			count.Size = UDim2.fromOffset(30, 16)
+			count.TextXAlignment = Enum.TextXAlignment.Right
+			count.ZIndex = 3
+			local name = if key == BOONS
+				then "Boons"
+				elseif (Config.WEAPONS :: any)[key] then (Config.WEAPONS :: any)[key].displayName
+				else (Config.DEFENSES :: any)[key].displayName
+			IconTips.hold(button, function()
+				return {
+					icon = if key == BOONS then "Boon" else nil,
+					title = name,
+					lines = { { text = `Its threads: {count.Text}` } },
+				}
+			end)
+			button.Activated:Connect(function()
+				if IconTips.wasHold() then
+					return
+				end
+				threadsFor = key
+				binder.first()
+				refreshThreads()
+			end)
+			itemChips[key] = { button = button, count = count }
+		end
+	end
+	local threadsShown = ""
+	refreshThreads = function()
+		local weapon, list = threadItems()
+		local listed = table.concat(list, ",")
+		if listed ~= table.concat(itemOrder, ",") then
+			buildChips(list)
+		end
+		if not table.find(list, threadsFor) then
+			threadsFor = list[1]
+		end
+		local perks = player:GetAttribute(PerkRules.ATTR.Perks)
+		local foundValue = player:GetAttribute(CodexRules.ATTR.Found)
+		local now = `{listed}|{threadsFor}|{perks}|{foundValue}`
+		if now == threadsShown then
+			return
+		end
+		threadsShown = now
+		local set = PerkRules.decodeSet(perks)
+		local finds = CodexRules.decode(foundValue)
+		-- Each chip: how many threads it holds (of Config.THREAD_SLOTS; Boons have no cap).
+		local function held(key: string): number
+			if key == BOONS then
+				return #PerkRules.collapse(set.boons)
+			elseif weapon and key == weapon then
+				local count = 0
+				for _, entry in PerkRules.collapse(set.threads) do
+					count += if PerkRules.fitsWeapon(entry.perk, weapon) then 1 else 0
+				end
+				return count
+			end
+			return PerkRules.slotsUsed(set.specs[key])
+		end
+		local any = false
+		for key, chip in itemChips do
+			local count = held(key)
+			any = any or count > 0
+			chip.count.Text = if key == BOONS then `{count}` else `{count}/{Config.THREAD_SLOTS}`
+			Ui.select(chip.button, key == threadsFor)
+			chip.count.TextColor3 = if key == threadsFor then COLOR.Ink else COLOR.Cream
+		end
+		Ui.paint(clearButton, if any then COLOR.Bad else nil, any)
+		-- The shown thing's threads: found first, Commons then Rares (PerkRules.IDS' order).
+		local open: { ThreadBinder.Item } = {}
+		local locked: { ThreadBinder.Item } = {}
+		local form: Types.DefenseId? = if threadsFor ~= BOONS and threadsFor ~= weapon
+			then threadsFor :: Types.DefenseId
+			else nil
+		local owned = if form then set.specs[form] or {} elseif threadsFor == BOONS then set.boons else set.threads
+		for _, perk in PerkRules.IDS do
+			local fitsIt = if threadsFor == BOONS
+				then PerkRules.isBoon(perk)
+				elseif form then PerkRules.fitsForm(perk, form)
+				else weapon ~= nil and PerkRules.fitsWeapon(perk, weapon)
+			if not fitsIt then
+				continue
+			end
+			local isFound = table.find(finds, CodexRules.key("Threads", perk)) ~= nil
+			local card: Types.PerkCard = { perk = perk, form = form }
+			local code = PerkRules.encodeCard(card)
+			table.insert(if isFound then open else locked, {
+				card = card,
+				found = isFound,
+				held = PerkRules.stepIn(owned, perk),
+				onTap = function()
+					Remotes.get("RequestRangePerk"):FireServer(code)
+				end,
+			})
+		end
+		table.move(locked, 1, #locked, #open + 1, open)
+		binder.set(open, { set = set, weapon = weapon, dares = {} })
+	end
+
 	local function refresh()
 		local lane = myLane()
 		title.Text = if lane then `LANE {lane}` else "MY LANE"
 		for name, page in pages do
 			page.Visible = name == shownTab
 			Ui.select(tabButtons[name], name == shownTab)
+		end
+		if shownTab == "THREADS" then
+			refreshThreads()
 		end
 		local spec = current()
 		if not spec then
@@ -408,6 +578,14 @@ function PracticeMenu.start()
 			end
 		end)
 	end
+	clearButton.Activated:Connect(function()
+		Remotes.get("RequestClearPerks"):FireServer()
+	end)
+	player.AttributeChanged:Connect(function()
+		if menu.Visible and shownTab == "THREADS" then
+			refreshThreads()
+		end
+	end)
 	privateButton.Activated:Connect(function()
 		local lane = myLane()
 		if lane then

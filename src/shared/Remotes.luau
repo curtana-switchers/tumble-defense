@@ -187,8 +187,11 @@ Remotes.NAMES = table.freeze({
 	-- (card: PerkRules.encodeCard) Test builds, match, cheat mode only: adds a weapon or trap thread, raises its
 	-- step, or removes it at its last step (PerkRules.toggle).
 	"RequestCheatPerk",
-	-- (card: PerkRules.encodeCard) Match, the Testing Range only: the same as RequestCheatPerk, Boons too.
+	-- (card: PerkRules.encodeCard) Match, the Testing Range and the Practice Yard (threads its Codex has found, for
+	-- its loadout) only: the same as RequestCheatPerk, Boons too.
 	"RequestRangePerk",
+	-- () Match, the Testing Range and the Practice Yard only: takes off every thread and Boon (the Clear all button).
+	"RequestClearPerks",
 	-- (perk: a Dare's PerkId) Test builds, match, cheat mode only: adds a stack of a team Dare, or removes all of
 	-- its stacks when it has Config.DARE_STACKS.
 	"RequestCheatDare",
