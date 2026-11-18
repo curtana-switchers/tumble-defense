@@ -5,6 +5,10 @@
 -- Crossbow's moving parts (LimbL/LimbR, StringL/StringR, Lever and LeverGrip) are posed by `poseCrossbow`, the
 -- bow's (LimbTop/LimbBottom, their nocks, StringTop/StringBottom and the nocked arrow) by `poseBow`. No two parts
 -- share a face plane where they overlap.
+-- Clockwork (M10, as DefenseModel's): every model wears brass trim (bands, `rivets`); only a weapon with a mechanism
+-- wears a `cog` (the crossbows' pump, winch and spool, the bomb's timer; the Sunbeam Staff's rays turn instead), on a
+-- +X face (the side the thumbnails and the over-the-shoulder camera see). WeaponAnimator turns them (`turnCogs`): a
+-- click per strike, a steady spin while a beam burns; still in low detail. Blades, hafts and bows have no cog.
 local Skins = require(script.Parent.Skins)
 local Types = require(script.Parent.Types)
 local WeaponRules = require(script.Parent.WeaponRules)
@@ -25,6 +29,12 @@ local POLISHED_STEEL = Color3.fromRGB(230, 235, 240)
 local GLOW = Color3.fromRGB(255, 225, 150) -- the Greatsword's Momentum (showStreak)
 local ALONG_Z = CFrame.Angles(0, math.pi / 2, 0) -- turns a Cylinder's X axis along the Handle's Z
 local ALONG_Y = CFrame.Angles(0, 0, math.pi / 2) -- and along its Y
+-- Clockwork: cogs darker than the brass trim (DefenseModel's GEAR), a tooth's width as a share of the pitch, how far a
+-- tooth reaches into the disc, and a rivet's size.
+local GEAR = Color3.fromRGB(170, 125, 45)
+local COG_TOOTH = 0.5
+local COG_OVERLAP = 0.06
+local RIVET = 0.14
 
 -- Crossbow: each limb's hinge (the +X one; the other mirrors), length and how far back it bends drawn; where
 -- the string is latched drawn; the lever's hinge, length, and how far it lifts at the top of a pump.
@@ -88,6 +98,121 @@ local function attach(
 	weld.C0 = at
 	weld.Parent = part
 	return part
+end
+
+-- Marks `part` to turn on `axle` (in its root's space; about the axle's +Y) with `turnCogs`.
+local function turns(part: BasePart, axle: CFrame)
+	local weld = part:FindFirstChild("Weld") :: Weld
+	part:SetAttribute("CogAxle", axle)
+	part:SetAttribute("CogRest", axle:Inverse() * weld.C0)
+end
+
+-- Clockwork (M10, as DefenseModel's): a cog of `root` with its axle along `axle`'s +Y (in `root`'s space): `teeth`
+-- box teeth round pitch circle `radius`, `depth` deep, on a disc `thick` thick, a brass hub cap poking out of both
+-- faces. Its parts turn on the axle with `turnCogs`.
+local function cog(root: Part, axle: CFrame, teeth: number, radius: number, depth: number, thick: number)
+	local inner = radius - depth / 2
+	local parts = {
+		attach(
+			root,
+			"Cog",
+			Vector3.new(thick, 2 * inner, 2 * inner),
+			GEAR,
+			axle * ALONG_Y,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		),
+	}
+	local width = 2 * math.pi * radius / teeth * COG_TOOTH
+	for k = 0, teeth - 1 do
+		table.insert(
+			parts,
+			attach(
+				root,
+				"CogTooth",
+				Vector3.new(width, thick - 0.04, depth + COG_OVERLAP),
+				GEAR,
+				axle * CFrame.Angles(0, k * 2 * math.pi / teeth, 0) * CFrame.new(0, 0, -(radius - COG_OVERLAP / 2)),
+				Enum.Material.Metal
+			)
+		)
+	end
+	table.insert(
+		parts,
+		attach(
+			root,
+			"CogCap",
+			Vector3.new(thick + 0.08, 0.8 * inner, 0.8 * inner),
+			BRASS,
+			axle * ALONG_Y,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	)
+	for _, part in parts do
+		turns(part, axle)
+	end
+end
+
+-- Brass rivets on `root` at `points` (its space).
+local function rivets(root: Part, points: { Vector3 }, size: number?)
+	for _, at in points do
+		attach(
+			root,
+			"Rivet",
+			Vector3.one * (size or RIVET),
+			BRASS,
+			CFrame.new(at),
+			Enum.Material.Metal,
+			Enum.PartType.Ball
+		)
+	end
+end
+
+-- `count` rivets round a haft along the Handle's Z at `z`, `radius` out.
+local function ringRivets(root: Part, z: number, radius: number, count: number, size: number?)
+	local points = {}
+	for k = 0, count - 1 do
+		local angle = (k + 0.5) * 2 * math.pi / count
+		table.insert(points, Vector3.new(math.cos(angle) * radius, math.sin(angle) * radius, z))
+	end
+	rivets(root, points, size)
+end
+
+-- A cog's axle along the Handle's +X (a cog on a +X face), centred at `at`.
+local function sideAxle(at: Vector3): CFrame
+	return CFrame.new(at) * CFrame.Angles(0, 0, -math.pi / 2)
+end
+
+-- A cog's axle along the Handle's Z (a collar round a haft) at `z`.
+local function hiltAxle(z: number): CFrame
+	return CFrame.new(0, 0, z) * CFrame.Angles(math.pi / 2, 0, 0)
+end
+
+-- Every cog part of a tool (cached; tools don't change their parts).
+local cogParts: { [Instance]: { BasePart } } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Turns every cog of `tool` to `angle` radians on its axle (WeaponAnimator: a click per strike, a channel's steady
+-- spin). Client only; still in low detail (the caller's check).
+function WeaponModel.turnCogs(tool: Instance, angle: number)
+	local parts: { BasePart } = cogParts[tool]
+	if not parts then
+		local found: { BasePart } = {}
+		for _, part in tool:GetDescendants() do
+			if part:IsA("BasePart") and part:GetAttribute("CogAxle") then
+				table.insert(found, part)
+			end
+		end
+		cogParts[tool] = found
+		parts = found
+	end
+	for _, part in parts do
+		local weld = part:FindFirstChild("Weld")
+		local axle, rest = part:GetAttribute("CogAxle"), part:GetAttribute("CogRest")
+		if weld and weld:IsA("Weld") and typeof(axle) == "CFrame" and typeof(rest) == "CFrame" then
+			weld.C0 = axle * CFrame.Angles(0, angle, 0) * rest
+		end
+	end
 end
 
 local function place(tool: Tool, name: string, at: CFrame, size: Vector3?)
@@ -230,7 +355,7 @@ local function buildCrossbow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		attach(
 			handle,
 			"Spool",
-			Vector3.new(0.5, 0.62, 0.62),
+			Vector3.new(0.54, 0.62, 0.62),
 			stats.color,
 			CFrame.new(0, 0.9, -0.7),
 			Enum.Material.Fabric,
@@ -248,7 +373,7 @@ local function buildCrossbow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			attach(
 				handle,
 				"HookBarb",
-				Vector3.new(0.12, 0.13 + side * 0.01, 0.55),
+				Vector3.new(0.12, 0.13 + side * 0.04, 0.55),
 				STEEL,
 				CFrame.new(side * 0.158, 0.62, -2.75) * CFrame.Angles(0, side * math.rad(35), 0),
 				Enum.Material.Metal
@@ -261,6 +386,23 @@ local function buildCrossbow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		end
 		attach(handle, "Lever", Vector3.new(0.12, 0.12, LEVER_LENGTH), BRASS, CFrame.identity)
 		attach(handle, "LeverGrip", Vector3.new(0.75, 0.14, 0.14), DARK_WOOD, CFrame.identity)
+	end
+	-- Clockwork: a riveted brass band round the stock's front, and a cog where the kit has a mechanism, clicking round
+	-- per shot: the pump's drive on the stock's right side (Repeater), a ratchet on the winch's end (Arbalest) or on
+	-- the line spool's (Hook).
+	attach(handle, "StockBand", Vector3.new(0.56, 0.51, 0.25), BRASS, CFrame.new(0, 0.4, -1.35), Enum.Material.Metal)
+	rivets(handle, {
+		Vector3.new(0.28, 0.4, -1.42),
+		Vector3.new(0.28, 0.4, -1.28),
+		Vector3.new(-0.28, 0.4, -1.42),
+		Vector3.new(-0.28, 0.4, -1.28),
+	}, 0.1)
+	if stats.crossbowKit == "Arbalest" then
+		cog(handle, sideAxle(Vector3.new(0.62, 0.78, 0.55)), 8, 0.26, 0.1, 0.12)
+	elseif stats.crossbowKit == "Hook" then
+		cog(handle, sideAxle(Vector3.new(0.35, 0.9, -0.7)), 10, 0.38, 0.12, 0.12)
+	else
+		cog(handle, sideAxle(Vector3.new(0.35, 0.4, 0.1)), 8, 0.3, 0.12, 0.16)
 	end
 	WeaponModel.poseCrossbow(tool, 1)
 end
@@ -301,6 +443,13 @@ local function buildSword(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	end
 	attach(handle, "Guard", Vector3.new(0.5, 1.8, 0.3), BRASS, CFrame.new(0, 0, -0.5), Enum.Material.Metal)
 	attach(handle, "Pommel", Vector3.one * 0.5, BRASS, CFrame.new(0, 0, 0.7), Enum.Material.Metal, Enum.PartType.Ball)
+	-- Clockwork: rivets on the guard (a plain blade has no mechanism to wear a cog).
+	rivets(handle, {
+		Vector3.new(0.25, 0.58, -0.5),
+		Vector3.new(0.25, -0.58, -0.5),
+		Vector3.new(-0.25, 0.58, -0.5),
+		Vector3.new(-0.25, -0.58, -0.5),
+	})
 	tool.Grip = CFrame.new(0, 0, 0.3) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
@@ -348,6 +497,8 @@ local function buildWand(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		Enum.Material.Neon,
 		Enum.PartType.Ball
 	)
+	-- Clockwork: rivets round the ferrule.
+	ringRivets(handle, -0.9, 0.2, 3, 0.1)
 	-- Held at the wrap, upright out of the fist (square to the forearm, the crystal past the knuckles), so
 	-- WeaponAnimator's flick tips it forward.
 	tool.Grip = CFrame.new(0, 0, 0.35) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -396,6 +547,13 @@ local function buildStaff(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		Enum.Material.Neon,
 		Enum.PartType.Ball
 	)
+	-- Clockwork: the sunburst of rays turns like a cog while the beam burns (no cog added), rivets round the collar.
+	for _, ray in tool:GetChildren() do
+		if ray.Name == "Ray" and ray:IsA("BasePart") then
+			turns(ray, hiltAxle(-2.85))
+		end
+	end
+	ringRivets(handle, -2.35, 0.25, 4, 0.12)
 	tool.Grip = CFrame.new(0, 0, 0.8) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
@@ -425,6 +583,13 @@ local function buildBook(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		)
 	end
 	attach(handle, "Clasp", Vector3.new(0.3, 0.26, 0.26), BRASS, CFrame.new(0, 0, -0.05), Enum.Material.Metal)
+	-- Clockwork: brass studs on the boards' outer corners.
+	for side = -1, 1, 2 do
+		local tilt = CFrame.new(side * 0.62, 0, -0.08) * CFrame.Angles(0, side * math.rad(12), 0)
+		for _, y in { -0.68, 0.68 } do
+			rivets(handle, { (tilt * CFrame.new(side * 0.48, y, 0.04)).Position })
+		end
+	end
 	attach(
 		handle,
 		"Muzzle",
@@ -459,7 +624,7 @@ local function buildBow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	attach(handle, "Arrow", Vector3.new(0.1, 0.1, ARROW_LENGTH), WOOD, CFrame.new(), Enum.Material.Wood)
 	attach(handle, "ArrowHead", Vector3.new(0.2, 0.2, 0.45), STEEL, CFrame.new(), Enum.Material.Metal)
 	attach(handle, "FletchA", Vector3.new(0.03, 0.3, 0.5), stats.color, CFrame.new(), Enum.Material.Fabric)
-	attach(handle, "FletchB", Vector3.new(0.3, 0.03, 0.46), stats.color, CFrame.new(), Enum.Material.Fabric)
+	attach(handle, "FletchB", Vector3.new(0.3, 0.06, 0.46), stats.color, CFrame.new(), Enum.Material.Fabric)
 	local fan = stats.fan
 	if fan then
 		local made = 0
@@ -480,6 +645,13 @@ local function buildBow(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			end
 		end
 	end
+	-- Clockwork: rivets on the riser above and below the hand.
+	rivets(handle, {
+		Vector3.new(0.16, 0.5, -0.3),
+		Vector3.new(0.16, -0.5, -0.3),
+		Vector3.new(-0.16, 0.5, -0.3),
+		Vector3.new(-0.16, -0.5, -0.3),
+	}, 0.1)
 	WeaponModel.poseBow(tool, 1, true)
 	tool.Grip = CFrame.Angles(0, BOW_GRIP_YAW, 0)
 end
@@ -518,6 +690,14 @@ local function buildBomb(handle: Part, stats: Types.WeaponStats)
 		Enum.PartType.Cylinder
 	)
 	attach(handle, "Spark", Vector3.one * 0.22, stats.color, CFrame.new(0, 2, -0.3), Enum.Material.Neon, ball)
+	-- Clockwork: a wind-up timer cog on the band's side that clicks round per throw, rivets round the band.
+	cog(handle, sideAxle(Vector3.new(0.87, 0.5, -0.3)), 8, 0.28, 0.1, 0.12)
+	local studs = {}
+	for k = 1, 3 do
+		local angle = k * math.pi / 2
+		table.insert(studs, Vector3.new(math.cos(angle) * 0.79, 0.5, -0.3 + math.sin(angle) * 0.79))
+	end
+	rivets(handle, studs, 0.12)
 end
 
 -- A flat V with rounded tips and painted stripes. Its "Boomerang" part is what flies (WeaponController).
@@ -548,6 +728,8 @@ local function buildBoomerang(handle: Part, stats: Types.WeaponStats)
 		attach(handle, "Stripe", Vector3.new(0.15, 0.29, 0.62), stripe, CFrame.new(at, 0, 0))
 		attach(handle, "Stripe", Vector3.new(0.62, 0.29, 0.15), stripe, CFrame.new(0, 0, -at))
 	end
+	-- Clockwork: a brass stud on each tip.
+	rivets(handle, { Vector3.new(2.1, 0.15, 0), Vector3.new(0, 0.15, -2.1) }, 0.18)
 end
 
 -- A dark wooden haft with a leather grip and brass pommel; an iron head across the end, faces out along the swing
@@ -594,6 +776,16 @@ local function buildHammer(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		CFrame.new(0, 0, 2.55) * CFrame.Angles(0, 0, math.pi / 4),
 		Enum.Material.Metal
 	)
+	-- Clockwork: rivets on the bands.
+	local studs = {}
+	for _, side in { -1, 1 } do
+		for _, x in { -0.75, 0.75 } do
+			for _, z in { 1.2, 2 } do
+				table.insert(studs, Vector3.new(x, side * 0.55, z))
+			end
+		end
+	end
+	rivets(handle, studs)
 	-- Held at the bottom of the handle, which points 60 degrees forward of the arm (down-forward with the arm
 	-- hanging), so WeaponAnimator's swing ends head-down in front.
 	tool.Grip = CFrame.new(0, 0, -1) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
@@ -655,6 +847,8 @@ local function buildSpear(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			Enum.PartType.Wedge
 		)
 	end
+	-- Clockwork: rivets round the socket.
+	ringRivets(handle, -4.3, 0.21, 4, 0.12)
 	-- The haft runs through the fist, tipped up 30 degrees from the forearm so the butt passes under the arm; the
 	-- poses slope the forearm down by as much, which levels the spear.
 	tool.Grip = CFrame.new(0, 0, 2) * CFrame.Angles(math.rad(-30), 0, 0)
@@ -709,24 +903,26 @@ local function buildHalberd(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			Enum.PartType.Wedge
 		)
 	end
+	-- Clockwork: rivets in the axe's corners.
+	local studs = {}
+	for _, x in { -0.09, 0.09 } do
+		for _, z in { -3.8, -2.4 } do
+			table.insert(studs, Vector3.new(x, -1.45, z))
+		end
+	end
+	rivets(handle, studs)
 	tool.Grip = CFrame.new(0, 0, 1.5) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
--- A two-handed sword: a long leather grip with a brass pommel, a wide brass guard with knobbed ends, and a broad
--- blade with a darker fuller and a two-wedge point. Held like the sword, the right hand by the guard.
+-- A two-handed sword: a long leather grip with a brass pommel, a wide brass guard with knobbed ends and a cog, and a
+-- broad steel blade (orange read as wood, M10) with a fuller in the weapon's colour and a two-wedge point. Held like
+-- the sword, the right hand by the guard.
 local function buildGreatsword(tool: Tool, handle: Part, stats: Types.WeaponStats)
 	handle.Size = Vector3.new(0.35, 0.35, 2.2)
 	handle.Color = LEATHER
 	handle.Material = Enum.Material.Fabric
-	attach(handle, "Blade", Vector3.new(0.2, 1.1, 4.8), stats.color, CFrame.new(0, 0, -3.65), Enum.Material.Metal)
-	attach(
-		handle,
-		"Fuller",
-		Vector3.new(0.26, 0.24, 3.8),
-		darken(stats.color, 0.25),
-		CFrame.new(0, 0, -3.4),
-		Enum.Material.Metal
-	)
+	attach(handle, "Blade", Vector3.new(0.2, 1.1, 4.8), STEEL, CFrame.new(0, 0, -3.65), Enum.Material.Metal)
+	attach(handle, "Fuller", Vector3.new(0.26, 0.24, 3.8), stats.color, CFrame.new(0, 0, -3.4), Enum.Material.Metal)
 	-- Momentum's glow (showStreak): a neon strip through the fuller, wider and shorter so no face lines up with it.
 	local glow = attach(handle, "Glow", Vector3.new(0.3, 0.14, 3.5), GLOW, CFrame.new(0, 0, -3.4), Enum.Material.Neon)
 	glow.Transparency = 1
@@ -735,7 +931,7 @@ local function buildGreatsword(tool: Tool, handle: Part, stats: Types.WeaponStat
 			handle,
 			"Point",
 			Vector3.new(0.2, 0.55, 0.8),
-			stats.color,
+			STEEL,
 			CFrame.new(0, side * 0.275, -6.45) * CFrame.Angles(0, 0, if side < 0 then math.pi else 0),
 			Enum.Material.Metal,
 			Enum.PartType.Wedge
@@ -752,6 +948,14 @@ local function buildGreatsword(tool: Tool, handle: Part, stats: Types.WeaponStat
 	end
 	attach(handle, "Guard", Vector3.new(0.6, 2.6, 0.4), BRASS, CFrame.new(0, 0, -1.2), Enum.Material.Metal)
 	attach(handle, "Pommel", Vector3.one * 0.55, BRASS, CFrame.new(0, 0, 1.35), Enum.Material.Metal, Enum.PartType.Ball)
+	-- Clockwork: rivets on the guard.
+	local studs = {}
+	for _, x in { -0.3, 0.3 } do
+		for _, y in { -0.85, 0.85 } do
+			table.insert(studs, Vector3.new(x, y, -1.2))
+		end
+	end
+	rivets(handle, studs, 0.16)
 	tool.Grip = CFrame.new(0, 0, -0.45) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
@@ -773,6 +977,8 @@ local function addDagger(root: Part, stats: Types.WeaponStats)
 	end
 	attach(root, "Guard", Vector3.new(0.35, 0.9, 0.2), BRASS, CFrame.new(0, 0, -0.5), Enum.Material.Metal)
 	attach(root, "Pommel", Vector3.one * 0.3, BRASS, CFrame.new(0, 0, 0.55), Enum.Material.Metal, Enum.PartType.Ball)
+	-- Clockwork: a rivet each side of the guard.
+	rivets(root, { Vector3.new(0.175, 0, -0.5), Vector3.new(-0.175, 0, -0.5) }, 0.12)
 end
 
 local DAGGER_GRIP = Vector3.new(0.3, 0.3, 0.9)
@@ -835,6 +1041,17 @@ local function buildMaul(tool: Tool, handle: Part, stats: Types.WeaponStats)
 		)
 	end
 	attach(handle, "Band", Vector3.new(1.95, 0.3, 1.95), BRASS, CFrame.new(0, 0, 2), Enum.Material.Metal)
+	-- Clockwork: rivets round the band.
+	rivets(handle, {
+		Vector3.new(0.975, 0, 1.5),
+		Vector3.new(0.975, 0, 2.5),
+		Vector3.new(-0.975, 0, 1.5),
+		Vector3.new(-0.975, 0, 2.5),
+		Vector3.new(-0.5, 0, 0.975 + 2),
+		Vector3.new(0.5, 0, 0.975 + 2),
+		Vector3.new(-0.5, 0, 2 - 0.975),
+		Vector3.new(0.5, 0, 2 - 0.975),
+	}, 0.16)
 	tool.Grip = CFrame.new(0, 0, -1.4) * CFrame.fromOrientation(math.rad(-60), math.rad(180), 0)
 end
 
@@ -897,6 +1114,17 @@ local function buildFlail(tool: Tool, handle: Part, stats: Types.WeaponStats)
 			Enum.Material.Metal
 		)
 	end
+	-- Clockwork: a riveted brass band at the handle's top.
+	attach(
+		handle,
+		"Ferrule",
+		Vector3.new(0.2, 0.48, 0.48),
+		BRASS,
+		CFrame.new(0, 0, -1.02) * ALONG_Z,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	ringRivets(handle, -1.02, 0.24, 4, 0.1)
 	WeaponModel.poseFlail(tool, WeaponModel.FLAIL_TIP + Vector3.new(0, 0, -WeaponModel.FLAIL_LENGTH))
 	tool.Grip = CFrame.new(0, 0, 0.5) * CFrame.Angles(math.rad(-90), 0, 0)
 end

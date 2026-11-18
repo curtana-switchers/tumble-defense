@@ -22,7 +22,8 @@
 -- lever pumps it back to cocked before the next one. Draw: the bow held out in the right hand before the chest,
 -- pitched with the aim like Shoot; the left hand holds the string drawn back with an arrow on it (solved each frame
 -- to reach it, `reachTo`), lets go at each shot, reaches forward for the string, nocks a new arrow and draws again
--- before the next (WeaponModel.poseBow). While the player moves, the legs and the root's hops,
+-- before the next (WeaponModel.poseBow). Every weapon's clockwork cog clicks round on each strike and spins while a
+-- beam burns (`turnCog`; still in low detail). While the player moves, the legs and the root's hops,
 -- lunges and spins fade back to Roblox's walk (or StrafeAnimator's sidestep and backpedal); standing still keeps the full-body moves. Emotes (EmoteMoves, from
 -- the player attributes EmoteMoves.ATTR) play over everything instead, the held weapon hidden, for every player
 -- with no weapon too (the lobby); moving leaves the legs to the walk, attacking, going down or jumping out of a loop ends one (`onEmoteEnded` hears the
@@ -32,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Detail = require(ReplicatedStorage.Shared.Detail)
 local EmoteMoves = require(ReplicatedStorage.Shared.EmoteMoves)
 local Poses = require(ReplicatedStorage.Shared.Poses)
 local StrafeAnimator = require(ReplicatedStorage.Shared.StrafeAnimator)
@@ -480,6 +482,12 @@ local CHANNEL_EASE = 16
 local FLAIL_KEEP = 0.97
 local FLAIL_MAX_STEP = 1 / 30
 
+-- Clockwork (WeaponModel.turnCogs): how far a weapon's cog clicks round per strike and how long a click takes, and
+-- how fast it spins (strikes' worth per second) while a beam burns.
+local COG_CLICK = math.pi / 4
+local COG_CLICK_TIME = 0.18
+local COG_CHANNEL = 4
+
 local WeaponAnimator = {}
 
 -- Each player's Flail ball, in world space, now and last frame.
@@ -503,6 +511,10 @@ local idles: { [string]: Sampled } = {}
 local emoteEnded: { [Player]: number } = {}
 local hiddenTools: { [Player]: Instance } = {}
 local emoteEndedListener: (() -> ())? = nil
+-- Each player's weapon cog: the attack it last saw, the clicks done before it, that attack's strikes and the angle
+-- last posed (so a still cog isn't posed every frame).
+type CogTurn = { at: unknown, base: number, strikes: number, angle: number }
+local cogTurns: { [Player]: CogTurn } = {}
 
 -- Starts the user's own attack animation now, before the server confirms it, as the next in its chain for a
 -- weapon attacking every `interval` seconds.
@@ -520,6 +532,42 @@ local function ease(alpha: number, curve: ("in" | "out")?): number
 		return 1 - (1 - alpha) * (1 - alpha)
 	end
 	return alpha * alpha * (3 - 2 * alpha)
+end
+
+-- Turns `player`'s weapon cog: a quick click per strike of the attack at `attackAt` (`since` seconds ago), and a
+-- steady spin `channel` of full speed while a beam burns. Still in low detail.
+local function turnCog(
+	player: Player,
+	tool: Instance,
+	link: Types.WeaponLink,
+	attackAt: unknown,
+	since: number,
+	channel: number,
+	dt: number
+)
+	if Detail.low() then
+		return
+	end
+	local state = cogTurns[player]
+	if not state then
+		state = { at = attackAt, base = 0, strikes = #link.strikes, angle = math.huge }
+		cogTurns[player] = state
+	end
+	if attackAt ~= state.at then
+		state.base += state.strikes
+		state.at = attackAt
+	end
+	state.strikes = #link.strikes
+	state.base += channel * COG_CHANNEL * dt
+	local clicks = state.base
+	for _, strike in link.strikes do
+		clicks += ease(math.clamp((since - strike.at) / COG_CLICK_TIME, 0, 1), "out")
+	end
+	local angle = -clicks * COG_CLICK
+	if angle ~= state.angle then
+		state.angle = angle
+		WeaponModel.turnCogs(tool, angle)
+	end
 end
 
 local function angles(degrees: Vector3): CFrame
@@ -1096,6 +1144,8 @@ local function animate(player: Player, now: number, dt: number)
 			draws[player] = draw
 		end
 	end
+	local channel = if motion == "Channel" then channels[player] or 0 else 0
+	turnCog(player, tool, WeaponRules.link(stats, step), attackAt, sinceAttack, channel, dt)
 	local right = motor(character, "RightUpperArm", "RightShoulder")
 	if (motion == "Shoot" or motion == "Cast" or motion == "Channel" or motion == "Draw") and right then
 		local current = pitches[player] or 0
@@ -1134,6 +1184,7 @@ function WeaponAnimator.start()
 		channels[player] = nil
 		draws[player] = nil
 		flails[player] = nil
+		cogTurns[player] = nil
 		walking[player] = nil
 		emoteEnded[player] = nil
 		hiddenTools[player] = nil
