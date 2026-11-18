@@ -4156,13 +4156,13 @@ Config.COSMETIC_THEMES = table.freeze({
 			Color3.fromRGB(140, 150, 165),
 			Color3.fromRGB(70, 78, 92),
 		},
-		core = { color = Color3.fromRGB(120, 170, 230), material = Enum.Material.Neon },
+		core = { color = Color3.fromRGB(95, 110, 140), material = Enum.Material.Slate },
 	},
 	Thorn = {
 		name = "Thorn",
 		status = "Rooted",
 		order = 4,
-		main = Color3.fromRGB(75, 95, 50),
+		main = Color3.fromRGB(95, 70, 45),
 		mainMaterial = Enum.Material.Wood,
 		swaps = {
 			{ from = TRIM.brass, to = Color3.fromRGB(120, 200, 70), material = Enum.Material.Grass },
@@ -4171,7 +4171,7 @@ Config.COSMETIC_THEMES = table.freeze({
 			{ from = TRIM.wood, to = Color3.fromRGB(90, 120, 55), material = Enum.Material.Grass },
 			{ from = TRIM.darkWood, to = Color3.fromRGB(55, 70, 35) },
 		},
-		tint = { color = Color3.fromRGB(100, 170, 70), amount = 0.3 },
+		tint = { color = Color3.fromRGB(105, 75, 45), amount = 0.35 },
 		particle = "Leaves",
 		confetti = {
 			Color3.fromRGB(140, 210, 80),
@@ -4202,7 +4202,7 @@ Config.COSMETIC_THEMES = table.freeze({
 			Color3.fromRGB(40, 130, 200),
 			Color3.fromRGB(20, 70, 130),
 		},
-		core = { color = Color3.fromRGB(70, 190, 255), material = Enum.Material.Glass },
+		core = { color = Color3.fromRGB(20, 75, 160), material = Enum.Material.Glass },
 	},
 	Tar = {
 		name = "Tar",
@@ -4273,28 +4273,29 @@ Config.COSMETIC_THEMES = table.freeze({
 		},
 		core = { color = Color3.fromRGB(100, 240, 255), material = Enum.Material.Neon },
 	},
+	-- Pink and cream, scalded skin and steam (Cosmetic review 2/4), so it reads apart from Rust.
 	Scald = {
 		name = "Scald",
 		status = "Scalded",
 		order = 9,
-		main = Color3.fromRGB(180, 80, 60),
-		mainMaterial = Enum.Material.Metal,
+		main = Color3.fromRGB(225, 135, 135),
+		mainMaterial = Enum.Material.SmoothPlastic,
 		swaps = {
-			{ from = TRIM.brass, to = Color3.fromRGB(210, 120, 70), material = Enum.Material.Metal },
-			{ from = TRIM.iron, to = Color3.fromRGB(110, 50, 40), material = Enum.Material.Metal },
+			{ from = TRIM.brass, to = Color3.fromRGB(255, 225, 205), material = Enum.Material.SmoothPlastic },
+			{ from = TRIM.iron, to = Color3.fromRGB(165, 75, 90), material = Enum.Material.Metal },
 			{ from = TRIM.steel, to = Color3.fromRGB(255, 230, 220), material = Enum.Material.SmoothPlastic },
-			{ from = TRIM.wood, to = Color3.fromRGB(190, 95, 70), material = Enum.Material.Brick },
-			{ from = TRIM.darkWood, to = Color3.fromRGB(120, 55, 45) },
+			{ from = TRIM.wood, to = Color3.fromRGB(235, 165, 160), material = Enum.Material.SmoothPlastic },
+			{ from = TRIM.darkWood, to = Color3.fromRGB(150, 75, 85) },
 		},
-		tint = { color = Color3.fromRGB(255, 120, 90), amount = 0.25 },
+		tint = { color = Color3.fromRGB(255, 150, 150), amount = 0.25 },
 		particle = "Steam",
 		confetti = {
 			Color3.fromRGB(255, 240, 235),
-			Color3.fromRGB(255, 150, 120),
-			Color3.fromRGB(220, 80, 60),
-			Color3.fromRGB(150, 60, 50),
+			Color3.fromRGB(255, 165, 160),
+			Color3.fromRGB(225, 95, 115),
+			Color3.fromRGB(255, 215, 190),
 		},
-		core = { color = Color3.fromRGB(255, 140, 110), material = Enum.Material.Glass },
+		core = { color = Color3.fromRGB(255, 165, 165), material = Enum.Material.Glass },
 	},
 	-- The Tumble Pass's (Config.TUMBLE_PASS): not sold, earned on its paid track (and its confetti on the free one).
 	Hush = {
@@ -4305,7 +4306,7 @@ Config.COSMETIC_THEMES = table.freeze({
 		main = Color3.fromRGB(70, 60, 110),
 		mainMaterial = Enum.Material.Slate,
 		swaps = {
-			{ from = TRIM.brass, to = Color3.fromRGB(200, 220, 255), material = Enum.Material.Neon },
+			{ from = TRIM.brass, to = Color3.fromRGB(85, 80, 215), material = Enum.Material.Neon },
 			{ from = TRIM.iron, to = Color3.fromRGB(45, 40, 70), material = Enum.Material.Metal },
 			{ from = TRIM.steel, to = Color3.fromRGB(170, 160, 220), material = Enum.Material.Metal },
 			{ from = TRIM.wood, to = Color3.fromRGB(95, 85, 140), material = Enum.Material.Slate },
@@ -4319,7 +4320,7 @@ Config.COSMETIC_THEMES = table.freeze({
 			Color3.fromRGB(90, 80, 150),
 			Color3.fromRGB(245, 245, 255),
 		},
-		core = { color = Color3.fromRGB(190, 200, 255), material = Enum.Material.Neon },
+		core = { color = Color3.fromRGB(80, 75, 205), material = Enum.Material.Neon },
 	},
 } :: { [string]: Types.CosmeticTheme })
 -- What each theme sells (Config.PRODUCTS "<Theme><suffix>", CosmeticRules.productItems): the theme's cosmetics of
