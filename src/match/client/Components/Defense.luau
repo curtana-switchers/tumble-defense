@@ -26,7 +26,7 @@
 -- Striker's reach follows its new zone. Every one shows an HP bar over it while hurt (Durability) and throws
 -- splinters and thunks on each hit; while Broken it is faded, smokes and is tagged BROKEN (a Block also lies
 -- tipped over), and while repairing (RepairEnd) the bar turns blue under a REPAIRING tag. A Decoy Dummy wears its
--- threads once built (DecoyLook).
+-- threads once built (DecoyLook). Still traps idle (TrapIdle).
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -41,6 +41,7 @@ local Effects = require(ReplicatedStorage.Shared.Effects)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
+local TrapIdle = require(script.Parent.Parent.TrapIdle)
 local TrapJuice = require(script.Parent.Parent.TrapJuice)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(ReplicatedStorage.Shared.Ui)
@@ -1179,6 +1180,11 @@ return function(instance: Instance): Types.Cleanup
 		end)
 	end
 
+	-- Idle life on the still ones (TrapIdle).
+	local stopIdle = if defenseModel
+		then TrapIdle.attach(instance, defenseModel, bodyPart, instance:GetAttribute(ATTR.Defense) :: string)
+		else nil
+
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.FiredAt):Connect(fire))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.BoltAt):Connect(strike))
 	table.insert(connections, instance:GetAttributeChangedSignal(ATTR.Tier):Connect(showTier))
@@ -1199,6 +1205,9 @@ return function(instance: Instance): Types.Cleanup
 
 	return function()
 		unmountedDim:Destroy()
+		if stopIdle then
+			stopIdle()
+		end
 		if stopBuilding then
 			stopBuilding()
 		end

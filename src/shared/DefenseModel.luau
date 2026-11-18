@@ -286,13 +286,17 @@ local function rivets(model: Model, center: CFrame, radius: number, count: numbe
 	end
 end
 
--- Turns cog `key` of `model` to `angle` radians about its axle (counterclockwise seen from the axle's tip). Still in
--- low detail and on the server.
-function DefenseModel.turnCog(model: Model, key: string, angle: number)
-	if not cogsTurn() then
-		return
-	end
+-- Idle motion (the client's TrapIdle): an offset in the top frame that carries a look's cogs and pawls with a moving
+-- part (the War Banner's cog rides its fluttering flag). Weak-keyed; nil when still.
+local carried: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local function cogTop(model: Model): CFrame?
 	local top = topOf(model)
+	local carry = carried[model]
+	return if top and carry then top * carry else top
+end
+
+local function poseCog(model: Model, key: string, angle: number)
+	local top = cogTop(model)
 	if not top then
 		return
 	end
@@ -303,6 +307,14 @@ function DefenseModel.turnCog(model: Model, key: string, angle: number)
 				part.CFrame = top * axle * CFrame.Angles(0, angle, 0) * rest
 			end
 		end
+	end
+end
+
+-- Turns cog `key` of `model` to `angle` radians about its axle (counterclockwise seen from the axle's tip). Still in
+-- low detail and on the server.
+function DefenseModel.turnCog(model: Model, key: string, angle: number)
+	if cogsTurn() then
+		poseCog(model, key, angle)
 	end
 end
 
@@ -327,6 +339,8 @@ local function makeRatchet(
 	end
 end
 
+local poseRatchet: (model: Model, key: string) -> ()
+
 -- Clicks ratchet cog `key` (makeRatchet) round as a reload runs from `share` 0 to 1: forward only, slow then
 -- snapping onto the next tooth, its pawl riding up the tooth and dropping. A share that falls (a shot) only starts
 -- the next reload.
@@ -334,20 +348,35 @@ function DefenseModel.ratchet(model: Model, key: string, share: number)
 	if not cogsTurn() then
 		return
 	end
+	local last, turned = model:GetAttribute(`{key}Share`), model:GetAttribute(`{key}Turned`)
+	if typeof(last) == "number" and share > last then
+		local total = if typeof(turned) == "number" then turned else 0
+		model:SetAttribute(`{key}Turned`, total + share ^ 3 - last ^ 3)
+	end
+	model:SetAttribute(`{key}Share`, share)
+	poseRatchet(model, key)
+end
+
+-- Carries `model`'s cogs and pawls by `offset` (top frame; nil puts them back) and poses its work cog where it has
+-- turned to, even in low detail (TrapIdle).
+function DefenseModel.carryCogs(model: Model, offset: CFrame?)
+	(carried :: { [Model]: CFrame? })[model] = offset
+	local key = model:GetAttribute("WorkCog")
+	if typeof(key) == "string" then
+		poseRatchet(model, key)
+	end
+end
+
+-- Poses ratchet cog `key` and its pawl as far as it has turned ({key}Turned).
+poseRatchet = function(model: Model, key: string)
 	local teeth, click = model:GetAttribute(`{key}Teeth`), model:GetAttribute(`{key}Click`)
-	local top = topOf(model)
+	local top = cogTop(model)
 	if typeof(teeth) ~= "number" or typeof(click) ~= "number" or not top then
 		return
 	end
-	local last, turned = model:GetAttribute(`{key}Share`), model:GetAttribute(`{key}Turned`)
-	local total = if typeof(turned) == "number" then turned else 0
-	if typeof(last) == "number" and share > last then
-		total += share ^ 3 - last ^ 3
-		model:SetAttribute(`{key}Turned`, total)
-	end
-	model:SetAttribute(`{key}Share`, share)
-	local teethTurned = total * click
-	DefenseModel.turnCog(model, key, -teethTurned * 2 * math.pi / teeth)
+	local turned = model:GetAttribute(`{key}Turned`)
+	local teethTurned = (if typeof(turned) == "number" then turned else 0) * click
+	poseCog(model, key, -teethTurned * 2 * math.pi / teeth)
 	local lift = PAWL_LIFT * math.sin(math.pi * (teethTurned % 1))
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") and part:GetAttribute("Pawl") == key then
@@ -1744,6 +1773,26 @@ local function buildGnomeHut(model: Model, stats: Types.DefenseStats, top: CFram
 			Enum.PartType.Cylinder
 		)
 	end
+	-- An iron chimney with a brass band out of the middle tier's back, puffing smoke (the client's TrapIdle).
+	local chimney = foot * CFrame.new(w * 0.12, h * 0.91, w * 0.2)
+	add(
+		model,
+		"Chimney",
+		Vector3.new(h * 0.16, w * 0.1, w * 0.1),
+		IRON,
+		chimney * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
+	add(
+		model,
+		"Band",
+		Vector3.new(0.2, w * 0.1 + 0.08, w * 0.1 + 0.08),
+		BRASS,
+		chimney * CFrame.new(0, h * 0.03, 0) * VERTICAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder
+	)
 end
 
 -- A Gnome Hut's roof in its Contract's colour (Config.CONTRACTS), so it shows which gnomes it sends.
