@@ -1,6 +1,6 @@
 --!strict
 -- Where enemies pop at 0 HP on this client (the Enemy component fires it as the body bursts), for presentation
--- that follows kills: the tutorial's coins flying into the purse (TutorialGuide).
+-- that follows kills: the coins flying into the purse (CoinFlight).
 local EnemyPops = {}
 
 local listeners: { (center: Vector3) -> () } = {}

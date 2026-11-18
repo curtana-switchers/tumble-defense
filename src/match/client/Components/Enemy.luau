@@ -1,11 +1,13 @@
 --!strict
 -- Draws one enemy and moves it every frame from its motion attributes (EnemyRules.ATTR), tumbling while knocked.
 -- It flashes white when hurt (with a damage number colored by HitElement, a burst and the hitting weapon's own
--- sound, HitWeapon, else EnemyHit), lunges forward when it
+-- sound, HitWeapon, else EnemyHit) and jolts back along the blow; a crit adds a ring and a sting. It lunges forward when it
 -- attacks, bursts into flying parts at 0 HP (EnemyLook.pop) and poofs when it goes another way (a pit or the
 -- Core). Its statuses tint it, change its material, give off particles and show as icons above it (Icons, a stack
 -- count in the corner; Marked too); combos pop their name, Juggles their count and a kill with a Combo
--- Multiplier a huge "Combo xN" with a gold burst (MatchHud echoes it under the score).
+-- Multiplier a huge "Combo xN" with a gold burst (MatchHud echoes it under the score). The local player's quick
+-- kills shout a multi-kill (MultiKill); an elite's defeat rings gold and chimes, a boss's sends a shockwave and shakes
+-- the camera.
 -- The model comes from EnemyLook and EnemyAnimator poses it (walk, hit recoil, attack swings, status poses).
 -- Armored enemies wear their pieces (ArmorLook); damage to armor flashes and clanks, and a piece that breaks or
 -- is knocked off flies away as local debris, as do the ones left when it pops.
@@ -29,6 +31,7 @@ local RunService = game:GetService("RunService")
 local ArmorLook = require(script.Parent.Parent.ArmorLook)
 local ArmorRules = require(ReplicatedStorage.Shared.ArmorRules)
 local AuraLook = require(script.Parent.Parent.AuraLook)
+local CameraController = require(ReplicatedStorage.Shared.CameraController)
 local BlockedCells = require(script.Parent.Parent.BlockedCells)
 local BossLook = require(script.Parent.Parent.BossLook)
 local BossRules = require(ReplicatedStorage.Shared.BossRules)
@@ -44,6 +47,7 @@ local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local MatchHud = require(script.Parent.Parent.Controllers.MatchHud)
+local MultiKill = require(script.Parent.Parent.MultiKill)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
 local WeaponSounds = require(ReplicatedStorage.Shared.WeaponSounds)
 local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
@@ -56,6 +60,15 @@ local ATTR = EnemyRules.ATTR
 local TURN_RATE = 10
 local HURT_TIME = 0.15
 local LUNGE_TIME = 0.25
+-- A hit jolts the body back along the blow: out and back over JOLT_TIME seconds, JOLT_REACH of its size at most
+-- (scaled by the recoil's strength).
+local JOLT_TIME = 0.12
+local JOLT_REACH = 0.18
+-- A boss's defeat: its shockwave's reach (times its radius) and the camera's shake, kicks in degrees
+-- BOSS_SHAKE_GAP seconds apart.
+local BOSS_WAVE = 5
+local BOSS_SHAKE = { 3, 2, 1.2, 0.6 }
+local BOSS_SHAKE_GAP = 0.06
 -- Lunge distance, as a share of the body size.
 local LUNGE_REACH = 0.4
 -- Hits of at least this much damage get a big number.
@@ -348,6 +361,8 @@ return function(instance: Instance): Types.Cleanup
 	local bounced = 0
 	local hp = attributes[ATTR.Hp]
 	local hurtAt = -math.huge
+	-- The last hit's jolt: when, which way (flat) and how hard (0..1).
+	local joltAt, joltWay, joltStrength = -math.huge, Vector3.zero, 0
 	-- The CritAt last shown; a hit that comes with a new one pops as a crit.
 	local critSeen = attributes[ATTR.CritAt]
 	-- The same for an Echo thread's second landing (EchoAt).
@@ -647,6 +662,10 @@ return function(instance: Instance): Types.Cleanup
 		if sinceAttack >= 0 and sinceAttack < LUNGE_TIME then
 			center += look * math.sin(sinceAttack / LUNGE_TIME * math.pi) * stats.size * LUNGE_REACH
 		end
+		local sinceJolt = os.clock() - joltAt
+		if sinceJolt < JOLT_TIME then
+			center += joltWay * math.sin(sinceJolt / JOLT_TIME * math.pi) * stats.size * JOLT_REACH * joltStrength
+		end
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
 		local camera = workspace.CurrentCamera
 		lastCenter = center
@@ -740,6 +759,8 @@ return function(instance: Instance): Types.Cleanup
 				critSeen = critAt
 				Effects.critNumber(center + Vector3.new(0, radius * 1.4, 0), lost)
 				Effects.burst(center, CRIT_COLOR, 24, 45, radius * 0.45)
+				Effects.ring(center, radius, CRIT_COLOR)
+				Sounds.play("CritSting", center)
 			else
 				Effects.damageNumber(center + Vector3.new(0, radius, 0), lost, color, lost >= BIG_HIT)
 			end
@@ -775,6 +796,8 @@ return function(instance: Instance): Types.Cleanup
 				end
 				if elite then
 					Effects.burst(center, Config.ELITE.color, 20, 35, radius * 0.5)
+					Effects.ring(center, radius, Config.ELITE.color)
+					Sounds.play("EliteDefeat", center)
 				end
 				if bossName then
 					-- A first phase with a dismount isn't the end of it.
@@ -783,6 +806,11 @@ return function(instance: Instance): Types.Cleanup
 						else `{bossName} defeated!`
 					Effects.hugeText(center + Vector3.new(0, radius * 2.5, 0), text, BOSS_COLOR)
 					Effects.burst(center, BOSS_COLOR, 60, 60, radius * 0.4)
+					Effects.blastArea(groundUnder(position), radius * BOSS_WAVE, BOSS_COLOR)
+					Sounds.play("BossDefeat", center)
+					for i, degrees in BOSS_SHAKE do
+						task.delay((i - 1) * BOSS_SHAKE_GAP, CameraController.kick, degrees)
+					end
 				end
 				if eliteLook then
 					EliteLook.pop(eliteLook)
@@ -793,6 +821,7 @@ return function(instance: Instance): Types.Cleanup
 				attributeChanged:Disconnect()
 				Effects.burst(center, stats.color, 12, 35, radius * 0.4)
 				Effects.confetti(center, attributes[ATTR.Killer], math.clamp(radius * 0.25, 0.25, 0.8))
+				MultiKill.note(center + Vector3.new(0, radius * 2.2, 0), attributes[ATTR.Killer])
 				Sounds.play("EnemyPop", center)
 				EnemyPops.fire(center)
 				connection:Disconnect()
@@ -809,7 +838,12 @@ return function(instance: Instance): Types.Cleanup
 			end
 			local maxHp = attributes[ATTR.MaxHp]
 			local share = if typeof(maxHp) == "number" and maxHp > 0 then lost / maxHp else 0
-			animator.hit(body.CFrame:VectorToObjectSpace(recoil), math.clamp(share * RECOIL_PER_HP, RECOIL_MIN, 1))
+			local strength = math.clamp(share * RECOIL_PER_HP, RECOIL_MIN, 1)
+			animator.hit(body.CFrame:VectorToObjectSpace(recoil), strength)
+			local flat = Vector3.new(recoil.X, 0, recoil.Z)
+			if flat.Magnitude > 1e-3 then
+				joltAt, joltWay, joltStrength = os.clock(), flat.Unit, strength
+			end
 		end
 		if typeof(newHp) == "number" and typeof(hp) == "number" and newHp > hp and trait and attributes[ATTR.Regen] then
 			Effects.burst(center, trait.color, 4, 8, radius * 0.4)
@@ -853,6 +887,7 @@ return function(instance: Instance): Types.Cleanup
 			Effects.burst(lastCenter, stats.color, 16, 25, radius * 0.4)
 			-- A pit fall's (gone the frame it's credited, so read it off the instance).
 			Effects.confetti(lastCenter, instance:GetAttribute(ATTR.Killer), math.clamp(radius * 0.25, 0.25, 0.8))
+			MultiKill.note(lastCenter + Vector3.new(0, radius * 2.2, 0), instance:GetAttribute(ATTR.Killer))
 		end
 	end
 end

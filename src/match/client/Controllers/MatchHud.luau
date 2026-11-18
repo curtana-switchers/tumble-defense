@@ -3,7 +3,7 @@
 -- where it clears its buttons, Ui.topLift) and as wide as the left column and the top right bar leave room for: the wave on the left, the Core's HP bar wide in the middle (flashing
 -- on hits), the phase over the build countdown (clock) or enemies left (skull) on the right. The left column, at the screen's left edge
 -- just under Roblox's top bar (user 2026-11-13): the purse:
--- coins with a "+N" pop on gains, and the team's score, which turns gold with a "COMBO xN +score" line in the left
+-- coins with a "+N" pop on gains, and the team's score (both count up to a gain, drop at once on a spend), which turns gold with a "COMBO xN +score" line in the left
 -- column under it on Combo Multiplier kills (the first one of a match also shows a hint under the top bar), and
 -- flashes red with a "-N" pop when a player's down costs score (MatchRules.ATTR.ScoreLost). The
 -- left column also holds the current map's name after the run's kind's icon (Casual or Competitive,
@@ -61,6 +61,8 @@ local Ui = require(ReplicatedStorage.Shared.Ui)
 local ATTR = MatchRules.ATTR
 local COLOR = Ui.COLOR
 local FLASH_TIME = 0.3
+-- How fast the purse and score count up to a gain (higher is faster; a gain is mostly shown in 1 / COUNT_RATE s).
+local COUNT_RATE = 6
 local POP_TIME = 1
 -- Seconds a down's "-N" score pop shows (longer than a coin pop: it should be noticed).
 local LOSS_TIME = 3
@@ -157,6 +159,15 @@ local function number(instance: Instance, name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
+-- A shown whole number moved `step` (0..1) of the way up to `target`, at least 1; down to it at once.
+local function countUp(shown: number, target: number, step: number): number
+	target = math.floor(target)
+	if target <= shown then
+		return target
+	end
+	return math.min(target, shown + math.max(1, math.floor((target - shown) * step)))
+end
+
 -- Wave 1's banner line: the stage, its waves and its Dares always on (Config.STAGES; a Challenge's, its own too:
 -- the state's StageDares; the perks view lists them).
 local function stageLine(stage: number, waveCount: number, state: Instance): string
@@ -234,7 +245,9 @@ function MatchHud.start()
 	purse.BackgroundTransparency = 1
 	purse.Size = UDim2.fromOffset(PURSE_WIDTH, TOP_HEIGHT)
 	purse.Parent = side
-	Icons.make(purse, "Coin", 22).Position = UDim2.fromOffset(Ui.PAD + 11, 16)
+	local coinIcon = Icons.make(purse, "Coin", 22)
+	coinIcon.Name = "CoinIcon"
+	coinIcon.Position = UDim2.fromOffset(Ui.PAD + 11, 16)
 	local coinsLabel = Ui.label(purse, "Amount", nil, "Title")
 	coinsLabel.Position = UDim2.fromOffset(Ui.PAD + 26, 2)
 	coinsLabel.Size = UDim2.new(1, -Ui.PAD * 2 - 26, 0, 28)
@@ -762,6 +775,9 @@ function MatchHud.start()
 	local gained = 0
 	local lossAt, lost = -math.huge, 0
 	local lastLost = number(state, ATTR.ScoreLost)
+	-- The purse and score as shown: they count up to a gain (COUNT_RATE) and drop at once on a spend or loss.
+	local shownCoins, shownScore = lastCoins, number(state, ATTR.Score)
+	local lastFrame = os.clock()
 
 	state:GetAttributeChangedSignal(ATTR.CoreHp):Connect(function()
 		local hp = number(state, ATTR.CoreHp)
@@ -946,8 +962,12 @@ function MatchHud.start()
 		coreFill.BackgroundColor3 = COLOR.Low:Lerp(COLOR.Core, share):Lerp(Color3.new(1, 1, 1), flash)
 		coreLabel.Text = `{math.ceil(hp)}/{maxHp}`
 
-		coinsLabel.Text = tostring(number(player, BuildRules.ATTR.Coins))
-		scoreTag.set("Trophy", tostring(number(state, ATTR.Score)))
+		local step = 1 - math.exp(-COUNT_RATE * (clock - lastFrame))
+		lastFrame = clock
+		shownCoins = countUp(shownCoins, number(player, BuildRules.ATTR.Coins), step)
+		shownScore = countUp(shownScore, number(state, ATTR.Score), step)
+		coinsLabel.Text = tostring(shownCoins)
+		scoreTag.set("Trophy", tostring(shownScore))
 		local combo = math.clamp((clock - comboAt) / COMBO_TIME, 0, 1)
 		local loss = math.clamp((clock - lossAt) / LOSS_TIME, 0, 1)
 		scoreTag.label.TextColor3 = COLOR.Coin

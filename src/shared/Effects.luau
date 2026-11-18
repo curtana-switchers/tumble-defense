@@ -3,7 +3,8 @@
 -- Damage numbers past Config.DETAIL_NUMBERS on screen (LOW_DETAIL_NUMBERS in low detail, Detail) are skipped, and
 -- low detail bursts fewer particles. `confetti` bursts a defeating player's equipped confetti (CosmeticRules).
 -- `blastArea` shows a thread's blast (the ThreadBlast remote, started by `listenBlasts`) as a disc on the floor
--- the size of its reach. `echoRipple` marks an Echo thread's second landing on an enemy.
+-- the size of its reach (a boss's defeat as a shockwave too). `echoRipple` marks an Echo thread's second landing on an
+-- enemy, `ring` a crit or an elite's defeat, `callout` a multi-kill.
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -73,6 +74,18 @@ local ECHO_TIME = 0.3
 local ECHO_FROM = 1.1
 local ECHO_TO = 2.2
 local ECHO_START = 0.2
+-- Rings (a crit, an elite's defeat): a bright shell growing from RING_FROM to RING_TO times the enemy's radius as it
+-- fades over RING_TIME.
+local RING_TIME = 0.2
+local RING_FROM = 1
+local RING_TO = 2.6
+local RING_START = 0
+-- Callouts (a multi-kill): between a big number and a Combo Multiplier pop, punching in with a little wobble.
+local CALLOUT_SIZE = 70
+local CALLOUT_TIME = 1
+local CALLOUT_RISE = 3.5
+local CALLOUT_PUNCH = 0.8
+local CALLOUT_SHAKE = 8
 
 local Effects = {}
 
@@ -169,6 +182,12 @@ function Effects.damageNumber(position: Vector3, amount: number, color: Color3, 
 		return
 	end
 	Effects.popText(position, tostring(math.round(amount)), color, big)
+end
+
+-- A short shout (a multi-kill's "Double!"), punching in over the rest; it shows with the Damage numbers setting off
+-- too.
+function Effects.callout(position: Vector3, text: string, color: Color3)
+	pop(position, text, color, CALLOUT_SIZE, CALLOUT_TIME, CALLOUT_RISE, CALLOUT_PUNCH, CALLOUT_SHAKE)
 end
 
 -- A critical hit's number: huge, gold with a red outline, punching in with a shake, "CRIT!" over it.
@@ -357,6 +376,27 @@ function Effects.echoRipple(center: Vector3, radius: number, color: Color3)
 			tween:Play()
 		end)
 	end
+end
+
+-- A bright shell bursting out of an enemy at `center`, `radius` studs round (a crit, an elite's defeat).
+function Effects.ring(center: Vector3, radius: number, color: Color3)
+	local shell = effectPart(
+		Vector3.one * radius * 2 * RING_FROM,
+		CFrame.new(center),
+		color,
+		Enum.PartType.Ball,
+		RING_START,
+		Enum.Material.ForceField
+	)
+	local tween = TweenService:Create(
+		shell,
+		TweenInfo.new(RING_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.one * radius * 2 * RING_TO, Transparency = 1 }
+	)
+	tween.Completed:Once(function()
+		shell:Destroy()
+	end)
+	tween:Play()
 end
 
 -- A weapon thread's wave (Full Swing): a glowing slab `width` studs across sweeping low from `from` to `to`,

@@ -5850,6 +5850,11 @@ Config.SOUNDS = {
 	PerkDeal = { id = "112354439730834", volume = 0.6, pitch = 1 },
 	PerkPick = { id = "104418602121798", volume = 0.6, pitch = 1 },
 	ComboMultiplier = { id = "100039314718080", volume = 0.6, pitch = 1 },
+	-- Juice (reusing ids): a crit's sting over its hit, an elite's defeat, a boss's defeat, a multi-kill (pitched up per kill).
+	CritSting = { id = "95119092734589", volume = 0.35, pitch = 1.35 },
+	EliteDefeat = { id = "124683773224301", volume = 0.5, pitch = 1.2 },
+	BossDefeat = { id = "135985172651187", volume = 1, pitch = 0.8 },
+	MultiKill = { id = "100039314718080", volume = 0.4, pitch = 1.1 },
 	-- Progress and lobby: an account level-up and a form level-up on the end screen, a form unlocked, an
 	-- achievement toast, a daily goal or streak toast, a lobby menu opening and closing, someone joining your party
 	-- and a button press.
