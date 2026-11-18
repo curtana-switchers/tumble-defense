@@ -5261,11 +5261,10 @@ Config.DJ = table.freeze({
 	tracks = table.freeze({
 		{ name = "Lobby Mix", songs = { "Lobby1", "Lobby2", "Lobby3", "Lobby4", "Lobby5" } },
 		{ name = "Lounge 1", songs = { "Vip1" } },
-		{ name = "Lounge 2", songs = { "Vip2" } },
-		{ name = "Lounge 3", songs = { "Vip3" } },
-		{ name = "Lounge 4", songs = { "Vip4" } },
-		{ name = "Lounge 5", songs = { "Vip5" } },
-		{ name = "Lounge 6", songs = { "Vip6" } },
+		{ name = "Lounge 2", songs = { "Vip3" } },
+		{ name = "Lounge 3", songs = { "Vip4" } },
+		{ name = "Lounge 4", songs = { "Vip5" } },
+		{ name = "Lounge 5", songs = { "Vip6" } },
 		{ name = "Millbrook Farm", map = "MillbrookFarm" },
 		{ name = "Castle Keep", map = "CastleKeep" },
 		{ name = "Cathedral Gardens", map = "CathedralGardens" },
@@ -5360,6 +5359,7 @@ Config.MUSIC_FADE = 2.5
 -- `assets/ai music/`, made into these as docs/music.md says). A map song is split into stems that play in sync:
 -- Melody (the tune and voice) and Beat (drums and bass); any other song is one Full layer. Each layer is an asset id
 -- ("" until uploaded: a song missing any id is skipped). A song plays to its end, then the next of its list starts.
+-- Vip2 and CathedralGardens5 are left out: Roblox's moderation didn't approve one upload of each (user 2026-11-17).
 Config.SONG_VOLUME = 0.3
 Config.SONGS = {
 	MillbrookFarm1 = { Melody = "108882883315694", Beat = "116872859604686" },
@@ -5376,7 +5376,6 @@ Config.SONGS = {
 	CathedralGardens2 = { Melody = "113751229256004", Beat = "134609292823491" },
 	CathedralGardens3 = { Melody = "73722787142775", Beat = "116273762163218" },
 	CathedralGardens4 = { Melody = "127717628072354", Beat = "110907381832190" },
-	CathedralGardens5 = { Melody = "93522383760285", Beat = "80054946391305" },
 	NightMarket1 = { Melody = "80053706740425", Beat = "106430994508662" },
 	NightMarket2 = { Melody = "103340086795170", Beat = "137926984978488" },
 	NightMarket3 = { Melody = "119579983218290", Beat = "87399006722543" },
@@ -5391,7 +5390,6 @@ Config.SONGS = {
 	Lobby4 = { Full = "90369630847640" },
 	Lobby5 = { Full = "84332473625935" },
 	Vip1 = { Full = "80326121914176" },
-	Vip2 = { Full = "92345855671407" },
 	Vip3 = { Full = "95504647880677" },
 	Vip4 = { Full = "121934409842601" },
 	Vip5 = { Full = "134480817326297" },
@@ -5411,7 +5409,6 @@ Config.MAP_MUSIC = {
 			"CathedralGardens2",
 			"CathedralGardens3",
 			"CathedralGardens4",
-			"CathedralGardens5",
 		},
 		bosses = { "Boss1", "Boss2" },
 	},

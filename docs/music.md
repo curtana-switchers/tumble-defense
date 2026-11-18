@@ -15,7 +15,7 @@ python scripts/music/process.py "assets/ai music" assets/music scripts/music/pla
 ```
 
 ## Uploading
-The user imports `assets/music/` into Studio's Asset Manager; Claude reads the ids through Studio MCP into `Config.SONGS`. A song with any id missing is skipped; a map with none ready keeps the old music.
+The user imports `assets/music/` into Studio's Asset Manager; Claude reads the ids through Studio MCP into `Config.SONGS`. A song with any id missing is skipped; a map with none ready keeps the old music. Vip2 and CathedralGardens5 aren't in the game (an upload of each wasn't approved, 0.10.5.1).
 
 ## How it plays
 - Match: the map variant's ambience always; the map's song with Melody soft in the build phase, Melody and Beat in combat, a boss song whole while a boss lives. A song plays to its end, then a random other one of the list.
