@@ -314,7 +314,13 @@ function OfferService.start(context: Match, stateFolder: Folder)
 		return true
 	end)
 
-	ShopService.helpers({ blocked = blocked, grant = grant })
+	-- A stocked one waits while one bought with Robux is on its way (its receipt would grant it a second time).
+	ShopService.helpers({
+		blocked = function(player, key)
+			return blocked(player, key) or Marketplace.pending(key, player) or Marketplace.awaitingReceipt(key, player)
+		end,
+		grant = grant,
+	})
 end
 
 return OfferService

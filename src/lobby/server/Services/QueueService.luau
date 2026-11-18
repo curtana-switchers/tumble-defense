@@ -380,7 +380,11 @@ local function inviteArrival(player: Player): boolean
 	local ok, joinData = pcall(player.GetJoinData, player)
 	local inviterId = PartyRules.inviterOf(if ok and type(joinData) == "table" then joinData.LaunchData else nil)
 	local inviter = inviterId and Players:GetPlayerByUserId(inviterId)
-	local entry, queue = if inviter then findEntry(inviter) else nil, nil
+	-- (Not one `if` expression: it gives one value, which left `queue` nil.)
+	local entry, queue = nil, nil
+	if inviter then
+		entry, queue = findEntry(inviter)
+	end
 	local leader = entry and Players:GetPlayerByUserId(PartyRules.leader(entry.party))
 	if not entry or not queue or not leader then
 		return false

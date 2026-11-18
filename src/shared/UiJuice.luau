@@ -246,8 +246,15 @@ function UiJuice.spin(object: GuiObject)
 end
 
 -- Counts from 0 up to `target` over `seconds` (easing out), calling `show` with each new whole number and ticking
--- higher as it goes; then `done`. A target of 0 or less calls `done` straight away.
-function UiJuice.tally(target: number, seconds: number, show: (value: number) -> (), done: (() -> ())?)
+-- higher as it goes; then `done`. A target of 0 or less calls `done` straight away. Once `live` (optional) says false
+-- it stops, silent, without `done`.
+function UiJuice.tally(
+	target: number,
+	seconds: number,
+	show: (value: number) -> (),
+	done: (() -> ())?,
+	live: (() -> boolean)?
+)
 	target = math.floor(target)
 	if target <= 0 then
 		show(math.max(target, 0))
@@ -262,6 +269,10 @@ function UiJuice.tally(target: number, seconds: number, show: (value: number) ->
 	local ticked = -math.huge
 	local connection: RBXScriptConnection
 	connection = RunService.RenderStepped:Connect(function()
+		if live and not live() then
+			connection:Disconnect()
+			return
+		end
 		local now = os.clock()
 		local alpha = math.clamp((now - began) / seconds, 0, 1)
 		local value = math.floor(target * TweenService:GetValue(alpha, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))

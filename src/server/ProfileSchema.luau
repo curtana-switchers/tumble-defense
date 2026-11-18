@@ -86,6 +86,12 @@ export type Data = {
 	-- Unlock Everything (Common.Everything, EverythingRules; 0.10.21.0): bought, so its covered passes count as owned
 	-- (Marketplace.ownsPass) and its launch cosmetics are in `cosmetics`. Robux-bought: a wipe keeps it.
 	everything: boolean,
+	-- The Unlock Everything tier (EverythingRules.PRODUCTS key) offered by the latest prompt still open or bought, ""
+	-- for none: a receipt grants only for that tier or a dearer one (Common.Everything).
+	everythingAsked: string,
+	-- Cheat mode New player's copy (TestTools; a profile without `cheatCopy`), saved as the tester leaves a place so
+	-- the next one picks it up; {} for none. Only while `cheats` is "Fresh".
+	cheatCopy: { [string]: any },
 	-- The Tumble Pass (Common.TumblePass, TumblePassRules): its pass XP, the last track tier paid on each track and
 	-- the last tier paid as bonus Cogs past the track's end.
 	tumblePass: { xp: number, freePaid: number, paidPaid: number, bonusPaid: number },
@@ -167,6 +173,8 @@ function ProfileSchema.template(): Data
 		starterPack = false,
 		starterPick = { weapon = "", trap = "" },
 		everything = false,
+		everythingAsked = "",
+		cheatCopy = {},
 		tumblePass = { xp = 0, freePaid = 0, paidPaid = 0, bonusPaid = 0 },
 		rewards = RewardRules.empty(),
 		maps = {},

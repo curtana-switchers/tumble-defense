@@ -912,7 +912,8 @@ function Scenery.around(
 		if f then
 			f.t += dt
 			local travelled = f.t * S.flockSpeed
-			if travelled > f.length then
+			-- Moving parts Off mid-flight: the flock goes rather than hanging still in the sky.
+			if travelled > f.length or LowMotion.mode() == "Off" then
 				for _, bird in f.birds do
 					local m = bird.parts[1].Parent
 					if m then

@@ -346,7 +346,8 @@ local function carve(parent: Instance, name: string, whole: BasePart, cuts: { Ba
 	return made
 end
 
--- A flat ring (a disc with a hole) from `y0` to `y1`; a whole disc if it can't be carved.
+-- A flat ring (a disc with a hole) from `y0` to `y1`; none if it can't be carved (a whole disc would cover what the
+-- hole shows: the gear deck would lid the dome, floor bands would overlap).
 local function ring(
 	parent: Instance,
 	name: string,
@@ -358,7 +359,7 @@ local function ring(
 ): BasePart?
 	local whole = disc(Instance.new("Folder"), name, outer, y1, y1 - y0, style)
 	local hole = disc(Instance.new("Folder"), "Hole", inner, y1 + 1, y1 - y0 + 2, style)
-	return carve(parent, name, whole, { hole }, true)
+	return carve(parent, name, whole, { hole }, false)
 end
 
 -- A wooden sign board (LobbySign draws its face, the -Z side): `title`, an optional Icons kind and note. Not

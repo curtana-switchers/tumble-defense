@@ -821,6 +821,21 @@ function Ui.backdrop(object: GuiObject)
 	watchSize()
 end
 
+-- True while `object` (Ui.blurs) shrinks closed: still Visible, but closing.
+function Ui.closing(object: GuiObject): boolean
+	local pop = pops[object]
+	return pop ~= nil and pop.closing
+end
+
+-- Shows `object` (Ui.blurs): mid-shrink, the close ends at once and it pops open again (setting Visible true while it
+-- shrinks would change nothing, and the shrink's end would hide it).
+function Ui.show(object: GuiObject)
+	if Ui.closing(object) then
+		endClose(object)
+	end
+	object.Visible = true
+end
+
 -- Blurs the world behind `object` while it shows (menus do this already).
 function Ui.blurs(object: GuiObject)
 	blurring[object] = true

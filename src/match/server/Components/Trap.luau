@@ -20,6 +20,7 @@ local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DefenseRules = require(ReplicatedStorage.Shared.DefenseRules)
 local DefenseService = require(script.Parent.Parent.Services.DefenseService)
+local FlowField = require(ReplicatedStorage.Shared.FlowField)
 local EnemyService = require(script.Parent.Parent.Services.EnemyService)
 local MatchClock = require(ReplicatedStorage.Shared.MatchClock)
 local PerkRules = require(ReplicatedStorage.Shared.PerkRules)
@@ -40,10 +41,14 @@ local function inZone(
 ): { EnemyService.EnemyBody }
 	local found = {}
 	for _, body in EnemyService.snapshot() do
+		-- Seen at its middle or its top: across a step's riser (FlowField.MAX_STEP) one of them clears it.
 		if
 			not (skipsFlyers and body.flying)
 			and DefenseRules.contains(zone, body.position, body.radius)
-			and DefenseService.mayHit(trap, sightFrom, body.position + Vector3.new(0, body.radius, 0))
+			and (
+				DefenseService.mayHit(trap, sightFrom, body.position + Vector3.new(0, body.radius, 0))
+				or DefenseService.mayHit(trap, sightFrom, body.position + Vector3.new(0, 2 * body.radius, 0))
+			)
 		then
 			table.insert(found, body)
 		end
@@ -117,8 +122,9 @@ return function(instance: Instance): Types.Cleanup
 	local clawEye = if foundStats.grip
 		then body.Position + body.UpVector * (instance.PrimaryPart.Size.Y / 2 + SIGHT_OFF)
 		else nil
+	-- The zone's middle raised a step (FlowField.MAX_STEP): a floor zone's middle is 1 stud up, under a step's riser.
 	local function eye(): Vector3
-		return clawEye or zone.cframe.Position
+		return clawEye or zone.cframe.Position + Vector3.yAxis * FlowField.MAX_STEP
 	end
 	local alive = true
 	local nextCheck, readyAt, firedAt = 0, 0, -math.huge

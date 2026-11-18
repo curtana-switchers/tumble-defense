@@ -410,14 +410,12 @@ function Marketplace.start()
 			-- Moving off a cheat mode copy that had Unlock Everything (Profiles.useCopy, dropCopy): its passes go,
 			-- and the real ownership is looked up again.
 			marked[player] = nil
-			-- The new lookup first, so the attribute changes below read the real ownership.
-			lookUpPasses(player)
-			local owned = passes[player]
+			-- Cleared first: the new lookup sets each owned one again as it lands (asynchronously; Studio's test passes
+			-- at once).
 			for key in Config.PASSES do
-				if not (owned and owned[key]) then
-					player:SetAttribute(Products.passAttr(key), nil)
-				end
+				player:SetAttribute(Products.passAttr(key), nil)
 			end
+			lookUpPasses(player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

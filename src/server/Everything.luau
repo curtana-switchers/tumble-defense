@@ -35,12 +35,23 @@ local function mirror(player: Player, data: ProfileSchema.Data)
 	player:SetAttribute(EverythingRules.ATTR, data.everything)
 end
 
--- Marketplace handler: saves the flag and the cosmetics. False without a profile.
-local function grant(player: Player): boolean
+-- Marketplace handler for tier `key`: saves the flag and the cosmetics. False without a profile. Granted only for the
+-- tier the player was offered (`everythingAsked`) or a dearer one (PRODUCTS is dearest first): a cheaper tier
+-- prompted some other way, which only the client can, or a second purchase is taken and grants nothing.
+local function grant(player: Player, key: string): boolean
 	local data = Profiles.get(player)
 	if not data then
 		return false
 	end
+	local asked = table.find(EverythingRules.PRODUCTS, data.everythingAsked)
+	local bought = table.find(EverythingRules.PRODUCTS, key)
+	if data.everything or not asked or not bought or bought > asked then
+		warn(
+			`[Everything] {player.Name}'s {key} grants nothing (asked "{data.everythingAsked}", owned {data.everything})`
+		)
+		return true
+	end
+	data.everythingAsked = ""
 	data.everything = true
 	topUp(data)
 	Cosmetics.mirror(player, data)
@@ -54,9 +65,16 @@ end
 function Everything.start(lobby: boolean)
 	for _, key in EverythingRules.PRODUCTS do
 		Marketplace.onPurchase(key, function(player)
-			return grant(player)
+			return grant(player, key)
 		end)
 	end
+	-- Closed unbought: no tier is offered any more (bought, the receipt clears it).
+	Marketplace.onProductClosed(function(player, key, purchased)
+		local data = Profiles.get(player)
+		if data and not purchased and data.everythingAsked == key then
+			data.everythingAsked = ""
+		end
+	end)
 	Profiles.onLoaded(function(player, data)
 		if data.everything and topUp(data) then
 			Cosmetics.mirror(player, data)
@@ -76,11 +94,21 @@ function Everything.start(lobby: boolean)
 				return
 			end
 		end
+		-- The tier follows the passes owned: not until each lookup is over, or a slow one would ask the full price.
+		for _, pass in EverythingRules.PASSES do
+			if not Marketplace.passSettled(player, pass) then
+				return
+			end
+		end
 		local key = EverythingRules.offer(EverythingRules.holdings(player:GetAttributes()), function(product)
 			return Products.price("Product", product)
 		end)
 		if key then
-			Marketplace.prompt(player, key)
+			local before = data.everythingAsked
+			data.everythingAsked = key
+			if not Marketplace.prompt(player, key) then
+				data.everythingAsked = before
+			end
 		end
 	end)
 end

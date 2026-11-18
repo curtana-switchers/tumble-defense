@@ -4,7 +4,8 @@
 -- and puts the tester on a throwaway copy of their profile (Profiles.useCopy, `copyFor`), so nothing done with cheats
 -- on is saved or counted. Turning it off clears `cheats` and sends them to the lobby, where their real profile loads
 -- as it was (Studio, or a failed teleport: back on the real profile in place). A tester joining with `cheats` set is
--- put on a copy as their profile loads (`pickCopies`).
+-- put on a copy as their profile loads (`pickCopies`). New player's copy is saved in the real profile's `cheatCopy`
+-- as they leave a place, so the next place goes on with it.
 -- In a match, a cheating tester makes the match count for no one (`spoil`): the Workspace attribute
 -- TestRules.CHEATED, and everyone in it, or joining it later, plays on a copy of their own profile.
 -- While on, the tools (TestRules.TOOLS, at the bottom of Settings: TestPanel) work on the copy; in the match place
@@ -12,7 +13,6 @@
 -- and TestRules.MATCH_TOOLS.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local AccountLevel = require(script.Parent.AccountLevel)
 local Achievements = require(script.Parent.Achievements)
@@ -42,7 +42,7 @@ local AMOUNT = TestRules.AMOUNT
 
 local TestTools = {}
 
--- True in the match place (`pickCopies`).
+-- True where a cheater spoils the match (`pickCopies`): the match place, but not the Practice Yard.
 local isMatch = false
 
 local function deepCopy<T>(value: T): T
@@ -63,6 +63,19 @@ end
 -- A throwaway copy of `real` for cheat mode `mode` (TestRules.MODES).
 function TestTools.copyFor(real: Data, mode: string): Data
 	if mode == "Fresh" then
+		-- The copy saved as they left the last place (`cheatCopy`), so a new player's first sessions carry across
+		-- places; else a new one.
+		local saved = deepCopy(real.cheatCopy) :: { [string]: any }
+		if type(saved.version) == "number" and ProfileSchema.migrate(saved) then
+			for key, value in ProfileSchema.template() :: { [string]: any } do
+				if saved[key] == nil then
+					saved[key] = value
+				end
+			end
+			saved.cheatCopy = {}
+			saved.cheats = mode
+			return saved :: any
+		end
 		local fresh = ProfileSchema.template()
 		fresh.settings = table.clone(real.settings)
 		fresh.cheats = mode
@@ -102,13 +115,16 @@ local function spoil()
 end
 
 -- Sets the copy each loading player gets: a tester's cheat mode, or, in a spoiled match, a plain copy for anyone.
--- Call once per place, before Profiles.start.
+-- `match`: a cheater spoils this server's match. Call once per place, before Profiles.start.
 function TestTools.pickCopies(match: boolean)
 	isMatch = match
 	Profiles.onLoad(function(player, real)
 		if real.cheats ~= "" and not (TestRules.isTester(player) and isMode(real.cheats)) then
 			-- No longer a tester (or a mode since removed): cheat mode ends.
 			real.cheats = ""
+		end
+		if real.cheats ~= "Fresh" then
+			real.cheatCopy = {}
 		end
 		if real.cheats ~= "" then
 			if isMatch then
@@ -153,9 +169,8 @@ local function run(player: Player, tool: string)
 		end
 		DailyGoals.finish(player, team)
 	elseif tool == "NextDay" then
-		if RunService:IsStudio() or #Players:GetPlayers() == 1 then
-			DailyGoals.shiftDays(1)
-		end
+		-- Only copies (and Studio) read the shifted clock (DailyGoals.today).
+		DailyGoals.shiftDays(1)
 	elseif tool == "PassXp" then
 		TumblePass.addXp(player, AMOUNT.passXp)
 	elseif tool == "BoxRoll" then
@@ -175,6 +190,8 @@ local function turnOn(player: Player, mode: string)
 		return
 	end
 	real.cheats = mode
+	-- Picked in Settings, New player starts over.
+	real.cheatCopy = {}
 	-- Before the copy's callbacks run: anything they hand out is already the copy's.
 	player:SetAttribute(TestRules.MODE, mode)
 	player:SetAttribute(TestRules.CHEATS, true)
@@ -200,6 +217,7 @@ local function turnOff(player: Player)
 		return
 	end
 	real.cheats = ""
+	real.cheatCopy = {}
 	clearSwitches(player)
 	player:SetAttribute(TestRules.CHEATS, false)
 	player:SetAttribute(TestRules.MODE, nil)
@@ -318,6 +336,24 @@ function TestTools.start(onCoins: ((player: Player) -> ())?, onMatchTool: ((play
 		if real and real.cheats ~= "" and TestRules.isTester(player) then
 			player:SetAttribute(TestRules.MODE, real.cheats)
 			player:SetAttribute(TestRules.CHEATS, true)
+		end
+	end)
+	-- New player's copy goes with them to the next place (`copyFor`).
+	Profiles.onLeaving(function(player, data)
+		local real = Profiles.real(player)
+		if real and real.cheats == "Fresh" and Profiles.onCopy(player) then
+			local snapshot = deepCopy(data) :: { [string]: any }
+			snapshot.cheatCopy = nil
+			real.cheatCopy = snapshot
+		end
+	end)
+	-- Turned off, then the teleport to the lobby failed after it started: back on the real profile in place, as
+	-- turnOff does when it can't start (the match place also kicks: Main).
+	Teleport.onFailed(function(player, toLobby)
+		local real = Profiles.real(player)
+		local spoiled = isMatch and workspace:GetAttribute(TestRules.CHEATED) == true
+		if toLobby and real and real.cheats == "" and Profiles.onCopy(player) and not spoiled then
+			Profiles.dropCopy(player)
 		end
 	end)
 end

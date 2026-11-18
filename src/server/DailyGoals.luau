@@ -31,8 +31,11 @@ local DailyGoals = {}
 -- Seconds added to the clock (`shiftDays`).
 local offset = 0
 
-local function today(): number
-	return DailyRules.day(os.time() + offset)
+-- Today for `player`: the shifted clock only in Studio or on a cheat mode copy, so a tester's NextDay never moves a
+-- real save's day (others joining that server later included).
+local function today(player: Player): number
+	local shifted = RunService:IsStudio() or Profiles.onCopy(player)
+	return DailyRules.day(os.time() + if shifted then offset else 0)
 end
 
 local function mirror(player: Player, data: ProfileSchema.Data, helpedFor: string?)
@@ -60,7 +63,7 @@ function DailyGoals.refresh(player: Player)
 		return
 	end
 	-- Never back a day: a server whose clock runs a little behind the last one must not restart the streak.
-	local day = math.max(today(), data.streakDay, data.daily.day)
+	local day = math.max(today(player), data.streakDay, data.daily.day)
 	local streak, paid = DailyRules.advance(data.streak, data.streakDay, day)
 	data.streak, data.streakDay = streak, day
 	if data.daily.day ~= day then

@@ -184,11 +184,18 @@ function Cosmetics.start(allowEquip: boolean)
 			return grantProduct(player, key)
 		end)
 	end
+	-- Players whose remirror listeners are connected: a cheat mode copy put on or off reruns onLoaded.
+	local listening: { [Player]: true } = {}
 	Players.PlayerRemoving:Connect(function(player)
 		trials[player] = nil
+		listening[player] = nil
 	end)
 	Profiles.onLoaded(function(player, data)
 		Cosmetics.mirror(player, data)
+		if listening[player] or player.Parent ~= Players then
+			return
+		end
+		listening[player] = true
 		local function remirror()
 			local current = Profiles.get(player)
 			if current then

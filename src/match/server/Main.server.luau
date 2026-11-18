@@ -108,8 +108,9 @@ end
 
 LivePrices.start()
 RemoteService.start()
--- Cheat mode's throwaway copies (TestTools), picked as each profile loads.
-TestTools.pickCopies(true)
+-- Cheat mode's throwaway copies (TestTools), picked as each profile loads. A cheater spoils a match, but not the
+-- Practice Yard: a public server that pays nothing, which would stay spoiled for everyone visiting it later.
+TestTools.pickCopies(setup.mode ~= "Practice")
 Profiles.start()
 -- The daily box's pieces, for the Codex's Odds page (the box itself is the lobby's, Common.DailyBox).
 Profiles.onLoaded(function(player, data)

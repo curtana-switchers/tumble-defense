@@ -81,10 +81,17 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 
 	-- The running reveal (a newer show stops the old one's steps).
 	local running: {}? = nil
+	-- The account bar's fill tweens the running reveal started: a newer show cancels them, or one still going would
+	-- overwrite the bar it sets (a level-up's fill to full).
+	local fills: { Tween } = {}
 	local function show(inbox: RewardRules.Inbox, reveal: boolean, title: string?, pause: number?): number
 		local at = y
 		local token = {}
 		running = token
+		for _, tween in fills do
+			tween:Cancel()
+		end
+		table.clear(fills)
 		local function live(): boolean
 			return running == token
 		end
@@ -134,7 +141,10 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 								return
 							end
 							accountFill.Size = UDim2.fromScale(0, 1)
-							TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
+							local rest =
+								TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) })
+							table.insert(fills, rest)
+							rest:Play()
 							rewardLabel.Text = levelText
 							rewardLabel.Rotation = 4
 							TweenService
@@ -146,9 +156,12 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 								UiJuice.pulse(accountTrough)
 							end
 						end)
+						table.insert(fills, top)
 						top:Play()
 					else
-						TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) }):Play()
+						local rest = TweenService:Create(accountFill, info, { Size = UDim2.fromScale(into / need, 1) })
+						table.insert(fills, rest)
+						rest:Play()
 					end
 				end
 				task.delay(pause or 0, function()
@@ -167,8 +180,8 @@ function RewardsView.new(parent: Instance, x: number, y: number, width: number, 
 							if live() then
 								setTags(gain.gained, cogs)
 							end
-						end, fill)
-					end)
+						end, fill, live)
+					end, live)
 				end)
 			else
 				accountFill.Size = UDim2.fromScale(into / need, 1)

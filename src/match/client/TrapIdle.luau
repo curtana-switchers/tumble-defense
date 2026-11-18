@@ -426,10 +426,15 @@ local function lowStep(entry: Entry, now: number)
 	end
 end
 
+-- The mode the last tick ran in: leaving full motion rests every pose it left (low motion poses only what it steps).
+local lastMode = "Full"
+
 local function tick()
 	local camera = workspace.CurrentCamera
 	local mode = LowMotion.mode()
-	if mode == "Off" then
+	local was = lastMode
+	lastMode = mode
+	if mode == "Off" or (mode ~= "Full" and was == "Full") then
 		for entry in entries do
 			rest(entry)
 		end

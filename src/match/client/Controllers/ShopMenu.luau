@@ -780,7 +780,7 @@ function ShopMenu.start()
 	-- The Stock tab's tray tiles (filled further down).
 	local stockTray: { FormTile.Tile } = {}
 	-- Juice: good `id`'s icon flies from `from` into the tray slot it lands in, which pulses: the Stock tab's tile
-	-- while it shows, else the HUD's (UiJuice's "Tray" target).
+	-- while it shows, else the HUD's (UiJuice's "Tray" target), which the open shop hides: then the Stock tab's button.
 	local function flyToTray(from: GuiObject, id: string)
 		local good = Config.GOODS[id]
 		if not good or id == "CorePatch" then
@@ -790,7 +790,12 @@ function ShopMenu.start()
 		for slot = 1, Config.TRAY_SLOTS do
 			if tray[slot] == nil then
 				local here = stockTray[slot] and stockTray[slot].button
-				local to = if here and UiJuice.shown(here) then here else UiJuice.target("Tray", slot)
+				local stockTab = tabButtons["Stock" :: Tab]
+				local to = if here and UiJuice.shown(here)
+					then here
+					else UiJuice.target("Tray", slot) or (if stockTab and UiJuice.shown(stockTab)
+						then stockTab
+						else nil)
 				if to then
 					UiJuice.fly(from, to, good.icon :: Icons.Kind)
 				end

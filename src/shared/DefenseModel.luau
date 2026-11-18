@@ -757,7 +757,8 @@ function DefenseModel.poseAim(model: Model, target: Vector3?, draw: number, kick
 	local turned = mount * CFrame.new(0, 0, kick or 0)
 	local drive, ratio = model:GetAttribute("AimCog"), model:GetAttribute("AimCogRatio")
 	if typeof(drive) == "string" and typeof(ratio) == "number" then
-		DefenseModel.turnCog(model, drive, -angle * ratio)
+		-- Meshes with the turntable, which the aim turns in every motion mode: so does this pinion.
+		poseCog(model, drive, -angle * ratio)
 	end
 	local drawCog = model:GetAttribute("DrawCog")
 	if typeof(drawCog) == "string" then

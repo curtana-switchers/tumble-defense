@@ -21,7 +21,8 @@ local Music = {}
 
 -- Seconds two layers may drift apart before the others are moved back to the first.
 local DRIFT = 0.08
--- Seconds a song may take to load before the next one is tried instead (one that fails to load is dropped at once).
+-- Seconds a song may take to load before the next one is tried instead (one that fails to load is dropped for the
+-- session at once). The player attribute MusicSong names the song playing or loading, nil when none is left.
 local LOAD_WAIT = 15
 
 type Track = { sound: Sound, level: number, on: boolean }
@@ -167,7 +168,10 @@ local function step(dt: number)
 		stepSong(song, rate)
 		local first = song.layers[1].sound
 		if not song.started and (song.broken or os.clock() - song.at > LOAD_WAIT) then
-			failed[song.name] = true
+			-- Only a failed fetch is dropped for good; a slow one may be tried again (a slow phone).
+			if song.broken then
+				failed[song.name] = true
+			end
 			startNext()
 		elseif song.started and not first.IsPlaying then
 			startNext()

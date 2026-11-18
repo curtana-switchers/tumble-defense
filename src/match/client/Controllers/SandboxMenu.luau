@@ -233,8 +233,9 @@ function SandboxMenu.start()
 	local inRange = state:GetAttribute(ATTR.Range) == true
 	-- Set before the state folder replicates.
 	local sandbox = state:GetAttribute(ATTR.Sandbox) == true
-	-- Testers' cheat mode tabs are built (hidden) for testers only (TestTools sets the attribute as they join).
-	local tester = player:GetAttribute(TestRules.ATTR) == true
+	-- Testers' cheat mode tabs are built (hidden) for testers only: the attribute TestTools sets as they join may land
+	-- after this runs, so the same check on this side too (the server still checks every request).
+	local tester = player:GetAttribute(TestRules.ATTR) == true or TestRules.isTester(player)
 	local laneCount = state:GetAttribute(RangeRules.ATTR.Lanes) :: number? or 0
 	local dareIds = RangeRules.dareIds()
 

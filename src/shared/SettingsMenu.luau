@@ -48,10 +48,15 @@ end
 -- Shows or hides the menu.
 function SettingsMenu.setOpen(open: boolean)
 	if menu then
-		if menu.Visible ~= open then
+		local shown = menu.Visible and not Ui.closing(menu)
+		if shown ~= open then
 			Sounds.menu(open)
 		end
-		menu.Visible = open
+		if open then
+			Ui.show(menu)
+		else
+			menu.Visible = false
+		end
 		if not open then
 			showList()
 		end
@@ -170,7 +175,7 @@ function SettingsMenu.start()
 	local icon = Icons.make(gear, "Gear", ICON_SIZE)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	gear.Activated:Connect(function()
-		SettingsMenu.setOpen(not panel.Visible)
+		SettingsMenu.setOpen(not panel.Visible or Ui.closing(panel))
 	end)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

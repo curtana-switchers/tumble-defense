@@ -98,13 +98,17 @@ UiSounds.start()
 JoiningNotice.start()
 Elevator.start(PracticeRules.ATTR.Joining)
 -- The lobby's music: the DJ booth's pick (DjRules), a toast naming each new one and who put it on. While the pick's
--- songs have no ids yet, the old lo-fi track plays.
+-- songs have no ids yet, or none of them loads (Music drops them: MusicSong goes nil), the old lo-fi track plays.
+local function playBed()
+	Music.play(if Players.LocalPlayer:GetAttribute("MusicSong") == nil then { "LobbyMusic" } else {})
+end
 local function playDj()
 	local songs = MusicRules.playable(DjRules.songs(DjRules.track(workspace:GetAttribute(DjRules.ATTR.Track))))
-	Music.play(if #songs > 0 then {} else { "LobbyMusic" })
 	Music.songs(songs, Config.SONG_LEVELS.Whole)
+	playBed()
 end
 playDj()
+Players.LocalPlayer:GetAttributeChangedSignal("MusicSong"):Connect(playBed)
 workspace:GetAttributeChangedSignal(DjRules.ATTR.Track):Connect(function()
 	playDj()
 	local by = workspace:GetAttribute(DjRules.ATTR.By)

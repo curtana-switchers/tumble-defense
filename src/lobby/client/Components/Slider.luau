@@ -2,7 +2,7 @@
 -- A conveyor's load (LobbyWings: the crates along a map wing's end wall), moved on this client only so nothing
 -- replicates. The tagged Model's children (parts or models) ride `SlideBy` (a world vector) in `SlideTime` seconds
 -- and start over; each is built where it stands at clock 0, `SlidePhase` (0 to 1) of the way along. The place comes
--- from the clock, so every client sees the same. Still while the camera is over `SlideReach` studs away and with
+-- from this client's os.clock (LowMotion's too), so clients don't agree on it: decoration, nothing rides it. Still while the camera is over `SlideReach` studs away and with
 -- Moving parts Off; in low detail moved by LowMotion's stepper while in view instead.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
