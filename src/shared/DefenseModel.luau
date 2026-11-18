@@ -17,7 +17,8 @@
 -- stay round. In low detail (Detail) cogs keep still; everything turned by the aim still turns.
 -- Traps without a cog of their own wear a `gearbox` (a riveted plate, a cog and its pawl) whose cog clicks a tooth
 -- each time the look works (workCog, from the client's Defense); a cog on a striking or swinging part turns with
--- it (`strikeTurns`, SwingAxle).
+-- it (SwingAxle, a head's jaw). Cogs only where a mechanism would have one: tiles, pits, plants, clouds and
+-- crystals get brass trim alone (user 2026-11-18).
 -- Non-colliding, so players walk through and shots pass (weapon rays respect CanCollide), except a Block's
 -- body: players stand on Barricades and Thorn Hedges (weapon rays skip the Defenses folder). Parts never share
 -- a face plane where they overlap (no z-fighting): nested parts sit a few hundredths of a stud inside or out.
@@ -371,7 +372,7 @@ end
 -- a GEAR ratchet cog standing off its middle on an iron axle, with an iron hub cap, a pawl riding its top (the
 -- face frame's +Z side) on a brass pin, that clicks `click` teeth forward each time the look works
 -- (DefenseModel.workCog). `spec` = { teeth, radius, depth, thick, click?, pawlTurn? (radians the pawl sits round
--- the axle from the top), pinBack? (how far the pawl's pin reaches back, if not to the face), noPawl? }; a plate of 0 skips
+-- the axle from the top), pinBack? (how far the pawl's pin reaches back, if not to the face) }; a plate of 0 skips
 -- the plate (the cog stands off whatever `face` is on). Call outside `grow` at the grown scale. About teeth + 9 parts.
 type CogSpec = {
 	teeth: number,
@@ -381,7 +382,6 @@ type CogSpec = {
 	click: number?,
 	pawlTurn: number?,
 	pinBack: number?,
-	noPawl: boolean?,
 }
 local GEARBOX_PLATE = 0.12
 local GEARBOX_GAP = 0.12 -- from the plate's face to the cog's back
@@ -422,10 +422,6 @@ local function gearbox(model: Model, top: CFrame, face: CFrame, spec: CogSpec, p
 		Enum.PartType.Cylinder
 	)
 	model:SetAttribute("WorkCog", "Work")
-	if spec.noPawl then
-		makeRatchet(model, top, "Work", spec.teeth, spec.click or 1)
-		return
-	end
 	local r = spec.radius
 	local pawlTurn = CFrame.Angles(0, spec.pawlTurn or 0, 0)
 	local pivotAt = pawlTurn * Vector3.new(r, 0, r + 0.2)
@@ -482,11 +478,10 @@ local function rivetsAt(model: Model, at: CFrame, points: { Vector3 }, size: num
 	return parts
 end
 
--- Clockwork trim for a flat floor look (tiles, pits, plates): a brass cap with a rivet on each corner, `corner`
--- studs out along both axes from the middle, its top at `y` (in `top`'s frame), and a small flat gearbox cog standing
--- on the face `at` (its pawl laid along the face frame's +X). Call outside `grow`, at the grown scale.
-local FLOOR_COG = { teeth = 8, radius = 0.5, depth = 0.22, thick = 0.18, pawlTurn = math.atan2(0.7, 0.5) }
-local function floorTrim(model: Model, top: CFrame, corner: number, y: number, at: CFrame?)
+-- Clockwork trim for a flat floor look (tiles, pits, a wall's top): a brass cap with a rivet on each corner,
+-- `corner` studs out along both axes from the middle, its top at `y` (in `top`'s frame). Call outside `grow`, at the
+-- grown scale.
+local function floorTrim(model: Model, top: CFrame, corner: number, y: number)
 	for _, c in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
 		local spot = top * CFrame.new(c * corner + Vector3.new(0, y, 0))
 		add(model, "Cap", Vector3.new(0.7, 0.08, 0.7), BRASS, spot * CFrame.new(0, 0.03, 0), Enum.Material.Metal)
@@ -499,9 +494,6 @@ local function floorTrim(model: Model, top: CFrame, corner: number, y: number, a
 			Enum.Material.Metal,
 			Enum.PartType.Ball
 		)
-	end
-	if at then
-		gearbox(model, top, at, FLOOR_COG, 0)
 	end
 end
 
@@ -520,17 +512,6 @@ local function slabBand(model: Model, top: CFrame, radius: number, height: numbe
 	rivets(model, top * CFrame.new(0, y, 0), radius, 8, math.min(0.22, height + 0.06), math.pi / 8)
 end
 
--- Marks a striker's parts (`moves`) that also turn about `axle` (world; its +Y) `turn` radians per stud out
--- (poseStrike): a cog carried by the strike spins as it goes. Still in low detail.
-local function strikeTurns(parts: { Part }, top: CFrame, axle: CFrame, turn: number)
-	local axleAt = top:ToObjectSpace(axle)
-	for _, part in parts do
-		moves(part, top)
-		part:SetAttribute("StrikeAxle", axleAt)
-		part:SetAttribute("StrikeTurn", turn)
-	end
-end
-
 -- Poses a striker look's moving parts `out` studs past rest (capped at the look's MaxOut); returns where the
 -- strike lands, on the face's normal.
 function DefenseModel.poseStrike(model: Model, out: number): Vector3?
@@ -543,16 +524,12 @@ function DefenseModel.poseStrike(model: Model, out: number): Vector3?
 		out = math.min(out, maxOut)
 	end
 	local lifted = top * CFrame.new(0, out, 0)
-	local spins = cogsTurn()
 	for _, part in model:GetChildren() do
 		if not part:IsA("BasePart") then
 			continue
 		end
 		local rest, base = part:GetAttribute("Rest"), part:GetAttribute("Base")
-		local axle, turn = part:GetAttribute("StrikeAxle"), part:GetAttribute("StrikeTurn")
-		if typeof(rest) == "CFrame" and spins and typeof(axle) == "CFrame" and typeof(turn) == "number" then
-			part.CFrame = lifted * axle * CFrame.Angles(0, out * turn, 0) * axle:Inverse() * rest
-		elseif typeof(rest) == "CFrame" then
+		if typeof(rest) == "CFrame" then
 			part.CFrame = lifted * rest
 		elseif typeof(base) == "number" then
 			local tip, at, coil = part:GetAttribute("Tip"), part:GetAttribute("At"), part:GetAttribute("Coil")
@@ -816,7 +793,6 @@ end
 -- A thorny hedge: a leafy core a little inside the body, leaf tufts on top and pale thorns poking out of every
 -- side. Everything stays inside the body, so hedges in a line never touch, and thorns sit at uneven spots and
 -- tilts, so no faces line up.
-local HEDGE_COG = { teeth = 8, radius = 0.42, depth = 0.2, thick = 0.16 }
 local function buildHedge(model: Model, stats: Types.DefenseStats, cframe: CFrame, size: Vector3)
 	local half, inset = size.X / 2, 0.4
 	add(
@@ -859,8 +835,7 @@ local function buildHedge(model: Model, stats: Types.DefenseStats, cframe: CFram
 			end
 		end
 	end
-	-- Clockwork: a riveted brass planter band round its foot and a cog on its front that clicks a tooth each time
-	-- its thorns prick; all inside the body.
+	-- Clockwork: a riveted brass planter band round its foot, inside the body.
 	local bandHeight = 0.5
 	local band = Vector3.new(size.X - 2 * inset + 0.08, bandHeight, size.Z - 2 * inset + 0.08)
 	local bandY = -size.Y / 2 + 0.02 + bandHeight / 2
@@ -872,13 +847,6 @@ local function buildHedge(model: Model, stats: Types.DefenseStats, cframe: CFram
 			Vector3.new(bandHalf / 2, bandY, bandHalf),
 		}, 0.2)
 	end
-	gearbox(
-		model,
-		cframe * CFrame.new(0, size.Y / 2, 0),
-		cframe * CFrame.new(-0.7, bandY + 0.15, -bandHalf) * CFrame.Angles(-math.pi / 2, 0, 0),
-		HEDGE_COG,
-		0
-	)
 end
 
 -- A wooden crate, the same from every side (blocking has no direction): a plank core inside the body, dark corner
@@ -970,7 +938,7 @@ local function buildStoneWall(model: Model, stats: Types.DefenseStats, cframe: C
 		Enum.Material.Slate
 	)
 	-- Clockwork: riveted brass corner caps on the top, inside its sides (they are wall grids).
-	floorTrim(model, cframe * CFrame.new(0, size.Y / 2, 0), size.X / 2 - 0.45, 0, nil)
+	floorTrim(model, cframe * CFrame.new(0, size.Y / 2, 0), size.X / 2 - 0.45, 0)
 end
 
 -- Canopy (a Ceiling mount): its body is the plank roof (BuildRules.bodyOf); a rim of beams on top, and four thin
@@ -1033,7 +1001,6 @@ end
 
 -- A padded plate on four coil springs over a plank base; the Pad, its brass corner caps and badge hop out
 -- (poseStrike) and the springs stretch after it.
-local SPRING_COG_TURN = 0.8 -- radians a stud the pad pops
 local function buildSpringPad(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
 	add(
@@ -1058,13 +1025,7 @@ local function buildSpringPad(model: Model, stats: Types.DefenseStats, top: CFra
 		),
 		top
 	)
-	-- Clockwork: a cog round the badge that spins as the pad pops, and a rivet mid each edge.
-	strikeTurns(
-		cog(model, top, nil, top * CFrame.new(0, 0.04, 0), 10, 1.15, 0.3, 0.2, GEAR, 0, IRON),
-		top,
-		top,
-		SPRING_COG_TURN
-	)
+	-- Clockwork: a rivet mid each edge of the pad.
 	local edge = padWidth / 2 - 0.3
 	for _, p in
 		rivetsAt(model, top, {
@@ -1165,12 +1126,12 @@ local function buildSpikes(
 		)
 	end
 	model:SetAttribute("MaxOut", SPIKE_RISE)
-	-- Clockwork, at the grown scale: capped corners and a cog by the back edge, clear of the holes.
+	-- Clockwork, at the grown scale: capped corners.
 	local grown = grow
 	grow = nil
 	local gx = if grown then grown.scale.X else 1
 	local edge = (w - 0.2) / 2 * gx
-	floorTrim(model, top, edge - 0.45, tileTop, top * CFrame.new(0, tileTop, edge - 0.85))
+	floorTrim(model, top, edge - 0.45, tileTop)
 	grow = grown
 end
 
@@ -1270,11 +1231,6 @@ local function buildRim(model: Model, top: CFrame, size: Vector3, color: Color3,
 	end
 end
 
--- Where a rimmed patch's gearbox cog sits: on the middle of its back rim.
-local function rimCog(top: CFrame, size: Vector3): CFrame
-	return top * CFrame.new(0, 0, size.X / 2 - 0.6)
-end
-
 -- A stone-rimmed pit of glossy black tar with tar bubbles half sunk in it.
 local TAR = Color3.fromRGB(32, 27, 24)
 local function buildTarPit(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
@@ -1304,7 +1260,7 @@ local function buildTarPit(model: Model, stats: Types.DefenseStats, top: CFrame,
 		)
 		ball.Reflectance = 0.1
 	end
-	floorTrim(model, top, w / 2 - 0.4, 0, rimCog(top, size))
+	floorTrim(model, top, w / 2 - 0.4, 0)
 end
 
 -- An iron tray of ash heaped with lumps of coal, some glowing.
@@ -1351,7 +1307,7 @@ local function buildHotCoals(model: Model, stats: Types.DefenseStats, top: CFram
 			)
 		end
 	end
-	floorTrim(model, top, w / 2 - 0.4, 0, rimCog(top, size))
+	floorTrim(model, top, w / 2 - 0.4, 0)
 end
 
 -- A wooden frame of dark soil, overgrown with tilted thorny vines and tufts of leaves.
@@ -1412,12 +1368,11 @@ local function buildBrambleBed(model: Model, stats: Types.DefenseStats, top: CFr
 			Enum.PartType.Ball
 		)
 	end
-	floorTrim(model, top, w / 2 - 0.4, 0, rimCog(top, size))
+	floorTrim(model, top, w / 2 - 0.4, 0)
 end
 
 -- A round slab of stone with a riveted brass band, a ring of glowing glyphs, spokes pointing in, and a dark iron
--- lodestone at its middle on a cog that clicks a tooth a flare.
-local RUNE_COG = { teeth = 10, radius = 1.0, depth = 0.25, thick = 0.2, pawlTurn = -math.atan2(1.0, 1.2) }
+-- lodestone at its middle.
 local function buildLodestoneRune(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
 	add(
@@ -1450,9 +1405,8 @@ local function buildLodestoneRune(model: Model, stats: Types.DefenseStats, top: 
 			Enum.Material.Neon
 		)
 	end
-	-- Clockwork: a riveted brass band round the slab and a cog round the lodestone's foot, its pawl between spokes.
+	-- Clockwork: a riveted brass band round the slab.
 	slabBand(model, top, (w - 0.4) / 2 + 0.04, h - 0.12, -h / 2)
-	gearbox(model, top, top, RUNE_COG, 0)
 	local stone = add(
 		model,
 		"Lodestone",
@@ -1513,9 +1467,8 @@ local function buildJinxSigil(model: Model, stats: Types.DefenseStats, top: CFra
 	light.Parent = eye
 end
 
--- A flower in a riveted, brass-banded clay pot: a stem, two leaves and a ring of petals round a glowing heart,
--- sitting on a cog that clicks a tooth a heal. Filling its cell (it read tiny at 1x1).
-local FLOWER_COG = { teeth = 12, radius = 0.95, depth = 0.26, thick = 0.18, noPawl = true }
+-- A flower in a riveted, brass-banded clay pot: a stem, two leaves and a ring of petals round a glowing heart.
+-- Filling its cell (it read tiny at 1x1).
 local function buildHealingFlower(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
 	local foot = top * CFrame.new(0, -h, 0)
@@ -1586,7 +1539,6 @@ local function buildHealingFlower(model: Model, stats: Types.DefenseStats, top: 
 	light.Range = w * 1.5
 	light.Brightness = 0.8
 	light.Parent = heart
-	gearbox(model, top, head * CFrame.new(0, -0.62, 0), FLOWER_COG, 0)
 end
 
 -- A red flag with a cog on it that clicks a tooth a rally, hanging from a crossbar on a pole with brass collars in a
@@ -1675,9 +1627,7 @@ local function buildWarBanner(model: Model, stats: Types.DefenseStats, top: CFra
 	)
 end
 
--- Two posts holding a riveted plank board under a little roof, a wanted poster, a brass coin nailed on and a
--- tally cog.
-local BOARD_COG = { teeth = 6, radius = 0.28, depth = 0.15, thick = 0.14, pawlTurn = math.pi }
+-- Two posts holding a riveted plank board under a little roof, a wanted poster and a brass coin nailed on.
 local function buildBountyBoard(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
 	for k = -1, 1, 2 do
@@ -1704,7 +1654,7 @@ local function buildBountyBoard(model: Model, stats: Types.DefenseStats, top: CF
 		"Poster",
 		Vector3.new(w * 0.42, h * 0.42, 0.04),
 		IVORY,
-		top * CFrame.new(-w * 0.07, -h * 0.38, -0.11),
+		top * CFrame.new(0, -h * 0.38, -0.11),
 		Enum.Material.SmoothPlastic
 	)
 	add(
@@ -1712,12 +1662,11 @@ local function buildBountyBoard(model: Model, stats: Types.DefenseStats, top: CF
 		"Coin",
 		Vector3.new(0.06, w * 0.22, w * 0.22),
 		BRASS,
-		top * CFrame.new(-w * 0.07, -h * 0.36, -0.15) * CFrame.Angles(0, math.pi / 2, 0),
+		top * CFrame.new(0, -h * 0.36, -0.15) * CFrame.Angles(0, math.pi / 2, 0),
 		Enum.Material.Metal,
 		Enum.PartType.Cylinder
 	)
-	-- Clockwork: brass rivets in the board's corners and a tally cog beside the poster that
-	-- clicks a tooth each bounty.
+	-- Clockwork: brass rivets in the board's corners.
 	local boardX, boardY = w * 0.45 - 0.2, h * 0.275 - 0.2
 	rivetsAt(model, top * CFrame.new(0, -h * 0.38, -0.08), {
 		Vector3.new(-boardX, -boardY, 0),
@@ -1725,13 +1674,6 @@ local function buildBountyBoard(model: Model, stats: Types.DefenseStats, top: CF
 		Vector3.new(-boardX, boardY, 0),
 		Vector3.new(boardX, boardY, 0),
 	}, 0.2)
-	gearbox(
-		model,
-		top,
-		top * CFrame.new(w * 0.235, -h * 0.38 - h * 0.08, -0.08) * CFrame.Angles(-math.pi / 2, 0, 0),
-		BOARD_COG,
-		0
-	)
 end
 
 -- A mushroom cottage: a pale stem with a riveted brass band, a door, a lit window and a cog on its side under a
@@ -1918,12 +1860,11 @@ local function buildDecoyDummy(model: Model, stats: Types.DefenseStats, top: CFr
 	model:SetAttribute("WorkCog", "Work")
 end
 
--- A glowing blue crystal on a cog and two shards growing out of a riveted, brass-banded stone foot.
-local CRYSTAL_COG = { teeth = 12, radius = 0.98, depth = 0.24, thick = 0.18, pawlTurn = -math.atan2(0.98, 1.18) }
+-- A glowing blue crystal and two shards growing out of a riveted, brass-banded stone foot.
 local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
 	local foot = top * CFrame.new(0, -h, 0)
-	local footRadius = w * 0.42
+	local footRadius = w * 0.3
 	add(
 		model,
 		"Foot",
@@ -1933,7 +1874,7 @@ local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CF
 		Enum.Material.Slate,
 		Enum.PartType.Cylinder
 	)
-	-- Clockwork: a riveted brass band round the foot and a cog round the crystal's root that clicks a tooth a pulse.
+	-- Clockwork: a riveted brass band round the foot.
 	add(
 		model,
 		"Band",
@@ -1944,7 +1885,6 @@ local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CF
 		Enum.PartType.Cylinder
 	)
 	rivets(model, foot * CFrame.new(0, 0.25, 0), footRadius + 0.04, 6, 0.2, 0)
-	gearbox(model, top, foot * CFrame.new(0, 0.5, 0), CRYSTAL_COG, 0)
 	local crystal = add(
 		model,
 		"Crystal",
@@ -1958,7 +1898,7 @@ local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CF
 		"Shard",
 		Vector3.new(w * 0.13, h * 0.38, w * 0.13),
 		stats.color,
-		foot * CFrame.new(w * 0.33, 0.62, 0.06) * CFrame.Angles(0.1, 0.5, -0.45),
+		foot * CFrame.new(w * 0.2, 0.55, 0.06) * CFrame.Angles(0.1, 0.5, -0.45),
 		Enum.Material.Neon
 	)
 	add(
@@ -1966,7 +1906,7 @@ local function buildManaCrystal(model: Model, stats: Types.DefenseStats, top: CF
 		"Shard",
 		Vector3.new(w * 0.11, h * 0.3, w * 0.11),
 		stats.color,
-		foot * CFrame.new(-w * 0.32, 0.58, -0.08) * CFrame.Angles(-0.15, 1.1, 0.5),
+		foot * CFrame.new(-w * 0.18, 0.5, -0.08) * CFrame.Angles(-0.15, 1.1, 0.5),
 		Enum.Material.Neon
 	)
 	local light = Instance.new("PointLight")
@@ -1978,7 +1918,6 @@ end
 
 -- A dark thunderhead: slate puffs heaped toward the ceiling over a charcoal belly toward the floor, with a
 -- little neon lightning bolt hanging under it and a Flash light inside (off; the client flickers it).
-local CLOUD_COG = { teeth = 8, radius = 0.55, depth = 0.24, thick = 0.2, pawlTurn = math.pi }
 local function buildRainCloud(model: Model, _stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local scale = size.X / 3.6
 	local slate = Color3.fromRGB(92, 98, 116)
@@ -2032,23 +1971,10 @@ local function buildRainCloud(model: Model, _stats: Types.DefenseStats, top: CFr
 	local glow = add(model, "Glow", Vector3.one * 0.2, belly, top * CFrame.new(0, -0.3 * h / 1.5, 0))
 	glow.Transparency = 1
 	light.Parent = glow
-	-- Clockwork: a brass pipe out of its belly with a valve cog on it that clicks a tooth a shower.
-	local pipeX, pipeTop, pipeEnd = -0.75 * scale, -0.25 * h, 0.3 * h
-	add(
-		model,
-		"Pipe",
-		Vector3.new(pipeEnd - pipeTop, 0.3, 0.3),
-		BRASS,
-		top * CFrame.new(pipeX, (pipeTop + pipeEnd) / 2, 0) * VERTICAL,
-		Enum.Material.Metal,
-		Enum.PartType.Cylinder
-	)
-	gearbox(model, top, top * CFrame.new(pipeX, pipeEnd - 0.2, -0.15) * CFrame.Angles(-math.pi / 2, 0, 0), CLOUD_COG, 0)
 end
 
 -- An iron mount on the ceiling with chains down to a banded stone block, whose studded face drops to the floor
 -- (poseStrike) while the chains pay out.
-local CRUSHER_COG_TURN = 0.7 -- radians a stud the stone drops
 local function buildStoneCrusher(model: Model, stats: Types.DefenseStats, top: CFrame, size: Vector3)
 	local w, h = size.X, size.Y
 	add(
@@ -2084,14 +2010,7 @@ local function buildStoneCrusher(model: Model, stats: Types.DefenseStats, top: C
 			top
 		)
 	end
-	-- Clockwork: a cog off the stone's front and back that spins as it drops, rivets round the mount.
-	for _, side in { -1, 1 } do
-		local thick = 0.24
-		local axle = top
-			* CFrame.new(0, -0.6, side * (stone / 2 + 0.05 + 0.02 + thick / 2))
-			* CFrame.Angles(side * math.pi / 2, 0, 0)
-		strikeTurns(cog(model, top, nil, axle, 8, 0.45, 0.28, thick, GEAR, 0, IRON), top, axle, CRUSHER_COG_TURN)
-	end
+	-- Clockwork: rivets round the mount.
 	squareRivets(model, top * CFrame.new(0, -h + 0.25, 0), (w - 0.6) / 2 - 0.25, (w - 0.6) / 2 - 0.25, 3, 0.24)
 	local corner = stone / 2 - 1.2
 	for _, at in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
