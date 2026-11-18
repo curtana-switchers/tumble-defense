@@ -249,6 +249,11 @@ table.sort(themes, function(a, b)
 	return Config.COSMETIC_THEMES[a].order < Config.COSMETIC_THEMES[b].order
 end)
 CosmeticRules.THEMES = table.freeze(themes)
+
+-- Whether theme `themeId` sells at launch: a sold theme (THEMES) not held back (Config.THEMES_HELD).
+function CosmeticRules.onSale(themeId: string): boolean
+	return table.find(themes, themeId) ~= nil and table.find(Config.THEMES_HELD, themeId) == nil
+end
 local products: { string } = {}
 for _, themeId in themes do
 	for _, part in Config.THEME_PRODUCTS do

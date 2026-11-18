@@ -5295,18 +5295,23 @@ Config.PLAYTIME = table.freeze({
 -- by `weight` from `rolls`: a potion into the stock (an Enduring one with chance `enduring`), a kit (or Auto Repair), `xpBoost` seconds of the XP Boost, a
 -- piece of the next box-only cosmetic (`set`, in order: `box` pieces finish each; once all are finished the piece
 -- roll drops out) or Cogs from `cogs.min` to `cogs.max` in steps of `cogs.step` (only a little: they pile up). The
--- odds are shown at the chest. Settled in the 0.9.44.3 Balance pass (were 45/20/15/12/8): with one roll a day the
+-- odds are shown at the chest. Settled in the 0.9.44.3 Balance pass (were 45/20/15/12/8; potions 40 until the Theme roll): with one roll a day the
 -- first box cosmetic (5 pieces) takes about 33 days and all three (25) about 5-6 months, half that with a second
 -- roll (an ad); Cogs average 10 a roll (tests/Economy.luau counts them). A Kit roll picks a kit by its `kits` weight
 -- (every stockable kit needs one): the helpers a quarter of them (about 5% of rolls; Second Chance about 1%; user
--- 2026-11-17).
+-- 2026-11-17). Rare drops (user 2026-11-18): a Theme roll (3%, taken from the potions; odds only go up after launch)
+-- pays a theme cosmetic the player doesn't own from a theme on sale (CosmeticRules.onSale): a weapon or trap skin for
+-- a form they own, or the theme's Confetti or Core, each equally likely; it drops out when none is left. Extra rolls
+-- are earned by play only, never bought: each Daily and Weekly Challenge win bonus (Common.ChallengeBonus) banks one,
+-- at most `banked` held, opened at the chest.
 Config.DAILY_BOX = table.freeze({
 	rolls = table.freeze({
-		table.freeze({ kind = "Potion", weight = 40 }),
+		table.freeze({ kind = "Potion", weight = 37 }),
 		table.freeze({ kind = "Kit", weight = 20 }),
 		table.freeze({ kind = "XpBoost", weight = 15 }),
 		table.freeze({ kind = "Piece", weight = 15 }),
 		table.freeze({ kind = "Cogs", weight = 10 }),
+		table.freeze({ kind = "Theme", weight = 3 }),
 	}),
 	kits = table.freeze({
 		RepairKit = 15,
@@ -5323,6 +5328,7 @@ Config.DAILY_BOX = table.freeze({
 	xpBoost = 900,
 	cogs = table.freeze({ min = 50, max = 150, step = 10 }),
 	set = table.freeze({ "ClockworkConfetti", "ClockworkCore", "ClockworkFlail" }),
+	banked = 3,
 }) :: {
 	rolls: { { kind: string, weight: number } },
 	kits: { [string]: number },
@@ -5330,7 +5336,11 @@ Config.DAILY_BOX = table.freeze({
 	xpBoost: number,
 	cogs: { min: number, max: number, step: number },
 	set: { string },
+	banked: number,
 }
+-- Sold themes held back from launch (CosmeticRules.onSale; the Cosmetic review's pick, user 2026-11-17): hidden for
+-- After launch and never a daily box Theme roll.
+Config.THEMES_HELD = table.freeze({} :: { string })
 -- The VIP lounge's DJ booth (DjRules, DjService, DjMenu; user 2026-11-11): a VIP picks the lobby's music for everyone
 -- from `tracks` (the first is the lobby's own), at most once every `cooldown` seconds per server. The pick stays until
 -- another VIP changes it. Each pick plays its `songs` (Config.SONGS, every layer: Music.songs) one after another; while

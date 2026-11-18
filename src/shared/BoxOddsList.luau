@@ -86,7 +86,7 @@ function BoxOddsList.new(parent: Instance, name: string): List
 			label.TextXAlignment = Enum.TextXAlignment.Right
 			label.TextColor3 = color
 		end
-		for at, kind in DailyBoxRules.oddsList(pieces) do
+		for at, kind in DailyBoxRules.oddsList(pieces, DailyBoxRules.poolOf(player)) do
 			local frame = Instance.new("Frame")
 			frame.Name = kind.kind
 			frame.BackgroundTransparency = 1
@@ -153,7 +153,7 @@ function BoxOddsList.new(parent: Instance, name: string): List
 		local note = Ui.label(
 			list,
 			"Note",
-			"One reward a box; potions and kits go into your stock. Odds are for you now (a finished cosmetic's pieces drop out). Rounded, so the numbers may not add up to exactly 100%.",
+			"One reward a box; potions and kits go into your stock. Odds are for you now (a finished cosmetic's pieces and theme looks you own drop out; looks only for forms you own). Rounded, so the numbers may not add up to exactly 100%.",
 			"Small"
 		)
 		note.Position = UDim2.fromOffset(0, y)

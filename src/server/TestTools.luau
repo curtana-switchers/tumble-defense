@@ -2,7 +2,7 @@
 -- Test builds only (Config.TEST_BUILD): runs the Test panel's tools (TestRules, shared TestPanel) for testers,
 -- so a published build can be tested on a phone: skipping the tutorial (straight to account level 10 with every
 -- level's rewards), account XP, Cogs, form XP, a win, today's daily goals, the next
--- day, Tumble Pass XP, winning the match being played (match place, not the range), cheat mode (match place: the
+-- day, Tumble Pass XP, an earned daily box roll, winning the match being played (match place, not the range), cheat mode (match place: the
 -- TESTING menu's Cheats and Cosmetics tabs) and wiping your own progress (Profiles.wipe; the panel asks for a hold first). Testers are the
 -- experience's owner, Config.TESTERS, and everyone in Studio; each gets the player attribute TestRules.ATTR. The tools
 -- sit at the bottom of the Settings menu (TestPanel). The release build runs none of this and has no
@@ -16,6 +16,7 @@ local Achievements = require(script.Parent.Achievements)
 local Config = require(ReplicatedStorage.Shared.Config)
 local CosmeticRules = require(ReplicatedStorage.Shared.CosmeticRules)
 local Cosmetics = require(script.Parent.Cosmetics)
+local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
 local DailyGoals = require(script.Parent.DailyGoals)
 local FormLevels = require(script.Parent.FormLevels)
 local Profiles = require(script.Parent.Profiles)
@@ -65,6 +66,13 @@ local function run(player: Player, tool: string)
 		DailyGoals.shiftDays(1)
 	elseif tool == "PassXp" then
 		TumblePass.addXp(player, AMOUNT.passXp)
+	elseif tool == "BoxRoll" then
+		local data = Profiles.get(player)
+		if data then
+			data.dailyBox = DailyBoxRules.clean(data.dailyBox)
+			DailyBoxRules.bank(data.dailyBox)
+			player:SetAttribute(DailyBoxRules.ATTR.State, DailyBoxRules.encodeState(data.dailyBox))
+		end
 	end
 end
 

@@ -2,22 +2,27 @@
 -- The daily box (user 2026-11-15; Config.DAILY_BOX, Common.DailyBox): each UTC day (DailyRules.day) a player opens
 -- the free box once and, when Roblox serves them an ad, an ad's roll once (the VIP chest went in the free/paid
 -- audit, user 2026-11-17: a paid pass's random roll is a paid random item). A roll pays one reward by weight: a potion or a kit into the stock, XP Boost time, a piece of the next
--- box-only cosmetic (Config.DAILY_BOX.set) or a few Cogs. Saved in the profile as `dailyBox` (the last day each box
--- was opened) and `boxPieces` (pieces per cosmetic, kept after it's finished). Pure logic, testable through MCP.
+-- box-only cosmetic (Config.DAILY_BOX.set), a few Cogs or, rarely, a theme cosmetic the player doesn't own (`pool`).
+-- Earned rolls (user 2026-11-18: each Daily and Weekly Challenge win bonus banks one, at most DAILY_BOX.banked) open
+-- as box "Earned". Saved in the profile as `dailyBox` (the last day each box was opened, the banked rolls) and
+-- `boxPieces` (pieces per cosmetic, kept after it's finished). Pure logic, testable through MCP.
 local Config = require(script.Parent.Config)
+local CosmeticRules = require(script.Parent.CosmeticRules)
 local DailyRules = require(script.Parent.DailyRules)
 local PlaytimeRules = require(script.Parent.PlaytimeRules)
 local StockRules = require(script.Parent.StockRules)
+local UnlockRules = require(script.Parent.UnlockRules)
 
 local BOX = Config.DAILY_BOX
 
-export type Box = "Free" | "Ad"
-export type RewardKind = "Potion" | "Kit" | "XpBoost" | "Piece" | "Cogs"
--- The last UTC day (DailyRules.day) each box was opened (0: never).
-export type State = { day: number, adDay: number }
+export type Box = "Free" | "Ad" | "Earned"
+export type RewardKind = "Potion" | "Kit" | "XpBoost" | "Piece" | "Cogs" | "Theme"
+export type Rarity = "Common" | "Rare" | "Epic"
+-- The last UTC day (DailyRules.day) each box was opened (0: never) and the earned rolls banked.
+export type State = { day: number, adDay: number, rolls: number }
 export type Pieces = { [string]: number }
 -- One roll's reward: `good` for a potion or kit, `seconds` of XP Boost, `piece` (a cosmetic id, `finished` when this
--- piece completed it) or `cogs`.
+-- piece completed it), `cogs` or a theme `cosmetic`.
 export type Reward = {
 	kind: RewardKind,
 	good: string?,
@@ -25,15 +30,16 @@ export type Reward = {
 	piece: string?,
 	finished: boolean?,
 	cogs: number?,
+	cosmetic: string?,
 }
 export type Odds = { kind: RewardKind, chance: number }
 
 local DailyBoxRules = {}
 
-DailyBoxRules.BOXES = table.freeze({ "Free", "Ad" } :: { string })
+DailyBoxRules.BOXES = table.freeze({ "Free", "Ad", "Earned" } :: { string })
 
 DailyBoxRules.ATTR = table.freeze({
-	-- Player: "day,adDay" (`encodeState`).
+	-- Player: "day,adDay,rolls" (`encodeState`).
 	State = "DailyBox",
 	-- Player: pieces per box cosmetic (`encodePieces`).
 	Pieces = "BoxPieces",
@@ -48,7 +54,18 @@ DailyBoxRules.KINDS = table.freeze({
 	XpBoost = { name = "XP Boost", icon = "Xp" },
 	Piece = { name = "A cosmetic piece", icon = "Piece" },
 	Cogs = { name = "Cogs", icon = "Cog" },
+	Theme = { name = "A theme look", icon = "Palette" },
 } :: { [RewardKind]: { name: string, icon: string } })
+
+-- How rare each kind is (the reveal's colour and word; user 2026-11-17).
+DailyBoxRules.RARITY = table.freeze({
+	Potion = "Common",
+	Kit = "Common",
+	XpBoost = "Common",
+	Cogs = "Common",
+	Piece = "Rare",
+	Theme = "Epic",
+} :: { [RewardKind]: Rarity })
 
 -- The kits a roll may give, in stock order (Auto Repair and the helpers among them), each by its BOX.kits weight.
 local kits: { string } = {}
@@ -89,13 +106,23 @@ local function count(value: unknown): number
 end
 
 function DailyBoxRules.newState(): State
-	return { day = 0, adDay = 0 }
+	return { day = 0, adDay = 0, rolls = 0 }
 end
 
--- A saved state made safe (missing or broken fields read 0; the retired VIP chest's `vipDay` is dropped).
+-- A saved state made safe (missing or broken fields read 0, rolls at most BOX.banked; the retired VIP chest's
+-- `vipDay` is dropped).
 function DailyBoxRules.clean(raw: unknown): State
 	local state: { [string]: unknown } = if type(raw) == "table" then raw :: any else {}
-	return { day = count(state.day), adDay = count(state.adDay) }
+	return { day = count(state.day), adDay = count(state.adDay), rolls = math.min(count(state.rolls), BOX.banked) }
+end
+
+-- Banks an earned roll in `state` (a challenge's win bonus). False when BOX.banked are already held.
+function DailyBoxRules.bank(state: State): boolean
+	if state.rolls >= BOX.banked then
+		return false
+	end
+	state.rolls += 1
+	return true
 end
 
 -- Saved pieces made safe: box cosmetics only, whole counts above 0.
@@ -118,14 +145,47 @@ local function field(box: Box): string
 	return if box == "Ad" then "adDay" else "day"
 end
 
--- Whether box `box` may be opened on UTC day `today` (DailyRules.day).
+-- Whether box `box` may be opened on UTC day `today` (DailyRules.day): "Earned" while a roll is banked.
 function DailyBoxRules.ready(state: State, box: Box, today: number): boolean
+	if box == "Earned" then
+		return state.rolls > 0
+	end
 	return (state :: any)[field(box)] < today
 end
 
--- Marks box `box` opened on `today`.
+-- Marks box `box` opened on `today` ("Earned": one banked roll used).
 function DailyBoxRules.mark(state: State, box: Box, today: number)
-	(state :: any)[field(box)] = today
+	if box == "Earned" then
+		state.rolls = math.max(state.rolls - 1, 0)
+	else
+		(state :: any)[field(box)] = today
+	end
+end
+
+-- The theme cosmetics a Theme roll may pay a player owning cosmetics `owned` and forms `unlocks` (UnlockRules.has):
+-- each on-sale theme's (CosmeticRules.onSale) not owned, its skins only for owned forms; sorted by id.
+function DailyBoxRules.pool(owned: { string }, unlocks: { string }): { string }
+	local pool = {}
+	for id, cosmetic in Config.COSMETICS do
+		if
+			cosmetic.theme
+			and CosmeticRules.onSale(cosmetic.theme)
+			and not table.find(owned, id)
+			and (not cosmetic.form or UnlockRules.has(unlocks, cosmetic.form))
+		then
+			table.insert(pool, id)
+		end
+	end
+	table.sort(pool)
+	return pool
+end
+
+-- `player`'s pool from their mirrored attributes (CosmeticRules.ATTR.Owned, UnlockRules.ATTR.Unlocks), for clients.
+function DailyBoxRules.poolOf(player: Player): { string }
+	return DailyBoxRules.pool(
+		CosmeticRules.decodeOwned(player:GetAttribute(CosmeticRules.ATTR.Owned)),
+		UnlockRules.decode(player:GetAttribute(UnlockRules.ATTR.Unlocks))
+	)
 end
 
 -- Pieces cosmetic `id` takes (0 for one that isn't a box cosmetic).
@@ -144,19 +204,22 @@ function DailyBoxRules.nextPiece(pieces: Pieces): string?
 	return nil
 end
 
--- Each reward kind's chance (0 to 1) of a roll with `pieces` saved, in Config order; the piece drops out once every
--- box cosmetic is finished.
-function DailyBoxRules.odds(pieces: Pieces): { Odds }
+-- Each reward kind's chance (0 to 1) of a roll with `pieces` saved and theme `pool` (`DailyBoxRules.pool`), in
+-- Config order; the piece drops out once every box cosmetic is finished, the Theme roll while the pool is empty.
+function DailyBoxRules.odds(pieces: Pieces, pool: { string }): { Odds }
 	local open = DailyBoxRules.nextPiece(pieces) ~= nil
+	local function counts(kind: string): boolean
+		return (kind ~= "Piece" or open) and (kind ~= "Theme" or #pool > 0)
+	end
 	local total = 0
 	for _, entry in BOX.rolls do
-		if entry.kind ~= "Piece" or open then
+		if counts(entry.kind) then
 			total += entry.weight
 		end
 	end
 	local list: { Odds } = {}
 	for _, entry in BOX.rolls do
-		if entry.kind ~= "Piece" or open then
+		if counts(entry.kind) then
 			table.insert(list, { kind = entry.kind :: RewardKind, chance = entry.weight / total })
 		end
 	end
@@ -166,8 +229,9 @@ end
 -- The disclosed odds (user 2026-11-18: shown whether required or not; BoxOddsList draws them): every outcome of a
 -- roll with `pieces` saved, by kind (`odds`, so one-time outcomes the player has drop out as there), each kind's
 -- items in groups sharing one chance each (`chance` per item, 0 to 1). Mirrors `roll`, so every item's chance adds
--- up to 1 (tests/BoxOdds.luau).
-export type OddsItem = { name: string, icon: string }
+-- up to 1 (tests/BoxOdds.luau). The Theme roll's items are its themes ("Frost looks (12)"), each standing for
+-- `count` looks of that chance each.
+export type OddsItem = { name: string, icon: string, count: number? }
 export type OddsGroup = { chance: number, items: { OddsItem } }
 export type OddsKind = { kind: RewardKind, name: string, icon: string, chance: number, groups: { OddsGroup } }
 
@@ -179,9 +243,14 @@ local function goods(list: { { item: OddsItem, chance: number } }, ids: { string
 	end
 end
 
-function DailyBoxRules.oddsList(pieces: Pieces): { OddsKind }
+-- The odds line theme look `id` falls under ("Frost looks").
+function DailyBoxRules.themeLine(id: string): string
+	return `{Config.COSMETIC_THEMES[Config.COSMETICS[id].theme :: string].name} looks`
+end
+
+function DailyBoxRules.oddsList(pieces: Pieces, pool: { string }): { OddsKind }
 	local kinds: { OddsKind } = {}
-	for _, entry in DailyBoxRules.odds(pieces) do
+	for _, entry in DailyBoxRules.odds(pieces, pool) do
 		local chance = entry.chance
 		local items: { { item: OddsItem, chance: number } } = {}
 		if entry.kind == "Potion" then
@@ -214,6 +283,23 @@ function DailyBoxRules.oddsList(pieces: Pieces): { OddsKind }
 					item = { name = `+{cogs.min + step * cogs.step} Cogs`, icon = "Cog" },
 					chance = chance / (steps + 1),
 				})
+			end
+		elseif entry.kind == "Theme" then
+			-- One line per theme in CosmeticRules.THEMES order, with its count of looks.
+			for _, themeId in CosmeticRules.THEMES do
+				local n = 0
+				for _, id in pool do
+					if Config.COSMETICS[id].theme == themeId then
+						n += 1
+					end
+				end
+				if n > 0 then
+					local name = `{Config.COSMETIC_THEMES[themeId].name} looks ({n})`
+					table.insert(
+						items,
+						{ item = { name = name, icon = "Palette", count = n }, chance = chance / #pool }
+					)
+				end
 			end
 		end
 		-- Items sharing a chance (to rounding) in one group, in the order they first come.
@@ -253,9 +339,9 @@ function DailyBoxRules.oddsPercent(chance: number): string
 	return `{text}%`
 end
 
--- One roll with `pieces` saved (not changed here: Common.DailyBox adds the piece).
-function DailyBoxRules.roll(pieces: Pieces, random: Random): Reward
-	local odds = DailyBoxRules.odds(pieces)
+-- One roll with `pieces` saved and theme `pool` (neither changed here: Common.DailyBox adds the piece or look).
+function DailyBoxRules.roll(pieces: Pieces, pool: { string }, random: Random): Reward
+	local odds = DailyBoxRules.odds(pieces, pool)
 	local pick = random:NextNumber()
 	local kind: RewardKind = odds[#odds].kind
 	for _, entry in odds do
@@ -267,8 +353,8 @@ function DailyBoxRules.roll(pieces: Pieces, random: Random): Reward
 	end
 	if kind == "Potion" then
 		local enduring = PlaytimeRules.ENDURING
-		local pool = if #enduring > 0 and random:NextNumber() < BOX.enduring then enduring else PlaytimeRules.POTIONS
-		return { kind = kind, good = pool[random:NextInteger(1, #pool)] }
+		local potions = if #enduring > 0 and random:NextNumber() < BOX.enduring then enduring else PlaytimeRules.POTIONS
+		return { kind = kind, good = potions[random:NextInteger(1, #potions)] }
 	elseif kind == "Kit" then
 		return { kind = kind, good = pickKit(random) }
 	elseif kind == "XpBoost" then
@@ -276,13 +362,16 @@ function DailyBoxRules.roll(pieces: Pieces, random: Random): Reward
 	elseif kind == "Piece" then
 		local id = DailyBoxRules.nextPiece(pieces) :: string
 		return { kind = kind, piece = id, finished = (pieces[id] or 0) + 1 >= DailyBoxRules.need(id) }
+	elseif kind == "Theme" then
+		return { kind = kind, cosmetic = pool[random:NextInteger(1, #pool)] }
 	end
 	local cogs = BOX.cogs
 	local steps = math.floor((cogs.max - cogs.min) / cogs.step)
 	return { kind = kind, cogs = cogs.min + random:NextInteger(0, steps) * cogs.step }
 end
 
--- A reward in words: "Swiftness", "+15 min XP Boost", "Clockwork Core piece (3/8)", "Clockwork Core!", "+80 Cogs".
+-- A reward in words: "Swiftness", "+15 min XP Boost", "Clockwork Core piece (3/8)", "Clockwork Core!", "+80 Cogs",
+-- "Frost Arrow Tower".
 -- `have`: the cosmetic's pieces after this one.
 function DailyBoxRules.describe(reward: Reward, have: number?): string
 	if reward.good and Config.GOODS[reward.good] then
@@ -297,6 +386,8 @@ function DailyBoxRules.describe(reward: Reward, have: number?): string
 		return `{name} piece ({have or "?"}/{DailyBoxRules.need(reward.piece)})`
 	elseif reward.kind == "Cogs" then
 		return `+{reward.cogs or 0} Cogs`
+	elseif reward.kind == "Theme" and reward.cosmetic and Config.COSMETICS[reward.cosmetic] then
+		return Config.COSMETICS[reward.cosmetic].name
 	end
 	return DailyBoxRules.KINDS[reward.kind].name
 end
@@ -323,7 +414,7 @@ function DailyBoxRules.today(now: number): number
 end
 
 function DailyBoxRules.encodeState(state: State): string
-	return `{state.day},{state.adDay}`
+	return `{state.day},{state.adDay},{state.rolls}`
 end
 
 function DailyBoxRules.decodeState(value: unknown): State?
@@ -335,7 +426,7 @@ function DailyBoxRules.decodeState(value: unknown): State?
 	if not (day and adDay) then
 		return nil
 	end
-	return { day = day, adDay = adDay }
+	return { day = day, adDay = adDay, rolls = tonumber(parts[3]) or 0 }
 end
 
 function DailyBoxRules.encodePieces(pieces: Pieces): string
@@ -369,7 +460,7 @@ function DailyBoxRules.encodeOpened(n: number, box: Box, reward: Reward): string
 		tostring(n),
 		box,
 		reward.kind,
-		reward.good or reward.piece or "",
+		reward.good or reward.piece or reward.cosmetic or "",
 		tostring(reward.seconds or reward.cogs or 0),
 		if reward.finished then "1" else "0",
 	}, ",")
@@ -400,6 +491,8 @@ function DailyBoxRules.decodeOpened(value: unknown): (number?, Box?, Reward?)
 		reward.seconds = amount
 	elseif kind == "Cogs" then
 		reward.cogs = amount
+	elseif kind == "Theme" and Config.COSMETICS[id] then
+		reward.cosmetic = id
 	else
 		return nil, nil, nil
 	end
@@ -428,6 +521,10 @@ do
 		)
 	end
 	assert(BOX.cogs.max >= BOX.cogs.min and BOX.cogs.step > 0, "DailyBoxRules: bad Cogs range")
+	assert(BOX.banked >= 1, "DailyBoxRules: banked rolls under 1")
+	for _, themeId in Config.THEMES_HELD do
+		assert(table.find(CosmeticRules.THEMES, themeId), `DailyBoxRules: held theme {themeId} isn't sold`)
+	end
 end
 
 return DailyBoxRules

@@ -1,6 +1,6 @@
 --!strict
 -- The daily box's chest (LobbyVip; attribute Box "Free"): its prompt (E, or a tap) opens the box menu there
--- (LobbyHud.openBox). While the local player's box is ready it gives off gold sparkles.
+-- (LobbyHud.openBox). While the local player's box or an earned roll is ready it gives off gold sparkles.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,8 +41,7 @@ return function(chest: Instance): () -> ()
 	sparkles.Rate = 0
 	sparkles.Parent = body
 	local function refresh()
-		local state, today = BoxMenu.state()
-		local ready = state ~= nil and DailyBoxRules.ready(state, "Free", today)
+		local ready = BoxMenu.readyBox() ~= nil
 		sparkles.Rate = if ready then 14 else 0
 	end
 	refresh()

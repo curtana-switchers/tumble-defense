@@ -4,10 +4,12 @@
 -- one), Open (RequestOpenBox) and Details (user 2026-11-18: the word beside the Odds icon, shown before the roll),
 -- which lays every outcome's chance for this player (BoxOddsList) over the menu's body, the menu taller while it
 -- shows; its odds as icon chips (the piece drops out once every box cosmetic is finished);
--- the next box cosmetic's pieces. Under them, once they've opened today's box and Roblox has an ad for them
--- (AdAvailability), one line for an ad's roll (RequestOpenBox "Ad"). (The VIP chest went, user 2026-11-17.)
--- Opening shakes the chest, then the reward pops up over the menu (Nice! closes it); a roll opened with the menu
--- shut (an ad's) toasts instead.
+-- the next box cosmetic's pieces and the earned rolls banked (user 2026-11-18: Open opens one once today's box is
+-- open). Under them, once they've opened today's box and Roblox has an ad for them (AdAvailability), one line for an
+-- ad's roll (RequestOpenBox "Ad"). (The VIP chest went, user 2026-11-17.)
+-- Opening shakes the chest (longer and harder for a Theme roll), then the reward pops up over the menu in its
+-- rarity's colour and word (DailyBoxRules.RARITY; Nice! closes it); a roll opened with the menu shut (an ad's)
+-- toasts instead.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -28,9 +30,18 @@ local WIDTH = 380
 local PICTURE = 88
 local LINE = 24
 local SHAKE = 0.7
+-- An Epic roll's shake: longer and wider, the chest glowing.
+local EPIC_SHAKE = 1.4
+-- Each rarity's colour and the word over its reward (none for Common).
+local RARITY: { [DailyBoxRules.Rarity]: { color: Color3, word: string? } } = {
+	Common = { color = COLOR.Cream },
+	Rare = { color = COLOR.Build, word = "RARE" },
+	Epic = { color = Color3.fromRGB(205, 140, 255), word = "EPIC!" },
+}
 local REVEAL_ICON = 96
--- The reward card's least height: icon, two text lines, Nice! (the menu is at least that tall below its header).
-local REVEAL_MIN = 12 + REVEAL_ICON + 2 * LINE + Ui.GAP + Ui.TOUCH + Ui.PAD
+-- The reward card's least height: the rarity word, icon, two text lines, Nice! (the menu is at least that tall below
+-- its header).
+local REVEAL_MIN = LINE + 12 + REVEAL_ICON + 2 * LINE + Ui.GAP + Ui.TOUCH + Ui.PAD
 -- The Details button's width and icon; the menu's height while the odds show (less on a short screen).
 local DETAILS = 112
 local DETAILS_ICON = 24
@@ -63,6 +74,19 @@ function BoxMenu.state(): (DailyBoxRules.State?, number)
 	local state = DailyBoxRules.decodeState(player:GetAttribute(ATTR.State))
 	local today = DailyBoxRules.today(math.floor(workspace:GetServerTimeNow()))
 	return state, today
+end
+
+-- The box Open opens for the local player now: today's free box, else a banked earned roll, else nil.
+function BoxMenu.readyBox(): DailyBoxRules.Box?
+	local state, today = BoxMenu.state()
+	if not state then
+		return nil
+	elseif DailyBoxRules.ready(state, "Free", today) then
+		return "Free"
+	elseif DailyBoxRules.ready(state, "Earned", today) then
+		return "Earned"
+	end
+	return nil
 end
 
 function BoxMenu.new(gui: ScreenGui): Menu
@@ -118,6 +142,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	odds.frame.Active = true
 	local oddsY = y
 	local piece = Icons.tag(menu, "Piece", "Body")
+	local earned = Icons.tag(menu, "Earned", "Body")
 	local extra = Ui.button(menu, "Extra", "", "Body")
 	extra.Size = UDim2.fromOffset(inner, Ui.TOUCH)
 
@@ -138,11 +163,21 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	local revealStroke = Instance.new("UIStroke")
 	revealStroke.Color = COLOR.Coin
 	revealStroke.Thickness = 3
+	-- A TextButton's stroke outlines its text unless told otherwise.
+	revealStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	revealStroke.Parent = reveal
 	local revealBadge, revealIcon = Icons.badge(reveal, "Cog", REVEAL_ICON - 8, COLOR.Coin)
-	revealBadge.Position = UDim2.new(0.5, 0, 0, 8 + REVEAL_ICON / 2)
+	revealBadge.Position = UDim2.new(0.5, 0, 0, LINE + 8 + REVEAL_ICON / 2)
+	local revealScale = Instance.new("UIScale")
+	revealScale.Parent = reveal
+	-- The rarity's word, over the badge (blank for Common).
+	local rarityWord = Ui.label(reveal, "Rarity", "", "Heading")
+	rarityWord.AnchorPoint = Vector2.new(0.5, 0)
+	rarityWord.Position = UDim2.new(0.5, 0, 0, 6)
+	rarityWord.Size = UDim2.new(1, -2 * Ui.PAD, 0, LINE)
+	rarityWord.ZIndex = 12
 	local revealText = Ui.label(reveal, "Text", "", "Heading")
-	revealText.Position = UDim2.fromOffset(Ui.PAD, 12 + REVEAL_ICON)
+	revealText.Position = UDim2.fromOffset(Ui.PAD, LINE + 12 + REVEAL_ICON)
 	revealText.Size = UDim2.new(1, -2 * Ui.PAD, 0, 2 * LINE)
 	revealText.TextWrapped = true
 	revealText.TextColor3 = COLOR.Coin
@@ -175,6 +210,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	local oddsStroke = Instance.new("UIStroke")
 	oddsStroke.Color = COLOR.Brass
 	oddsStroke.Thickness = 2
+	oddsStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	oddsStroke.Parent = oddsCard
 	local oddsTitle = Ui.label(oddsCard, "Title", "What's inside", "Heading")
 	oddsTitle.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
@@ -189,7 +225,6 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	oddsList.list.Position = UDim2.fromOffset(Ui.PAD, Ui.TOUCH + 2 * Ui.PAD)
 	oddsList.list.Size = UDim2.new(1, -Ui.PAD, 1, -Ui.TOUCH - 3 * Ui.PAD)
 
-	local box: DailyBoxRules.Box = "Free"
 	-- Waiting for the server's roll after Open (no second tap meanwhile).
 	local waiting = false
 	-- What the extra line does now.
@@ -198,11 +233,15 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	local function refresh()
 		local state, today = BoxMenu.state()
 		local pieces = DailyBoxRules.decodePieces(player:GetAttribute(ATTR.Pieces))
-		local ready = state ~= nil and DailyBoxRules.ready(state, box, today)
+		local box = BoxMenu.readyBox()
+		local ready = box ~= nil
 		local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))
 		-- One line each (the status has room for one beside the picture).
-		if ready then
+		if box == "Free" then
 			status.Text = "Ready to open!"
+			status.TextColor3 = COLOR.Coin
+		elseif box == "Earned" then
+			status.Text = "Earned roll ready!"
 			status.TextColor3 = COLOR.Coin
 		else
 			status.Text = `Next box in {BoxMenu.timeText(left)}`
@@ -211,15 +250,17 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		Ui.paint(openButton, if ready and not waiting then COLOR.Good else COLOR.Off)
 
 		local rows = {}
-		for _, entry in DailyBoxRules.odds(pieces) do
+		for _, entry in DailyBoxRules.odds(pieces, DailyBoxRules.poolOf(player)) do
 			table.insert(rows, {
 				icon = DailyBoxRules.KINDS[entry.kind].icon :: any,
 				text = DailyBoxRules.percent(entry.chance),
 			})
 		end
 		odds.set(rows)
-		-- The chips fit one row (at most five, short).
-		local yy = oddsY + LINE + Ui.GAP
+		-- The chips take one row, or two on a phone's scale (six, short): the list's own height, unscaled.
+		local scale = menu.AbsoluteSize.Y / math.max(menu.Size.Y.Offset, 1)
+		local oddsHeight = if scale > 0 then odds.frame.AbsoluteSize.Y / scale else LINE
+		local yy = oddsY + math.max(LINE, math.ceil(oddsHeight)) + Ui.GAP
 		local next = DailyBoxRules.nextPiece(pieces)
 		piece.frame.Position = UDim2.fromOffset(Ui.PAD + 2, yy)
 		if next then
@@ -227,6 +268,11 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		else
 			piece.set("Piece", "Every box cosmetic finished!")
 		end
+		yy += LINE + Ui.GAP
+		earned.frame.Position = UDim2.fromOffset(Ui.PAD + 2, yy)
+		local rolls = if state then state.rolls else 0
+		earned.set("Trophy", `Earned rolls: {rolls}/{Config.DAILY_BOX.banked} (win a Daily or Weekly)`)
+		earned.label.TextColor3 = if rolls > 0 then COLOR.Coin else COLOR.Cream
 		yy += LINE + Ui.GAP
 
 		onExtra = nil
@@ -246,7 +292,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			yy += Ui.TOUCH + Ui.GAP
 		end
 		-- The odds card hides the body under it (glass would show it through).
-		for _, part in { picture, status, openButton, details, odds.frame, piece.frame } :: { GuiObject } do
+		for _, part in { picture, status, openButton, details, odds.frame, piece.frame, earned.frame } :: { GuiObject } do
 			part.Visible = not oddsCard.Visible
 		end
 		extra.Visible = extra.Visible and not oddsCard.Visible
@@ -259,10 +305,10 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	end
 
 	openButton.Activated:Connect(function()
-		local state, today = BoxMenu.state()
+		local box = BoxMenu.readyBox()
 		if waiting then
 			return
-		elseif state and DailyBoxRules.ready(state, box, today) then
+		elseif box then
 			waiting = true
 			openRemote:FireServer(box)
 			-- The roll's reveal ends the wait; a refused open (a stale state) frees the button after a moment.
@@ -308,27 +354,48 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		lastOpened = n
 		local pieces = DailyBoxRules.decodePieces(player:GetAttribute(ATTR.Pieces))
 		local text = DailyBoxRules.describe(reward, if reward.piece then pieces[reward.piece] else nil)
+		local rarity = RARITY[DailyBoxRules.RARITY[reward.kind]]
 		if not menu.Visible then
 			AchievementToasts.push(`Daily box: {text}`, COLOR.Good, "Unlock")
 			return
 		end
+		local epic = DailyBoxRules.RARITY[reward.kind] == "Epic"
+		local seconds = if epic then EPIC_SHAKE else SHAKE
+		local swing = if epic then 18 else 12
 		local shake = TweenService:Create(
 			chest,
-			TweenInfo.new(SHAKE / 8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true),
-			{ Rotation = 12 }
+			TweenInfo.new(seconds / 8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true),
+			{ Rotation = swing }
 		)
-		chest.Rotation = -12
+		chest.Rotation = -swing
 		shake:Play()
-		task.delay(SHAKE, function()
+		if epic then
+			-- The picture's frame glows the rarity's colour while it shakes.
+			pictureStroke.Color = rarity.color
+			pictureStroke.Thickness = 4
+		end
+		task.delay(seconds, function()
 			chest.Rotation = 0
+			pictureStroke.Color = COLOR.Brass
+			pictureStroke.Thickness = 2
 			waiting = false
 			oddsCard.Visible = false
 			Icons.paint(revealIcon, DailyBoxRules.icon(reward) :: any)
 			revealText.Text = text
-			revealStroke.Color = COLOR.Coin
+			revealText.TextColor3 = if rarity.word then rarity.color else COLOR.Coin
+			revealStroke.Color = if rarity.word then rarity.color else COLOR.Coin
+			rarityWord.Text = rarity.word or ""
+			rarityWord.TextColor3 = rarity.color
 			reveal.Visible = menu.Visible
 			if menu.Visible then
-				Sounds.play(if reward.finished then "Achievement" else "Unlock")
+				-- The card pops in, overshooting a little.
+				revealScale.Scale = 0.6
+				TweenService:Create(
+					revealScale,
+					TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				):Play()
+				Sounds.play(if reward.finished or rarity.word then "Achievement" else "Unlock")
 			else
 				-- Shut during the shake: the toast instead.
 				AchievementToasts.push(`Daily box: {text}`, COLOR.Good, "Unlock")
@@ -360,8 +427,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 			oddsCard.Visible = false
 			refresh()
 		end,
-		setBox = function(which: DailyBoxRules.Box)
-			box = which
+		setBox = function(_which: DailyBoxRules.Box)
 			refresh()
 		end,
 	}

@@ -31,7 +31,8 @@ local SurvivalWaves = require(ServerScriptService.SurvivalWaves)
 local LOSS_WAVES = 6 -- waves cleared in a lost run (pays the flat loss)
 local GOAL_RUNS = 2 -- runs a day it takes to finish the day's pool goals
 local DAILY_FROM, WEEKLY_FROM = 2, 3 -- runs a day from which a player plays the Daily / the Weekly Challenge
--- The daily box's expected Cogs a roll (Config.DAILY_BOX), one free roll a day.
+-- The daily box's expected Cogs a roll (Config.DAILY_BOX): one free roll a day, plus one earned with each Daily and
+-- Weekly Challenge win bonus.
 local BOX_COGS = (function(): number
 	local total, cogs = 0, 0
 	for _, roll in Config.DAILY_BOX.rolls do
@@ -233,6 +234,8 @@ for _, scenario in SIMS do
 			if math.floor(dailies * scenario.winRate) > math.floor((dailies - 1) * scenario.winRate) then
 				local bonus = Config.CHALLENGE.bonus.Daily
 				gain("challenges", bonus.xp, bonus.cogs)
+				-- Its earned box roll (DailyBoxRules.bank), opened the same day (never over the cap).
+				addCogs("box", BOX_COGS)
 			end
 		end
 		if scenario.perDay >= WEEKLY_FROM and day % 7 == 1 then
@@ -241,6 +244,7 @@ for _, scenario in SIMS do
 			if math.floor(weeklies * rate) > math.floor((weeklies - 1) * rate) then
 				local bonus = Config.CHALLENGE.bonus.Weekly
 				gain("challenges", bonus.xp, bonus.cogs)
+				addCogs("box", BOX_COGS)
 			end
 		end
 		local wonToday = false

@@ -1,7 +1,7 @@
 --!strict
 -- Lobby: the daily box's button in the top right bar (user 2026-11-15; DailyBoxRules, BoxMenu), beside the
 -- playtime gift. While the player's daily box is ready its glowing dot shows and
--- the gold arrow stands over that chest (LobbyGuide.setChest) and a tap sends it there (pointAt); otherwise it shows the time to the next box
+-- the gold arrow stands over that chest (LobbyGuide.setChest; an earned roll counts, BoxMenu.readyBox) and a tap sends it there (pointAt); otherwise it shows the time to the next box
 -- ("5h") and a tap says when. Resting the mouse on it or holding it explains the box.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,14 +31,8 @@ local function chestOf(box: string): BasePart?
 	return nil
 end
 
--- The box ready for the local player now ("Free"), or nil.
-local function readyBox(): DailyBoxRules.Box?
-	local state, today = BoxMenu.state()
-	if state and DailyBoxRules.ready(state, "Free", today) then
-		return "Free"
-	end
-	return nil
-end
+-- The box ready for the local player now (today's free box or an earned roll), or nil.
+local readyBox = BoxMenu.readyBox
 
 function BoxChip.start()
 	local chip = Ui.button(Ui.topRight(), "DailyBox")
@@ -59,7 +53,7 @@ function BoxChip.start()
 		local state = BoxMenu.state()
 		chip.Visible = state ~= nil
 		local ready = readyBox()
-		LobbyGuide.setChest(if ready then chestOf(ready) else nil)
+		LobbyGuide.setChest(if ready then chestOf("Free") else nil)
 		dot.Visible = ready ~= nil
 		time.Visible = ready == nil
 		local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))
@@ -83,12 +77,12 @@ function BoxChip.start()
 			return
 		end
 		local ready = readyBox()
-		local chest = ready and chestOf(ready)
+		local chest = ready and chestOf("Free")
 		if ready then
 			if chest then
 				LobbyGuide.pointAt(chest)
 			end
-			Ui.toast("Your daily box is ready!", COLOR.Good)
+			Ui.toast(if ready == "Earned" then "An earned roll is ready!" else "Your daily box is ready!", COLOR.Good)
 		else
 			local left = DailyBoxRules.secondsLeft(math.floor(workspace:GetServerTimeNow()))
 			Ui.toast(`Next daily box in {BoxMenu.timeText(left)}`, COLOR.Blue)
@@ -101,7 +95,7 @@ function BoxChip.start()
 			title = "Daily Box",
 			lines = {
 				{
-					text = "A free box every day at the chest in the hub: a potion, a kit, XP Boost, a cosmetic piece or Cogs.",
+					text = "A free box every day at the chest in the hub: a potion, a kit, XP Boost, a cosmetic piece, Cogs or, rarely, a theme look. Daily and Weekly Challenge wins earn extra rolls.",
 				},
 				{ text = "Tap: an arrow to your box when it's ready.", color = COLOR.Build },
 			},

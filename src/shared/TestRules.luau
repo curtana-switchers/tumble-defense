@@ -58,6 +58,7 @@ TestRules.TOOLS = table.freeze({
 	{ id = "DailyDone", text = "Finish today's daily goals" },
 	{ id = "NextDay", text = "Next day (this server's clock)" },
 	{ id = "PassXp", text = "+1,500 pass XP (one tier)" },
+	{ id = "BoxRoll", text = "+1 earned daily box roll (up to the cap)" },
 } :: { Tool })
 -- The match place's tools (shown with the cheat box): win the match being played, now.
 TestRules.MATCH_TOOLS = table.freeze({

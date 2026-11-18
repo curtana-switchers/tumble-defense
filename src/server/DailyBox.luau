@@ -4,8 +4,9 @@
 -- the player's ad roll (VIPs too since the VIP chest went, user 2026-11-17). Each once a UTC day, saved in the
 -- profile (`dailyBox`). A roll's goods go into the stock (Common.Stock), its XP Boost time onto the XP Boost
 -- (Common.XpBoosts), its Cogs through AccountLevel, its piece into `boxPieces`, the cosmetic saved as owned once
--- its pieces are all in (Common.Cosmetics). Mirrored as the player attributes DailyBoxRules.ATTR. The lobby only,
--- after Profiles, Cosmetics, Marketplace, XpBoosts and Stock.
+-- its pieces are all in (Common.Cosmetics), a Theme roll's look saved as owned. ("Earned") opens a banked earned
+-- roll (Common.ChallengeBonus banks them). Mirrored as the player attributes DailyBoxRules.ATTR. The lobby only,
+-- after Profiles, Cosmetics, Marketplace, Unlocks, XpBoosts and Stock.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AccountLevel = require(script.Parent.AccountLevel)
@@ -18,6 +19,7 @@ local ProfileSchema = require(script.Parent.ProfileSchema)
 local Profiles = require(script.Parent.Profiles)
 local RemoteService = require(script.Parent.RemoteService)
 local Stock = require(script.Parent.Stock)
+local Unlocks = require(script.Parent.Unlocks)
 local Validate = require(ReplicatedStorage.Shared.Validate)
 local XpBoosts = require(script.Parent.XpBoosts)
 
@@ -45,7 +47,12 @@ local function open(player: Player, box: DailyBoxRules.Box): boolean
 	if not data or not DailyBoxRules.ready(data.dailyBox, box, day) then
 		return false
 	end
-	local reward = DailyBoxRules.roll(data.boxPieces, random)
+	local unlocks = Unlocks.of(player)
+	if not unlocks then
+		return false
+	end
+	local pool = DailyBoxRules.pool(Cosmetics.owned(player, data), unlocks)
+	local reward = DailyBoxRules.roll(data.boxPieces, pool, random)
 	DailyBoxRules.mark(data.dailyBox, box, day)
 	if reward.good then
 		Stock.add(player, reward.good, 1)
@@ -60,11 +67,19 @@ local function open(player: Player, box: DailyBoxRules.Box): boolean
 			table.insert(data.cosmetics, id)
 			Cosmetics.mirror(player, data)
 		end
+	elseif reward.cosmetic then
+		if not table.find(data.cosmetics, reward.cosmetic) then
+			table.insert(data.cosmetics, reward.cosmetic)
+		end
+		Cosmetics.mirror(player, data)
 	end
 	mirror(player, data)
 	opened += 1
 	player:SetAttribute(ATTR.Opened, DailyBoxRules.encodeOpened(opened, box, reward))
 	Analytics.event(player, "DailyBoxOpened", 1, { box :: string, reward.kind :: string })
+	if reward.cosmetic then
+		Analytics.event(player, "DailyBoxTheme", 1, { reward.cosmetic })
+	end
 	return true
 end
 
@@ -79,8 +94,8 @@ function DailyBox.start()
 		local data = Profiles.get(player)
 		if not data then
 			return
-		elseif box == "Free" then
-			open(player, "Free")
+		elseif box == "Free" or box == "Earned" then
+			open(player, box)
 		elseif DailyBoxRules.ready(data.dailyBox, "Ad", today()) then
 			-- The grant comes as AdDailyBox.
 			AdService.show(player, "AdDailyBox")

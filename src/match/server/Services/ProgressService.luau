@@ -365,12 +365,17 @@ function ProgressService.finish(players: { Player }, won: boolean, run: Run?)
 		end
 		if enabled and run and challenge then
 			local bonus = Config.CHALLENGE.bonus[challenge.kind]
-			if won and ChallengeBonus.claim(player, challenge.kind, challenge.period) then
+			local claimed, rolled = false, false
+			if won then
+				claimed, rolled = ChallengeBonus.claim(player, challenge.kind, challenge.period)
+			end
+			if claimed then
 				emblemCogs[player.UserId] = bonus.cogs
 				bonusXp[player.UserId] = bonus.xp
 				player:SetAttribute(
 					ProgressService.EMBLEM_ATTR,
 					`{ChallengeRules.title(challenge.kind)} bonus +{bonus.cogs} Cogs`
+						.. (if rolled then ", +1 daily box roll" else "")
 				)
 			end
 			Leaderboards.submitChallenge(player, challenge, not run.solo, mapRun(player, won).score)
