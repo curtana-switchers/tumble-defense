@@ -23,6 +23,7 @@
 -- when their text changes. Enemies off-screen aren't posed, and further ones are posed less often
 -- (Config.ENEMY_NEAR_ANIM_DISTANCE, ENEMY_FAR_ANIM_DISTANCE; closer in low detail, Detail).
 -- Its HP shows in a bar while the pointer is on it (EnemyHover).
+-- It enters with a hop out of the portal, a glide or a pop (EnemyEntrance), unless far from the camera.
 -- The visual is local to this client; the server only has the tagged Folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +43,7 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local EnemyArrows = require(script.Parent.Parent.EnemyArrows)
 local EnemyHover = require(script.Parent.Parent.EnemyHover)
 local EnemyAnimator = require(script.Parent.Parent.EnemyAnimator)
+local EnemyEntrance = require(script.Parent.Parent.EnemyEntrance)
 local EliteLook = require(script.Parent.Parent.EliteLook)
 local EnemyLook = require(ReplicatedStorage.Shared.EnemyLook)
 local EnemyPops = require(script.Parent.Parent.EnemyPops)
@@ -569,6 +571,9 @@ return function(instance: Instance): Types.Cleanup
 		end
 	end)
 
+	-- Its entrance (EnemyEntrance), decided on the first frame: none when far from the camera (or knocked first).
+	local entrance: EnemyEntrance.Entrance? = nil
+	local firstFrame = true
 	local connection
 	connection = RunService.RenderStepped:Connect(function(frame)
 		-- Animation and turning on the fight's clock (slow motion).
@@ -665,6 +670,39 @@ return function(instance: Instance): Types.Cleanup
 		local sinceJolt = os.clock() - joltAt
 		if sinceJolt < JOLT_TIME then
 			center += joltWay * math.sin(sinceJolt / JOLT_TIME * math.pi) * stats.size * JOLT_REACH * joltStrength
+		end
+		if firstFrame then
+			firstFrame = false
+			local reach = if Detail.low() then 0.5 else 1
+			local from = workspace.CurrentCamera.CFrame.Position
+			if not plan and (center - from).Magnitude < Config.ENEMY_FAR_ANIM_DISTANCE * reach then
+				local start, startHeading = EnemyRules.sample(path, 0)
+				local distance, startedAt = attributes[ATTR.Distance], attributes[ATTR.StartedAt]
+				entrance = EnemyEntrance.new(
+					if typeof(distance) == "number" then distance else 0,
+					if typeof(startedAt) == "number" then startedAt else time,
+					time,
+					EnemyRules.ground(field, start),
+					startHeading,
+					radius,
+					attributes[ATTR.Airborne] == true,
+					bossName ~= nil,
+					split
+				)
+			end
+		end
+		local grow: number? = nil
+		if entrance and plan then
+			entrance = nil -- knocked mid-entrance
+		elseif entrance then
+			local shown, size, squash, over = EnemyEntrance.step(entrance, time, center, groundUnder(position))
+			center, grow = shown, size
+			if squash ~= 0 then
+				animator.squash(squash)
+			end
+			if over then
+				entrance = nil
+			end
 		end
 		body.CFrame = CFrame.new(center) * tumble * CFrame.lookAt(Vector3.zero, look)
 		local camera = workspace.CurrentCamera
@@ -867,6 +905,7 @@ return function(instance: Instance): Types.Cleanup
 				knocked = not walking,
 				attributes = attributes,
 				time = time,
+				grow = grow,
 			})
 			pending = 0
 		end

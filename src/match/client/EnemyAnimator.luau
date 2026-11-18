@@ -7,6 +7,7 @@
 -- spread overhead in flight and folds up onto the back on the ground.
 -- Bosses pose each attack (BOSS_POSES, or their kind's own in KIND_POSES) while winding it up and swing into its
 -- strike (BossLook draws the rest).
+-- Entering (EnemyEntrance): grows to size, with a stretch and a squash (`squash`).
 -- Presentation only; the server never sees any of it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -250,12 +251,16 @@ export type State = {
 	knocked: boolean,
 	attributes: { [string]: unknown },
 	time: number,
+	-- Its size while it enters (EnemyEntrance), else nil (1).
+	grow: number?,
 }
 
 export type Animator = {
 	-- A hit pushing the body along `direction` (Root space), `strength` 0..1.
 	hit: (direction: Vector3, strength: number) -> (),
 	step: (dt: number, state: State) -> (),
+	-- Kicks the body's squash spring: positive squashes (shorter, wider), negative stretches.
+	squash: (amount: number) -> (),
 }
 
 local EnemyAnimator = {}
@@ -285,6 +290,10 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 		local flat = Vector3.new(direction.X, 0, direction.Z)
 		local push = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, 1)
 		springVelocity += (push * HIT_TILT + Vector3.new(0, HIT_SQUASH, 0)) * strength * 12
+	end
+
+	function animator.squash(amount)
+		springVelocity += Vector3.new(0, amount * 12, 0)
 	end
 
 	function animator.step(dt, state)
@@ -431,7 +440,7 @@ function EnemyAnimator.new(look: EnemyLook.Look, kind: Types.EnemyKind, stats: T
 		end
 		-- Squash keeps the volume: shorter and wider.
 		local squash = math.clamp(spring.Y, -0.3, 0.4)
-		local scale = Vector3.new(1 + squash * 0.5, (1 - squash) * breathe, 1 + squash * 0.5)
+		local scale = Vector3.new(1 + squash * 0.5, (1 - squash) * breathe, 1 + squash * 0.5) * (state.grow or 1)
 
 		local feet = pivots.Body
 		local body = CFrame.new(offset) * around(feet, bodyTurn)
