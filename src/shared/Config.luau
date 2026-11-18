@@ -5250,19 +5250,27 @@ Config.DAILY_BOX = table.freeze({
 	cogs: { min: number, max: number, step: number },
 	set: { string },
 }
--- The VIP lounge's DJ booth (user 2026-11-11; the lobby's DjService): a VIP picks the lobby's music for everyone
--- from `tracks` (Config.MUSIC keys; the first is the lobby's own), at most once every `cooldown` seconds per server.
--- The pick stays until another VIP changes it. Placeholder tracks from the Creator Store's free licensed library (where the real music comes from is decided
--- with the layered music task, ROADMAP M9).
+-- The VIP lounge's DJ booth (DjRules, DjService, DjMenu; user 2026-11-11): a VIP picks the lobby's music for everyone
+-- from `tracks` (the first is the lobby's own), at most once every `cooldown` seconds per server. The pick stays until
+-- another VIP changes it. Each pick plays its `songs` (Config.SONGS, every layer: Music.songs) one after another; while
+-- none of them has ids yet the lobby plays the old LobbyMusic. The map picks play the map's songs whole (user
+-- 2026-11-17); the Lounge songs are VIP-only (the friend's note: "only on the VIP jukebox").
+type DjTrack = { name: string, songs: { string }?, map: string? }
 Config.DJ = table.freeze({
 	cooldown = 20,
 	tracks = table.freeze({
-		table.freeze({ music = "LobbyMusic", name = "House Lo-fi" }),
-		table.freeze({ music = "DjJig", name = "Tinker's Jig" }),
-		table.freeze({ music = "DjJazz", name = "Cozy Jazz" }),
-		table.freeze({ music = "DjSurf", name = "Sunshine Pop" }),
-		table.freeze({ music = "DjRock", name = "Rock 'n' Roll" }),
-	}),
+		{ name = "Lobby Mix", songs = { "Lobby1", "Lobby2", "Lobby3", "Lobby4", "Lobby5" } },
+		{ name = "Lounge 1", songs = { "Vip1" } },
+		{ name = "Lounge 2", songs = { "Vip2" } },
+		{ name = "Lounge 3", songs = { "Vip3" } },
+		{ name = "Lounge 4", songs = { "Vip4" } },
+		{ name = "Lounge 5", songs = { "Vip5" } },
+		{ name = "Lounge 6", songs = { "Vip6" } },
+		{ name = "Millbrook Farm", map = "MillbrookFarm" },
+		{ name = "Castle Keep", map = "CastleKeep" },
+		{ name = "Cathedral Gardens", map = "CathedralGardens" },
+		{ name = "Night Market", map = "NightMarket" },
+	} :: { DjTrack }),
 })
 -- The VIP pad (user 2026-11-11; QueueService, PartyRules): in the VIP lounge, one pad holding every mode (each map,
 -- the Daily and Weekly Challenges; the VIP leader picks), whose VIP leader may invite anyone in the lobby: the invite
@@ -5344,14 +5352,81 @@ Config.MUSIC = {
 	FogAmbience = { id = "9112832297", volume = 0.35 }, -- distant birds in heavy air
 	NightAmbience = { id = "9112764573", volume = 0.3 }, -- crickets
 	EveningAmbience = { id = "9112777807", volume = 0.35 }, -- wind through vines, light insects: dusk and autumn
-	-- The DJ booth's picks (Config.DJ): the combat tune, then free Creator Store tracks (placeholders).
-	DjJig = { id = "126576815637679", volume = 0.28 },
-	DjJazz = { id = "98416927117732", volume = 0.3 }, -- Cozy Jazz Lounge (DistroKid)
-	DjSurf = { id = "1839966862", volume = 0.3 }, -- Animal House 60 (APM Music)
-	DjRock = { id = "1839978627", volume = 0.3 }, -- Old Shoes (a 60) (APM Music)
 } :: { [string]: { id: string, volume: number } }
 -- Seconds a track takes to fade fully in or out.
 Config.MUSIC_FADE = 2.5
+
+-- Songs (MusicRules, Music.songs; layered music, M10): AI-made songs from the user's friend (sources in
+-- `assets/ai music/`, made into these as docs/music.md says). A map song is split into stems that play in sync:
+-- Melody (the tune and voice) and Beat (drums and bass); any other song is one Full layer. Each layer is an asset id
+-- ("" until uploaded: a song missing any id is skipped). A song plays to its end, then the next of its list starts.
+Config.SONG_VOLUME = 0.3
+Config.SONGS = {
+	MillbrookFarm1 = { Melody = "108882883315694", Beat = "116872859604686" },
+	MillbrookFarm2 = { Melody = "119190846886332", Beat = "90653220164913" },
+	MillbrookFarm3 = { Melody = "94091470915498", Beat = "132168298731459" },
+	MillbrookFarm4 = { Melody = "98340809511641", Beat = "78041339535362" },
+	MillbrookFarm5 = { Melody = "132221827750931", Beat = "133508265660059" },
+	MillbrookFarmBoss1 = { Full = "101885975585206" },
+	MillbrookFarmBoss2 = { Full = "79338481759185" },
+	MillbrookFarmBoss3 = { Full = "111893390308038" },
+	CastleKeep1 = { Melody = "136187004489633", Beat = "117062369518424" },
+	CastleKeep2 = { Melody = "72033999987480", Beat = "110648067987278" },
+	CathedralGardens1 = { Melody = "138220106072184", Beat = "106291931057630" },
+	CathedralGardens2 = { Melody = "113751229256004", Beat = "134609292823491" },
+	CathedralGardens3 = { Melody = "73722787142775", Beat = "116273762163218" },
+	CathedralGardens4 = { Melody = "127717628072354", Beat = "110907381832190" },
+	CathedralGardens5 = { Melody = "93522383760285", Beat = "80054946391305" },
+	NightMarket1 = { Melody = "80053706740425", Beat = "106430994508662" },
+	NightMarket2 = { Melody = "103340086795170", Beat = "137926984978488" },
+	NightMarket3 = { Melody = "119579983218290", Beat = "87399006722543" },
+	NightMarket4 = { Melody = "99418466803968", Beat = "125664424093800" },
+	NightMarketBoss1 = { Full = "83134805653248" },
+	NightMarketBoss2 = { Full = "118982568570253" },
+	Boss1 = { Full = "127215529639922" },
+	Boss2 = { Full = "131297608700408" },
+	Lobby1 = { Full = "112113180513436" },
+	Lobby2 = { Full = "111637749195147" },
+	Lobby3 = { Full = "99706481962205" },
+	Lobby4 = { Full = "90369630847640" },
+	Lobby5 = { Full = "84332473625935" },
+	Vip1 = { Full = "80326121914176" },
+	Vip2 = { Full = "92345855671407" },
+	Vip3 = { Full = "95504647880677" },
+	Vip4 = { Full = "121934409842601" },
+	Vip5 = { Full = "134480817326297" },
+	Vip6 = { Full = "101504765593692" },
+} :: { [string]: { [string]: string } }
+-- Each map's songs (build and combat) and boss songs (while a boss lives). A map not listed, or whose songs have no
+-- ids yet, keeps the old music (CombatMusic in combat): Tinker's Keep keeps it (user 2026-11-17).
+Config.MAP_MUSIC = {
+	MillbrookFarm = {
+		songs = { "MillbrookFarm1", "MillbrookFarm2", "MillbrookFarm3", "MillbrookFarm4", "MillbrookFarm5" },
+		bosses = { "MillbrookFarmBoss1", "MillbrookFarmBoss2", "MillbrookFarmBoss3" },
+	},
+	CastleKeep = { songs = { "CastleKeep1", "CastleKeep2" }, bosses = { "Boss1", "Boss2" } },
+	CathedralGardens = {
+		songs = {
+			"CathedralGardens1",
+			"CathedralGardens2",
+			"CathedralGardens3",
+			"CathedralGardens4",
+			"CathedralGardens5",
+		},
+		bosses = { "Boss1", "Boss2" },
+	},
+	NightMarket = {
+		songs = { "NightMarket1", "NightMarket2", "NightMarket3", "NightMarket4" },
+		bosses = { "NightMarketBoss1", "NightMarketBoss2" },
+	},
+} :: { [string]: { songs: { string }, bosses: { string } } }
+-- How loud each layer plays (0-1, times SONG_VOLUME): the build phase is mostly the map's ambience with the tune soft
+-- under it; combat brings the beat in; Whole plays every layer (boss songs, the lobby).
+Config.SONG_LEVELS = table.freeze({
+	Build = table.freeze({ Melody = 0.45, Beat = 0 }),
+	Combat = table.freeze({ Melody = 1, Beat = 1 }),
+	Whole = table.freeze({ Melody = 1, Beat = 1, Full = 1 }),
+})
 
 -- Map variants (VariantRules, 0.5.14.2, user 2026-11-07): each Survival match rolls a time of day and a weather by
 -- weight, the season follows the calendar (UTC months) unless `season` forces one. Look only, the waves never change.

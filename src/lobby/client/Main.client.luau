@@ -37,6 +37,7 @@ local LoadoutMenu = require(ReplicatedStorage.Shared.LoadoutMenu)
 local FpsReadout = require(ReplicatedStorage.Shared.FpsReadout)
 local LowLighting = require(ReplicatedStorage.Shared.LowLighting)
 local Music = require(ReplicatedStorage.Shared.Music)
+local MusicRules = require(ReplicatedStorage.Shared.MusicRules)
 local PartyCard = require(script.Parent.PartyCard)
 local PracticeRules = require(ReplicatedStorage.Shared.PracticeRules)
 local IconTips = require(ReplicatedStorage.Shared.IconTips)
@@ -94,9 +95,12 @@ IconTips.start()
 UiSounds.start()
 JoiningNotice.start()
 Elevator.start(PracticeRules.ATTR.Joining)
--- The lobby's music: the DJ booth's pick (DjRules), a toast naming each new one and who put it on.
+-- The lobby's music: the DJ booth's pick (DjRules), a toast naming each new one and who put it on. While the pick's
+-- songs have no ids yet, the old lo-fi track plays.
 local function playDj()
-	Music.play({ DjRules.track(workspace:GetAttribute(DjRules.ATTR.Track)).music })
+	local songs = MusicRules.playable(DjRules.songs(DjRules.track(workspace:GetAttribute(DjRules.ATTR.Track))))
+	Music.play(if #songs > 0 then {} else { "LobbyMusic" })
+	Music.songs(songs, Config.SONG_LEVELS.Whole)
 end
 playDj()
 workspace:GetAttributeChangedSignal(DjRules.ATTR.Track):Connect(function()

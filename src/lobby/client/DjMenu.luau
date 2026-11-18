@@ -14,7 +14,9 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ui = require(ReplicatedStorage.Shared.Ui)
 
 local COLOR = Ui.COLOR
-local WIDTH = 380
+local WIDTH = 480
+-- Picks per row.
+local COLUMNS = 3
 local LINE = 24
 
 export type Menu = { menu: Frame, close: TextButton, opened: () -> () }
@@ -26,7 +28,7 @@ function DjMenu.new(gui: ScreenGui): Menu
 	local pick = Remotes.get("RequestDj")
 	local buyPass = Remotes.get("RequestBuyPass")
 	local inner = WIDTH - 2 * Ui.PAD
-	local half = (inner - Ui.GAP) / 2
+	local cell = (inner - (COLUMNS - 1) * Ui.GAP) / COLUMNS
 
 	local menu = Ui.menu(gui, "Dj", "DJ BOOTH")
 	Icons.menuIcon(menu, "Music")
@@ -40,10 +42,10 @@ function DjMenu.new(gui: ScreenGui): Menu
 	local y = Ui.HEADER + LINE + Ui.GAP
 	local buttons: { TextButton } = {}
 	for index, track in Config.DJ.tracks do
-		local column, row = (index - 1) % 2, (index - 1) // 2
+		local column, row = (index - 1) % COLUMNS, (index - 1) // COLUMNS
 		local button = Ui.button(menu, `Track{index}`, track.name, "Body")
-		button.Position = UDim2.fromOffset(Ui.PAD + column * (half + Ui.GAP), y + row * (Ui.TOUCH + Ui.GAP))
-		button.Size = UDim2.fromOffset(half, Ui.TOUCH)
+		button.Position = UDim2.fromOffset(Ui.PAD + column * (cell + Ui.GAP), y + row * (Ui.TOUCH + Ui.GAP))
+		button.Size = UDim2.fromOffset(cell, Ui.TOUCH)
 		button.Activated:Connect(function()
 			if player:GetAttribute(Products.passAttr("Vip")) ~= true then
 				buyPass:FireServer("Vip")
@@ -60,7 +62,7 @@ function DjMenu.new(gui: ScreenGui): Menu
 		end)
 		buttons[index] = button
 	end
-	local rows = math.ceil(#Config.DJ.tracks / 2)
+	local rows = math.ceil(#Config.DJ.tracks / COLUMNS)
 	y += rows * (Ui.TOUCH + Ui.GAP)
 	local note = Ui.label(menu, "Note", "", "Small")
 	note.Position = UDim2.fromOffset(Ui.PAD, y)

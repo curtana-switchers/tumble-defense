@@ -14,3 +14,7 @@ roblox.yml
 
 # Reference screenshots (large, local only)
 screenshot references/
+
+# Music sources and the stems made from them (large; Roblox holds the uploads, docs/music.md lists them)
+assets/ai music/
+assets/music/

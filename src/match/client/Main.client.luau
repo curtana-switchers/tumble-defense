@@ -49,7 +49,9 @@ local FpsReadout = require(ReplicatedStorage.Shared.FpsReadout)
 local LowLighting = require(ReplicatedStorage.Shared.LowLighting)
 local MapRules = require(ReplicatedStorage.Shared.MapRules)
 local MatchRules = require(ReplicatedStorage.Shared.MatchRules)
+local EnemyRules = require(ReplicatedStorage.Shared.EnemyRules)
 local Music = require(ReplicatedStorage.Shared.Music)
+local MusicRules = require(ReplicatedStorage.Shared.MusicRules)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local SeasonLook = require(ReplicatedStorage.Shared.SeasonLook)
 local VariantRules = require(ReplicatedStorage.Shared.VariantRules)
@@ -121,15 +123,46 @@ state:GetAttributeChangedSignal(TutorialRules.MATCH_ATTR):Connect(tutorialChip)
 local function phase(): unknown
 	return state:GetAttribute(MatchRules.ATTR.Phase)
 end
--- The map variant's ambience (VariantRules) the whole match, the cheerful music fading in over it for each combat
--- phase.
+-- The map variant's ambience (VariantRules) the whole match, with the map's songs over it (MusicRules: the tune soft
+-- in the build phase, the beat in combat, a boss song while a boss lives); a map with no songs ready has the old
+-- cheerful track in combat.
+local bossAlive = false
 local function updateMusic()
 	local ambience = VariantRules.ambience(VariantRules.read(workspace))
-	Music.play(if phase() == "Combat" then { ambience, "CombatMusic" } else { ambience })
+	local pick = MusicRules.match(state:GetAttribute(MatchRules.ATTR.Map), phase(), bossAlive)
+	if pick then
+		Music.play({ ambience })
+		Music.songs(pick.songs, pick.levels)
+	else
+		Music.play(if phase() == "Combat" then { ambience, "CombatMusic" } else { ambience })
+		Music.songs({}, {})
+	end
 end
 updateMusic()
 state:GetAttributeChangedSignal(MatchRules.ATTR.Phase):Connect(updateMusic)
+state:GetAttributeChangedSignal(MatchRules.ATTR.Map):Connect(updateMusic)
 workspace:GetAttributeChangedSignal(VariantRules.ATTR.weather):Connect(updateMusic)
+-- A boss alive (an enemy with the Boss attribute and HP left), looked for once a second.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local alive = false
+		local enemies = ReplicatedStorage:FindFirstChild(EnemyRules.FOLDER)
+		if enemies then
+			for _, enemy in enemies:GetChildren() do
+				local hp = enemy:GetAttribute(EnemyRules.ATTR.Hp)
+				if enemy:GetAttribute(EnemyRules.ATTR.Boss) and type(hp) == "number" and hp > 0 then
+					alive = true
+					break
+				end
+			end
+		end
+		if alive ~= bossAlive then
+			bossAlive = alive
+			updateMusic()
+		end
+	end
+end)
 -- Trees, birds and leaves around each arena, with a grass field under its walls, in the variant's season and the
 -- map's scenery style (Cathedral Gardens' spooky wood).
 local arenas = workspace:WaitForChild("Arenas")
