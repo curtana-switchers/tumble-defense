@@ -1,10 +1,11 @@
 --!strict
 -- Client only, used by both places (the match opens it from its menu): the Codex, what every icon means (names
--- and lines from IconInfo, as the tooltips). Six tabs in the header row left of the X: Icons (money, families,
+-- and lines from IconInfo, as the tooltips). Seven tabs in the header row left of the X: Icons (money, families,
 -- stats, perk conditions, shop, match, progress, match stats, perks, menus), Statuses (all 17, by what they do),
 -- Combos (surfaces, reactions and surface combos, each with its recipe row: what makes it, or the statuses a surface
 -- gives; and how they stack), Enemies (the bestiary, traits and kinds), Forms (every weapon and trap) and
--- Strategies (how to beat each kind of enemy); each a scrolling list of groups of entries in two columns, each an
+-- Strategies (how to beat each kind of enemy), then Odds (the daily box's odds for the local player, BoxOddsList, user
+-- 2026-11-18); each but Odds a scrolling list of groups of entries in two columns, each an
 -- icon, its name and a line. The bestiary, statuses, combos and forms are found by playing (CodexRules, the local
 -- player's CodexRules.ATTR.Found): until then an entry reads "???" with a hint and its Cogs, an enemy or form as a
 -- dark silhouette, a status or combo as a lock (a combo keeps its recipe row, so it hints what to try);
@@ -13,6 +14,7 @@
 -- LoadoutMenu.SIZE) over a backdrop, the X inside its corner.
 local Players = game:GetService("Players")
 
+local BoxOddsList = require(script.Parent.BoxOddsList)
 local BuildRules = require(script.Parent.BuildRules)
 local CodexRules = require(script.Parent.CodexRules)
 local Config = require(script.Parent.Config)
@@ -49,7 +51,8 @@ local RECIPE_ICON = 22
 local ICON = 36
 -- An enemy's or form's picture.
 local PICTURE = 50
-local TAB_WIDTH = 86
+-- Seven tabs fit left of the X (52 wide) in the shop's width (620), their names in Small.
+local TAB_WIDTH = 72
 -- How a not yet found entry asks to be found, by tab.
 local HINTS: { [string]: string } = {
 	Enemies = "Meet it in a run",
@@ -114,6 +117,7 @@ local ICONS: { Group } = {
 		title = "MENUS",
 		icons = {
 			"Chest",
+			"Odds",
 			"Gift",
 			"Lock",
 			"Medal",
@@ -263,13 +267,15 @@ local STRATEGIES: { Group } = {
 }
 
 -- `height`: its entries' (ENTRY_HEIGHT when nil).
-local TABS: { { name: string, groups: { Group }, height: number? } } = {
+-- `odds`: the daily box's odds (BoxOddsList) instead of groups.
+local TABS: { { name: string, groups: { Group }, height: number?, odds: boolean? } } = {
 	{ name = "Icons", groups = ICONS },
 	{ name = "Statuses", groups = STATUSES },
 	{ name = "Combos", groups = COMBOS, height = COMBO_HEIGHT },
 	{ name = "Enemies", groups = ENEMIES },
 	{ name = "Forms", groups = FORMS },
 	{ name = "Strategies", groups = STRATEGIES },
+	{ name = "Odds", groups = {}, odds = true },
 }
 
 local CodexMenu = {}
@@ -523,16 +529,21 @@ function CodexMenu.start(options: Options?)
 		entries: { { Frame } },
 		codex: { [number]: { group: CodexRules.Group, entries: { CodexEntry } } },
 		height: number,
+		odds: BoxOddsList.List?,
 	}
 	local views: { TabView } = {}
 	local current = 1
 	local player = Players.LocalPlayer
 	for at, tab in TABS do
-		local button = Ui.button(panel, tab.name, tab.name)
+		local button = Ui.button(panel, tab.name, tab.name, "Small")
 		button.Position = UDim2.fromOffset(Ui.PAD + (at - 1) * (TAB_WIDTH + Ui.GAP), Ui.TAB_Y)
 		button.Size = UDim2.fromOffset(TAB_WIDTH, Ui.TOUCH)
-		local list = Ui.scroller(panel, `{tab.name}List`)
-		list.Position = UDim2.fromOffset(0, Ui.TAB_HEADER)
+		local padding = button:FindFirstChildOfClass("UIPadding") :: UIPadding
+		padding.PaddingLeft = UDim.new(0, 2)
+		padding.PaddingRight = UDim.new(0, 2)
+		local odds = if tab.odds then BoxOddsList.new(panel, `{tab.name}List`) else nil
+		local list = if odds then odds.list else Ui.scroller(panel, `{tab.name}List`)
+		list.Position = UDim2.fromOffset(if odds then Ui.PAD else 0, Ui.TAB_HEADER)
 		local view: TabView = {
 			button = button,
 			list = list,
@@ -540,6 +551,7 @@ function CodexMenu.start(options: Options?)
 			entries = {},
 			codex = {},
 			height = tab.height or ENTRY_HEIGHT,
+			odds = odds,
 		}
 		for index, group in tab.groups do
 			local title = Ui.label(list, `Group{index}`, group.title, "Small")
@@ -612,6 +624,12 @@ function CodexMenu.start(options: Options?)
 	local function layout(size: Vector2)
 		local each = (size.X - 3 * Ui.PAD - Ui.GAP) / 2
 		for _, view in views do
+			local odds = view.odds
+			if odds then
+				view.list.Size = UDim2.fromOffset(size.X - Ui.PAD, size.Y - Ui.TAB_HEADER - Ui.PAD)
+				odds.refresh(size.X - Ui.PAD)
+				continue
+			end
 			view.list.Size = UDim2.fromOffset(size.X, size.Y - Ui.TAB_HEADER - Ui.PAD)
 			local y = 0
 			for index, title in view.titles do

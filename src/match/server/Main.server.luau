@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Binder = require(ReplicatedStorage.Shared.Binder)
 local ChallengeRules = require(ReplicatedStorage.Shared.ChallengeRules)
 local Config = require(ReplicatedStorage.Shared.Config)
+local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
 local Emotes = require(ServerScriptService.Common.Emotes)
 local EconomyService = require(script.Parent.Services.EconomyService)
 local MapService = require(script.Parent.Services.MapService)
@@ -105,6 +106,13 @@ end
 LivePrices.start()
 RemoteService.start()
 Profiles.start()
+-- The daily box's pieces, for the Codex's Odds page (the box itself is the lobby's, Common.DailyBox).
+Profiles.onLoaded(function(player, data)
+	player:SetAttribute(
+		DailyBoxRules.ATTR.Pieces,
+		DailyBoxRules.encodePieces(DailyBoxRules.cleanPieces(data.boxPieces))
+	)
+end)
 Settings.start()
 -- The loadout button's pulse until it is first used (BadgeRules LoadoutButton).
 Seen.start()

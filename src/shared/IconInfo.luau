@@ -128,6 +128,7 @@ local INFO: { [string]: Info } = {
 	EmblemGold = { name = "Gold emblem", text = "Stages 7-9 cleared: shield, sword, crossed swords" },
 	EmblemLaurel = { name = "Laurel emblem", text = "Stage 10 cleared: a laurel wreath and a gem" },
 	EmblemCrown = { name = "Emblem crown", text = "Your hardest solo clear, in that stage's metal" },
+	Odds = { name = "Odds", text = "Every daily box reward and its chance for you" },
 	Chart = { name = "Stats", text = "Your runs and your last match" },
 	Loadout = { name = "Loadout", text = "Your weapon and starter traps" },
 	Weapon = { name = "Weapon", text = "The weapon you fight with" },

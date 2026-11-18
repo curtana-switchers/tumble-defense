@@ -1,7 +1,9 @@
 --!strict
 -- Lobby: the daily box menu (user 2026-11-15; DailyBoxRules, Common.DailyBox), opened at a chest (DailyChest) as
 -- one of LobbyHud's menus ("Box"), phone-first. The box's picture beside its state (ready, or the time to the next
--- one) and Open (RequestOpenBox); its odds as icon chips (the piece drops out once every box cosmetic is finished);
+-- one), Open (RequestOpenBox) and Details (user 2026-11-18: the word beside the Odds icon, shown before the roll),
+-- which lays every outcome's chance for this player (BoxOddsList) over the menu's body, the menu taller while it
+-- shows; its odds as icon chips (the piece drops out once every box cosmetic is finished);
 -- the next box cosmetic's pieces. Under them, once they've opened today's box and Roblox has an ad for them
 -- (AdAvailability), one line for an ad's roll (RequestOpenBox "Ad"). (The VIP chest went, user 2026-11-17.)
 -- Opening shakes the chest, then the reward pops up over the menu (Nice! closes it); a roll opened with the menu
@@ -12,9 +14,9 @@ local TweenService = game:GetService("TweenService")
 
 local AchievementToasts = require(ReplicatedStorage.Shared.AchievementToasts)
 local AdAvailability = require(ReplicatedStorage.Shared.AdAvailability)
+local BoxOddsList = require(ReplicatedStorage.Shared.BoxOddsList)
 local Config = require(ReplicatedStorage.Shared.Config)
 local DailyBoxRules = require(ReplicatedStorage.Shared.DailyBoxRules)
-local IconTips = require(ReplicatedStorage.Shared.IconTips)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sounds = require(ReplicatedStorage.Shared.Sounds)
@@ -29,6 +31,10 @@ local SHAKE = 0.7
 local REVEAL_ICON = 96
 -- The reward card's least height: icon, two text lines, Nice! (the menu is at least that tall below its header).
 local REVEAL_MIN = 12 + REVEAL_ICON + 2 * LINE + Ui.GAP + Ui.TOUCH + Ui.PAD
+-- The Details button's width and icon; the menu's height while the odds show (less on a short screen).
+local DETAILS = 112
+local DETAILS_ICON = 24
+local ODDS_HEIGHT = 520
 
 export type Menu = {
 	menu: Frame,
@@ -96,31 +102,20 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	status.TextWrapped = true
 	local openButton = Ui.button(menu, "Open", "Open", "Heading")
 	openButton.Position = UDim2.fromOffset(rightX, y + PICTURE - Ui.TOUCH)
-	openButton.Size = UDim2.fromOffset(rightWidth, Ui.TOUCH)
+	openButton.Size = UDim2.fromOffset(rightWidth - DETAILS - Ui.GAP, Ui.TOUCH)
+	local details = Ui.button(menu, "Details", "Details")
+	details.Position = UDim2.fromOffset(rightX + rightWidth - DETAILS, y + PICTURE - Ui.TOUCH)
+	details.Size = UDim2.fromOffset(DETAILS, Ui.TOUCH)
+	local detailsPadding = details:FindFirstChildOfClass("UIPadding") :: UIPadding
+	detailsPadding.PaddingLeft = UDim.new(0, DETAILS_ICON + 10)
+	local detailsIcon = Icons.make(details, "Odds", DETAILS_ICON)
+	detailsIcon.Position = UDim2.new(0, -DETAILS_ICON / 2 - 4, 0.5, 0)
 	y += PICTURE + Ui.GAP
 
 	local odds = Icons.tagList(menu, "Odds", "Body", true)
 	odds.frame.Position = UDim2.fromOffset(Ui.PAD + 2, y)
 	odds.frame.Size = UDim2.fromOffset(inner, 0)
 	odds.frame.Active = true
-	IconTips.hold(odds.frame, function(): IconTips.Tip?
-		local pieces = DailyBoxRules.decodePieces(player:GetAttribute(ATTR.Pieces))
-		local lines: { { text: string, color: Color3? } } = {}
-		for _, entry in DailyBoxRules.odds(pieces) do
-			local info = DailyBoxRules.KINDS[entry.kind]
-			local text = `{DailyBoxRules.percent(entry.chance)} · {info.name}`
-			if entry.kind == "XpBoost" then
-				text ..= ` ({Config.DAILY_BOX.xpBoost // 60} min)`
-			elseif entry.kind == "Cogs" then
-				text ..= ` ({Config.DAILY_BOX.cogs.min}-{Config.DAILY_BOX.cogs.max})`
-			elseif entry.kind == "Potion" then
-				text ..= ` (1 in {math.floor(1 / Config.DAILY_BOX.enduring + 0.5)} Enduring)`
-			end
-			table.insert(lines, { text = text })
-		end
-		table.insert(lines, { text = "One reward a box. Potions and kits go into your stock.", color = COLOR.Build })
-		return { icon = "DailyBox", title = "What's inside", lines = lines }
-	end, true)
 	local oddsY = y
 	local piece = Icons.tag(menu, "Piece", "Body")
 	local extra = Ui.button(menu, "Extra", "", "Body")
@@ -161,6 +156,38 @@ function BoxMenu.new(gui: ScreenGui): Menu
 	nice.Activated:Connect(function()
 		reveal.Visible = false
 	end)
+
+	-- The odds card over the menu's body (Details).
+	local oddsCard = Instance.new("TextButton")
+	oddsCard.Name = "OddsCard"
+	oddsCard.Text = ""
+	oddsCard.AutoButtonColor = false
+	Ui.fill(oddsCard, COLOR.WoodDark)
+	oddsCard.BackgroundTransparency = 0.05
+	oddsCard.Position = UDim2.fromOffset(Ui.PAD, Ui.HEADER)
+	oddsCard.Size = UDim2.new(1, -2 * Ui.PAD, 1, -Ui.HEADER - Ui.PAD)
+	oddsCard.ZIndex = 10
+	oddsCard.Visible = false
+	oddsCard.Parent = menu
+	local oddsCorner = Instance.new("UICorner")
+	oddsCorner.CornerRadius = UDim.new(0, 10)
+	oddsCorner.Parent = oddsCard
+	local oddsStroke = Instance.new("UIStroke")
+	oddsStroke.Color = COLOR.Brass
+	oddsStroke.Thickness = 2
+	oddsStroke.Parent = oddsCard
+	local oddsTitle = Ui.label(oddsCard, "Title", "What's inside", "Heading")
+	oddsTitle.Position = UDim2.fromOffset(Ui.PAD, Ui.PAD)
+	oddsTitle.Size = UDim2.new(1, -3 * Ui.PAD - 100, 0, Ui.TOUCH)
+	oddsTitle.TextXAlignment = Enum.TextXAlignment.Left
+	oddsTitle.TextColor3 = COLOR.Coin
+	local back = Ui.button(oddsCard, "Back", "Back")
+	back.AnchorPoint = Vector2.new(1, 0)
+	back.Position = UDim2.new(1, -Ui.PAD, 0, Ui.PAD)
+	back.Size = UDim2.fromOffset(100, Ui.TOUCH)
+	local oddsList = BoxOddsList.new(oddsCard, "OddsList")
+	oddsList.list.Position = UDim2.fromOffset(Ui.PAD, Ui.TOUCH + 2 * Ui.PAD)
+	oddsList.list.Size = UDim2.new(1, -Ui.PAD, 1, -Ui.TOUCH - 3 * Ui.PAD)
 
 	local box: DailyBoxRules.Box = "Free"
 	-- Waiting for the server's roll after Open (no second tap meanwhile).
@@ -218,7 +245,16 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		if extra.Visible then
 			yy += Ui.TOUCH + Ui.GAP
 		end
-		menu.Size = UDim2.fromOffset(WIDTH, math.max(yy + Ui.PAD - Ui.GAP, Ui.HEADER + REVEAL_MIN + Ui.PAD))
+		-- The odds card hides the body under it (glass would show it through).
+		for _, part in { picture, status, openButton, details, odds.frame, piece.frame } :: { GuiObject } do
+			part.Visible = not oddsCard.Visible
+		end
+		extra.Visible = extra.Visible and not oddsCard.Visible
+		local height = math.max(yy + Ui.PAD - Ui.GAP, Ui.HEADER + REVEAL_MIN + Ui.PAD)
+		if oddsCard.Visible then
+			height = math.max(height, math.min(ODDS_HEIGHT, Ui.fitHeight()))
+		end
+		menu.Size = UDim2.fromOffset(WIDTH, height)
 		reveal.Size = UDim2.new(1, -2 * Ui.PAD, 1, -Ui.HEADER - Ui.PAD)
 	end
 
@@ -243,6 +279,18 @@ function BoxMenu.new(gui: ScreenGui): Menu
 				COLOR.Blue
 			)
 		end
+	end)
+	details.Activated:Connect(function()
+		reveal.Visible = false
+		oddsCard.Visible = true
+		oddsList.list.CanvasPosition = Vector2.zero
+		-- The list's width: the card's, less its padding and the scroll bar's room.
+		oddsList.refresh(WIDTH - 2 * Ui.PAD - Ui.PAD)
+		refresh()
+	end)
+	back.Activated:Connect(function()
+		oddsCard.Visible = false
+		refresh()
 	end)
 	extra.Activated:Connect(function()
 		if onExtra then
@@ -274,6 +322,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		task.delay(SHAKE, function()
 			chest.Rotation = 0
 			waiting = false
+			oddsCard.Visible = false
 			Icons.paint(revealIcon, DailyBoxRules.icon(reward) :: any)
 			revealText.Text = text
 			revealStroke.Color = COLOR.Coin
@@ -308,6 +357,7 @@ function BoxMenu.new(gui: ScreenGui): Menu
 		close = close,
 		opened = function()
 			reveal.Visible = false
+			oddsCard.Visible = false
 			refresh()
 		end,
 		setBox = function(which: DailyBoxRules.Box)

@@ -163,6 +163,96 @@ function DailyBoxRules.odds(pieces: Pieces): { Odds }
 	return list
 end
 
+-- The disclosed odds (user 2026-11-18: shown whether required or not; BoxOddsList draws them): every outcome of a
+-- roll with `pieces` saved, by kind (`odds`, so one-time outcomes the player has drop out as there), each kind's
+-- items in groups sharing one chance each (`chance` per item, 0 to 1). Mirrors `roll`, so every item's chance adds
+-- up to 1 (tests/BoxOdds.luau).
+export type OddsItem = { name: string, icon: string }
+export type OddsGroup = { chance: number, items: { OddsItem } }
+export type OddsKind = { kind: RewardKind, name: string, icon: string, chance: number, groups: { OddsGroup } }
+
+-- `ids` (goods) as items, each `chance`, added to `items`.
+local function goods(list: { { item: OddsItem, chance: number } }, ids: { string }, chance: number)
+	for _, id in ids do
+		local good = Config.GOODS[id]
+		table.insert(list, { item = { name = good.displayName, icon = good.icon }, chance = chance })
+	end
+end
+
+function DailyBoxRules.oddsList(pieces: Pieces): { OddsKind }
+	local kinds: { OddsKind } = {}
+	for _, entry in DailyBoxRules.odds(pieces) do
+		local chance = entry.chance
+		local items: { { item: OddsItem, chance: number } } = {}
+		if entry.kind == "Potion" then
+			local enduring = PlaytimeRules.ENDURING
+			local share = if #enduring > 0 then BOX.enduring else 0
+			goods(items, PlaytimeRules.POTIONS, chance * (1 - share) / #PlaytimeRules.POTIONS)
+			if share > 0 then
+				goods(items, enduring, chance * share / #enduring)
+			end
+		elseif entry.kind == "Kit" then
+			for _, id in kits do
+				goods(items, { id }, chance * DailyBoxRules.kitChance(id))
+			end
+		elseif entry.kind == "XpBoost" then
+			table.insert(items, {
+				item = { name = DailyBoxRules.describe({ kind = "XpBoost", seconds = BOX.xpBoost }), icon = "Xp" },
+				chance = chance,
+			})
+		elseif entry.kind == "Piece" then
+			local id = DailyBoxRules.nextPiece(pieces) :: string
+			table.insert(
+				items,
+				{ item = { name = `{Config.COSMETICS[id].name} piece`, icon = "Piece" }, chance = chance }
+			)
+		elseif entry.kind == "Cogs" then
+			local cogs = BOX.cogs
+			local steps = math.floor((cogs.max - cogs.min) / cogs.step)
+			for step = 0, steps do
+				table.insert(items, {
+					item = { name = `+{cogs.min + step * cogs.step} Cogs`, icon = "Cog" },
+					chance = chance / (steps + 1),
+				})
+			end
+		end
+		-- Items sharing a chance (to rounding) in one group, in the order they first come.
+		local groups: { OddsGroup } = {}
+		for _, each in items do
+			local into: OddsGroup? = nil
+			for _, group in groups do
+				if math.abs(group.chance - each.chance) < 1e-9 then
+					into = group
+					break
+				end
+			end
+			if into then
+				table.insert(into.items, each.item)
+			else
+				table.insert(groups, { chance = each.chance, items = { each.item } })
+			end
+		end
+		local info = DailyBoxRules.KINDS[entry.kind]
+		table.insert(kinds, { kind = entry.kind, name = info.name, icon = info.icon, chance = chance, groups = groups })
+	end
+	return kinds
+end
+
+-- A disclosed chance (0 to 1) as a percent: one decimal from 1% ("47.1%", "40%"), two under it ("0.91%"),
+-- "<0.01%" under that.
+function DailyBoxRules.oddsPercent(chance: number): string
+	local percent = chance * 100
+	if percent <= 0 then
+		return "0%"
+	elseif percent < 0.005 then
+		return "<0.01%"
+	end
+	local places = if percent < 1 then 2 else 1
+	local text = string.format(`%.{places}f`, percent)
+	text = string.gsub(text, "%.?0+$", "")
+	return `{text}%`
+end
+
 -- One roll with `pieces` saved (not changed here: Common.DailyBox adds the piece).
 function DailyBoxRules.roll(pieces: Pieces, random: Random): Reward
 	local odds = DailyBoxRules.odds(pieces)

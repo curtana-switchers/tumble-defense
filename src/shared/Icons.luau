@@ -44,6 +44,7 @@ export type Kind =
 	| "Loadout"
 	| "Weapon"
 	| "Dice"
+	| "Odds"
 	| "Map"
 	-- Map emblems (EmblemRules; Icons.paintEmblem draws any tier and crown).
 	| "EmblemBronze"
@@ -707,6 +708,15 @@ local DRAWINGS: { [Kind]: { filled: { Shape }, details: { Shape }? } } = {
 			circle(0.35, 0.72, 0.14, COLOR.Ink),
 			circle(0.69, 0.65, 0.14, COLOR.Ink),
 		},
+	},
+	-- A gold percent sign (the daily box's odds).
+	Odds = {
+		filled = {
+			s(0.5, 0.5, 0.16, 0.92, COLOR.Coin, 0.5, 40),
+			circle(0.27, 0.27, 0.34, COLOR.Coin),
+			circle(0.73, 0.73, 0.34, COLOR.Coin),
+		},
+		details = { circle(0.27, 0.27, 0.15, COLOR.Ink), circle(0.73, 0.73, 0.15, COLOR.Ink) },
 	},
 	-- Trap families. Kinetic: an orange arrow flying up and away (it moves enemies).
 	Kinetic = {
