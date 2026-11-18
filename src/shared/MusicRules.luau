@@ -33,8 +33,13 @@ function MusicRules.playable(names: { string }): { string }
 end
 
 -- A match's songs on `map` in `phase`, with a boss alive or not; nil when the map has no ready songs (the old
--- music plays). A boss with no ready boss songs keeps the map's combat music.
+-- music plays). A boss with no ready boss songs keeps the map's combat music. The Practice Yard plays the lobby's
+-- own mix (Config.DJ's first track) whole all the time (user 2026-11-18).
 function MusicRules.match(map: unknown, phase: unknown, bossAlive: boolean): Pick?
+	if map == Config.PRACTICE_MAP then
+		local songs = MusicRules.playable(Config.DJ.tracks[1].songs or {})
+		return if #songs > 0 then { songs = songs, levels = Config.SONG_LEVELS.Whole } else nil
+	end
 	local music = if type(map) == "string" then Config.MAP_MUSIC[map] else nil
 	if not music then
 		return nil

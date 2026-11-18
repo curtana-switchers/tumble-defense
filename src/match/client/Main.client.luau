@@ -126,8 +126,8 @@ local function phase(): unknown
 	return state:GetAttribute(MatchRules.ATTR.Phase)
 end
 -- The map variant's ambience (VariantRules) the whole match, with the map's songs over it (MusicRules: the tune soft
--- in the build phase, the beat in combat, a boss song while a boss lives); a map with no songs ready has the old
--- cheerful track in combat.
+-- in the build phase, the beat in combat, a boss song while a boss lives; the Practice Yard the lobby's mix); a map
+-- with no songs ready has the old cheerful track in combat.
 local bossAlive = false
 local function updateMusic()
 	local ambience = VariantRules.ambience(VariantRules.read(workspace))
