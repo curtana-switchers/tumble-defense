@@ -36,7 +36,7 @@ Every pass and product, its key, suggested price (Managed Pricing sets the real 
 - Emotes `Emote<id>`: held back (`Config.EMOTES_ON`, After launch).
 
 **Settings on the dashboard**
-- Private servers: priced low, about 50-100 R$ a month (they can go free later, never back).
+- Private servers: off at launch (user 2026-11-18: the dashboard won't let them require Robux yet; free would be one-way). Revisit once paid ones are allowed: priced low, about 50-100 R$ a month (they can go free later, never back).
 - Cog prices and earn rates stay at today's values as the ceiling: after launch they only get more generous (Config and `CogPrices`). The second map (Millbrook Farm, 2,500 Cogs at the first-buy discount) takes about 6 runs when saved for (tests/Economy.luau, Second map column).
 
 ## Playtests
