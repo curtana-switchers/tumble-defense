@@ -4380,13 +4380,11 @@ Config.COSMETIC_THEMES = table.freeze({
 	},
 } :: { [string]: Types.CosmeticTheme })
 -- What each theme sells (Config.PRODUCTS "<Theme><suffix>", CosmeticRules.productItems): the theme's cosmetics of
--- `kinds`, in Shop order. The Bundle is all of them.
+-- `kinds`, in Shop order. The Bundle is all of them; the Core and Trap Skins sell only in it (launch manifest, 2026-11-17).
 Config.THEME_PRODUCTS = table.freeze({
 	{ suffix = "Bundle", name = "Bundle", kinds = { "Confetti", "CoreSkin", "WeaponSkin", "TrapSkin" } },
 	{ suffix = "Confetti", name = "Confetti", kinds = { "Confetti" } },
-	{ suffix = "Core", name = "Core", kinds = { "CoreSkin" } },
 	{ suffix = "Weapons", name = "Weapon Skins", kinds = { "WeaponSkin" } },
-	{ suffix = "Traps", name = "Trap Skins", kinds = { "TrapSkin" } },
 } :: { { suffix: string, name: string, kinds: { Types.CosmeticKind } } })
 -- Champion skins (user 2026-11-04): every form with a model gets one, its trims glowing gold and a sparkle, owned
 -- once that form has `kills` lifetime kills. Looks provisional.
@@ -5221,28 +5219,28 @@ end)())
 -- sold emotes (Config.EMOTES) as "Emote<id>" and the Robux title effects (Config.TITLE_LOOKS) as "Title<id>".
 Config.PRODUCTS = table.freeze((function()
 	local products: { [string]: Types.Product } = {
-		BuyIn = { id = 0, name = "Second Chance" },
-		CoinPouch = { id = 0, name = "Coin Pouch" },
-		TeamPouch = { id = 0, name = "Team Pouch" },
-		SpeedBoots = { id = 0, name = "Speed Boots" },
-		Overclock = { id = 0, name = "Overclock" },
-		RegenTonic = { id = 0, name = "Regen Tonic" },
-		AutoRepair = { id = 0, name = "Auto Repair" },
-		XpBoost = { id = 0, name = "XP Boost" },
-		PartyXpBoost = { id = 0, name = "Party XP Boost" },
+		BuyIn = { id = 3733295553, name = "Second Chance" },
+		CoinPouch = { id = 3733295558, name = "Coin Pouch" },
+		TeamPouch = { id = 3733295565, name = "Team Pouch" },
+		SpeedBoots = { id = 3733295579, name = "Speed Boots" },
+		Overclock = { id = 3733295571, name = "Overclock" },
+		RegenTonic = { id = 3733295583, name = "Regen Tonic" },
+		AutoRepair = { id = 3733295588, name = "Auto Repair" },
+		XpBoost = { id = 3733295597, name = "XP Boost" },
+		PartyXpBoost = { id = 3733295600, name = "Party XP Boost" },
 		AdXpRun = { id = 0, name = "Double XP Run" },
 		AdDailyBox = { id = 0, name = "Daily Box Roll" },
-		UnlockSmall = { id = 0, name = "Unlock" },
-		UnlockMedium = { id = 0, name = "Unlock" },
-		UnlockLarge = { id = 0, name = "Unlock" },
-		StarterPack = { id = 0, name = "Starter Pack" },
-		SupplySmall = { id = 0, name = "Small Supply Crate" },
-		SupplyMedium = { id = 0, name = "Supply Crate" },
-		SupplyLarge = { id = 0, name = "Large Supply Crate" },
+		UnlockSmall = { id = 3733295512, name = "Unlock" },
+		UnlockMedium = { id = 3733295519, name = "Unlock" },
+		UnlockLarge = { id = 3733295526, name = "Unlock" },
+		StarterPack = { id = 3733295507, name = "Starter Pack" },
+		SupplySmall = { id = 3733295533, name = "Small Supply Crate" },
+		SupplyMedium = { id = 3733295537, name = "Supply Crate" },
+		SupplyLarge = { id = 3733295547, name = "Large Supply Crate" },
 		-- Unlock Everything (Config.UNLOCK_EVERYTHING), one product per tier, falling prices.
-		EverythingFull = { id = 0, name = "Unlock Everything" },
-		EverythingMid = { id = 0, name = "Unlock Everything" },
-		EverythingLow = { id = 0, name = "Unlock Everything" },
+		EverythingFull = { id = 3733295486, name = "Unlock Everything" },
+		EverythingMid = { id = 3733295496, name = "Unlock Everything" },
+		EverythingLow = { id = 3733295500, name = "Unlock Everything" },
 	}
 	-- Product ids for the sold emotes, by key ("EmoteDance"); 0 until made on the dashboard.
 	local emoteIds: { [string]: number } = {}
@@ -5253,7 +5251,14 @@ Config.PRODUCTS = table.freeze((function()
 		end
 	end
 	-- Product ids for the Robux title effects, by key ("TitleShimmer"); 0 until made on the dashboard.
-	local titleIds: { [string]: number } = {}
+	local titleIds: { [string]: number } = {
+		TitleSunset = 3733295607,
+		TitleLagoon = 3733295612,
+		TitleRoyal = 3733295618,
+		TitleLantern = 3733295625,
+		TitleShimmer = 3733295636,
+		TitleRainbow = 3733295645,
+	}
 	for _, entry in Config.TITLE_LOOKS do
 		if entry.robux then
 			local key = `Title{entry.id}`
@@ -5261,7 +5266,35 @@ Config.PRODUCTS = table.freeze((function()
 		end
 	end
 	-- Product ids for the theme products, by key ("FrostBundle"); 0 until made on the dashboard.
-	local themeIds: { [string]: number } = {}
+	local themeIds: { [string]: number } = {
+		FrostBundle = 3733295649,
+		FrostConfetti = 3733295658,
+		FrostWeapons = 3733295663,
+		EmberBundle = 3733295670,
+		EmberConfetti = 3733295675,
+		EmberWeapons = 3733295684,
+		StormBundle = 3733295687,
+		StormConfetti = 3733295695,
+		StormWeapons = 3733295702,
+		ThornBundle = 3733295708,
+		ThornConfetti = 3733295716,
+		ThornWeapons = 3733295725,
+		TideBundle = 3733295733,
+		TideConfetti = 3733295742,
+		TideWeapons = 3733295749,
+		TarBundle = 3733295754,
+		TarConfetti = 3733295760,
+		TarWeapons = 3733295767,
+		RustBundle = 3733295773,
+		RustConfetti = 3733295777,
+		RustWeapons = 3733295783,
+		ShockBundle = 3733295791,
+		ShockConfetti = 3733295799,
+		ShockWeapons = 3733295808,
+		ScaldBundle = 3733295812,
+		ScaldConfetti = 3733295818,
+		ScaldWeapons = 3733295826,
+	}
 	for themeId, theme in Config.COSMETIC_THEMES do
 		for _, part in Config.THEME_PRODUCTS do
 			local key = themeId .. part.suffix
@@ -5469,14 +5502,14 @@ Config.VIP_COINS = 100
 Config.VIP_BOOST = table.freeze({ cogs = 1.25, xp = 1.5 })
 Config.LOADOUT_PRESETS = 5
 Config.PASSES = table.freeze({
-	Vip = { id = 0, name = "VIP" },
-	LoadoutPresets = { id = 0, name = "Loadout Presets" },
+	Vip = { id = 2093511526, name = "VIP" },
+	LoadoutPresets = { id = 2092635579, name = "Loadout Presets" },
 	-- The Tumble Pass's paid track (Config.TUMBLE_PASS), sold for good.
-	TumblePass = { id = 0, name = "Tumble Pass" },
+	TumblePass = { id = 2093169567, name = "Tumble Pass" },
 	-- Shortcut packs (PackRules): each counts as owning every one of its kind, later ones included.
-	AllWeapons = { id = 0, name = "All Weapons" },
-	AllTraps = { id = 0, name = "All Traps" },
-	AllMaps = { id = 0, name = "All Maps" },
+	AllWeapons = { id = 2092269611, name = "All Weapons" },
+	AllTraps = { id = 2094117529, name = "All Traps" },
+	AllMaps = { id = 2092869600, name = "All Maps" },
 } :: { [string]: Types.Product })
 -- Unlock Everything (user 2026-11-17, profile decided 2026-11-18; EverythingRules, Common.Everything): one purchase
 -- owns everything sold but consumables. The saved `everything` flag counts as owning `passes` (the shortcut packs'

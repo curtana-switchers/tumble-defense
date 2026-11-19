@@ -100,9 +100,7 @@ do
 		DESCRIPTIONS[`{themeId}Bundle`] =
 			`All of {theme.name}, after {status}: its confetti, Core and a skin for every weapon and trap. Yours for good`
 		DESCRIPTIONS[`{themeId}Confetti`] = `{theme.name} confetti bursts from the enemies you defeat. Yours for good`
-		DESCRIPTIONS[`{themeId}Core`] = `Your team's Core wears {theme.name}. Yours for good`
 		DESCRIPTIONS[`{themeId}Weapons`] = `A {theme.name} skin for all {skins.WeaponSkin} weapons. Yours for good`
-		DESCRIPTIONS[`{themeId}Traps`] = `A {theme.name} skin for all {skins.TrapSkin} traps. Yours for good`
 	end
 end
 
