@@ -1219,7 +1219,7 @@ local function build(model: Model)
 	MapKit.marker(model, "PlayerSpawn", Vector3.new(60, 0.5, 12), Vector3.new(6, 1, 6), { "PlayerSpawn" })
 	-- The tutorial's spots (TutorialRules.SPOT_TAG): tiles on a build grid's face (a step's `tile`, the hook's kill
 	-- box, Config.TUTORIAL_MATCH.hook), on the corner a 2x2 form's 4 cells share (every trap but the auras is 2x2
-	-- since 0.9.40.0; the Barricade line's ends too, so its pieces sit edge to edge). Mouth: the Arrow Tower's, in
+	-- since 0.9.40.0). Mouth: the Arrow Tower's, in
 	-- the yard just off the mouth where both routes meet, a walk from the spawn; Brawl: in the lane between it and
 	-- the Core, where the basics' arrow sends the player to punch wave 1's goblins. The hook's: Spring Pads on the
 	-- Ledge's drop side, the Rain Cloud and Stone Crusher on the Hall's ceiling, the Lightning Spire and Ballista on
@@ -1243,9 +1243,10 @@ local function build(model: Model)
 		-- The kill box beat's Canopy (the mount lesson): over the lane just north of the Hall's exit (cols 22-23, rows
 		-- 18-19), under open sky, so the walk to the Stand passes under it.
 		Canopy = Vector3.new(WEST + 23 * CELL, 0.5, NORTH - 19 * CELL),
-		-- The Barricade line across the Short-cut's foot (cols 17-20, rows 14-15): two pieces.
-		CutWest = Vector3.new(WEST + 18 * CELL, 0.5, NORTH - 15 * CELL),
-		CutEast = Vector3.new(WEST + 20 * CELL, 0.5, NORTH - 15 * CELL),
+		-- The Barricade line across the Short-cut's foot (cols 17-20, row 15): four 1x1 pieces, on cell middles (the
+		-- Barricade is 1x1 again since 0.9.44.4; corner spots left col 17 open).
+		CutWest = Vector3.new(select(1, middle(17, 15)), 0.5, select(2, middle(17, 15))),
+		CutEast = Vector3.new(select(1, middle(20, 15)), 0.5, select(2, middle(20, 15))),
 		-- The funnel beat's walk (Config.TUTORIAL_MATCH.funnel): into the Hall from the yard, along it to its west
 		-- end, then north over the Ledge gate to the ring on the Ledge: on the lane's middle line (between cols 10 and
 		-- 11), so wave 2's goblins walk into the player and stop there, the drop to the west.
