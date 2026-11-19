@@ -507,9 +507,14 @@ function LoadoutSwap.new(owner: Frame, bar: LoadoutBar.Bar, options: Options): S
 		end, true)
 		tile.button.InputBegan:Connect(function(input)
 			local type = input.UserInputType
-			if (type == Enum.UserInputType.MouseButton1 or type == Enum.UserInputType.Touch) and owned(id) then
+			if type ~= Enum.UserInputType.MouseButton1 and type ~= Enum.UserInputType.Touch then
+				return
+			end
+			-- A new press on any tile: the last one's drag is over (else a locked tile's tap after a drag was
+			-- skipped until an owned tile was pressed: no unlock box after dragging a new trap onto a slot).
+			dragged = false
+			if owned(id) then
 				endPress()
-				dragged = false
 				press, pressId, pressFrom = input, id, tile.button
 				pressStart, pressAt = pointOf(input), os.clock()
 			end

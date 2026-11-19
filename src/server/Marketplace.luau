@@ -272,8 +272,11 @@ local function lookUpPasses(player: Player)
 	if hasEverything(player) then
 		markEverything(player)
 	end
+	-- Studio: Workspace TestNoPasses skips the lookups, so the owner (who owns every pass of their own) plays as a
+	-- player without them (STUDIO_STATE).
+	local skipLookups = RunService:IsStudio() and workspace:GetAttribute("TestNoPasses") == true
 	for key, pass in Config.PASSES do
-		if pass.id == 0 then
+		if pass.id == 0 or skipLookups then
 			done[key] = true
 			continue
 		end
