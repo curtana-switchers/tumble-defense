@@ -21,3 +21,6 @@ assets/music/
 
 # Open Cloud API key for scripts/bug-reports.ps1
 scripts/.opencloud-key
+
+# Local Roblox Studio MCP config (machine-specific path)
+.mcp.json

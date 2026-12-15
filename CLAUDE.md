@@ -9,7 +9,7 @@ Roblox game. Code rules: [ROBLOX.md](ROBLOX.md). Concept: [DESIGN.md](DESIGN.md)
 - Finishing a task: `check.ps1` prints CHECK OK, MCP playtest output has no errors, tick it and move its line from ROADMAP.md to the end of `roadmap_completed/M<n>.md`, bump `src/shared/Version.luau`, commit. Stop at 🎮 checkpoints for the user's playtest.
 - Minimal tokens: short docs, link instead of repeating, no re-reading files you don't need, concise replies.
 - Files are the source of truth. Anything that can only live in Studio goes in STUDIO_STATE.md.
-- Local git only; never add a remote. Commit per task; tag `v<version>` after each verified milestone.
+- Public GitHub repo (portfolio). Commit per task; tag `v<version>` after each verified milestone. Never commit secrets: `scripts/.opencloud-key` and `.mcp.json` stay gitignored.
 - Project-level config only: no global/user config, no skills.
 
 ## Commands
